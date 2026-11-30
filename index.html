@@ -3090,14 +3090,23 @@ function showAddRecurring(existingRecord){
      const recurringId=record.id;
      const targetIndex=data.recurring.findIndex(r=>String(r.id)===String(recurringId));
      const latest=targetIndex>=0?data.recurring[targetIndex]:null;
+     const previousType=latest&&latest.type||record.type;
      const updated=Object.assign({},record,latest||{},{id:recurringId,name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:latest?latest.active!==false:record.active!==false});
      if(targetIndex>=0)data.recurring[targetIndex]=updated;
      else data.recurring.push(updated);
+     if(previousType==='income'||updated.type==='income'){
+      (data.expectedIncomes||[]).filter(item=>String(item.recurringId)===String(recurringId)&&item.status==='pending').forEach(item=>{
+       if(updated.type!=='income'){item.status='cancelled';item.cancelledAt=new Date().toISOString();return}
+       const month=String(item.recurringMonth||item.date||'').slice(0,7).split('-').map(Number);
+       Object.assign(item,{name:updated.name,amount:Math.round(Math.abs(Number(updated.amount)||0)*100)/100,category:updated.category||'Diğer',account:updated.account,updatedAt:new Date().toISOString()});
+       if(month.length===2&&month[0]&&month[1]){const due=recurringDateForMonth(month[0],month[1]-1,updated.dayOfMonth);item.date=localDateISO(due)}
+      });
+     }
    }else{
      data.recurring.push({id:'rec-'+Date.now(),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[]});
    }
    save();m.remove();
-   if(!editing){try{processRecurring()}catch(e){}}
+   if(!editing||type==='income'){try{processRecurring()}catch(e){}}
    recurringView=recurringKind;
    page=transactionsView==='recurring'?'transactions':'recurring';render();toast(editing?'Tekrarlayan işlem güncellendi.':'Tekrarlayan işlem eklendi.');
  };
@@ -3447,6 +3456,6 @@ if(window.DengeCloud&&typeof window.DengeCloud.init==='function'){
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./service-worker.js').then(reg=>reg.update()).catch(e=>console.warn('Çevrimdışı önbellek güncellenemedi:',e));}
 if(data.settings.security&&data.settings.pin){window.__pinBootDone=true;appLocked=true;setTimeout(()=>{window.__pinBootDone=false;showPinUnlock()},80)}
-document.addEventListener('visibilitychange',()=>{const active=document.activeElement;const editingAddForm=page==='add'&&!!(active&&active.closest&&active.closest('.add-page')&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));if(document.visibilityState==='hidden'&&data.settings.security&&!editingAddForm){appLocked=true;setPinGateVisible(true)}if(document.visibilityState==='visible'&&data.settings.security&&appLocked&&!editingAddForm){setPinGateVisible(true);setTimeout(showPinUnlock,80)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}const active=document.activeElement;const editingAddForm=page==='add'&&!!(active&&active.closest&&active.closest('.add-page')&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));if(document.visibilityState==='hidden'&&data.settings.security&&!editingAddForm){appLocked=true;setPinGateVisible(true)}if(document.visibilityState==='visible'&&data.settings.security&&appLocked&&!editingAddForm){setPinGateVisible(true);setTimeout(showPinUnlock,80)}});
 })();
 </script></body></html>
