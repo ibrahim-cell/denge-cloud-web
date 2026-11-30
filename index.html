@@ -40,7 +40,7 @@
 .recurring-overview-stats{display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-width:78px;border-left:1px solid #dcd6f4;padding-left:12px}
 .recurring-overview-stats div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .recurring-overview-stats b{font-size:14px}
-.recurring-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+ .recurring-pending-setting{display:grid;grid-template-columns:1fr minmax(105px,130px);align-items:center;gap:6px 10px;padding:12px 13px;margin:0 0 12px;border:1px solid #e8e5f3;border-radius:16px;background:#fff}.recurring-pending-setting label{font-size:12px;font-weight:800;color:#4e5265}.recurring-pending-setting select{margin:0;min-width:0;padding:9px 10px;font-size:12px}.recurring-pending-setting small{grid-column:1/-1;font-size:10px;line-height:1.45;color:#8b91a2}.dark .recurring-pending-setting{background:#191b29;border-color:#303345}.dark .recurring-pending-setting label{color:#dce0ee}.dark .recurring-pending-setting small{color:#aab0c3}.recurring-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .recurring-filters{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;padding:2px 0;scrollbar-width:none}
 .recurring-filters::-webkit-scrollbar{display:none}
 .recurring-filter{white-space:nowrap;border:1px solid #e8e6f0;background:#fff;color:#77738f;border-radius:999px;padding:7px 9px;font-size:10px;font-weight:750}
@@ -766,7 +766,7 @@ function processRecurring(){
   if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
   if(!r.createdAt){r.createdAt=now.toISOString();changed=true}
   const rawCreated=new Date(r.createdAt),createdDate=Number.isNaN(rawCreated.getTime())?todayDate:new Date(rawCreated.getFullYear(),rawCreated.getMonth(),rawCreated.getDate());
-  const monthOffsets=r.type==='income'?[0,1]:[0];
+  const monthOffsets=[0,1];
   monthOffsets.forEach(offset=>{
    const monthDate=new Date(currentYear,currentMonthIndex+offset,1);
    const ym=monthDate.getFullYear()+'-'+String(monthDate.getMonth()+1).padStart(2,'0');
@@ -789,19 +789,19 @@ function processRecurring(){
     });
     r.expectedMonths.push(ym);changed=true;return;
    }
-   // Recurring expenses retain the existing rule: they post only on/after their due date.
-   if(offset!==0||todayDate<dueDate)return;
+   // Expenses are only queued; account balances change after explicit payment confirmation.
    if(r.generatedMonths.includes(ym))return;
+   const leadDays=[1,3].includes(Number(data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
+   const activationDate=new Date(dueDate.getFullYear(),dueDate.getMonth(),dueDate.getDate()-leadDays);
+   if(todayDate<activationDate)return;
    const deleted=data._denge_deleted&&data._denge_deleted.transactions;
-   const id='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(id)))){r.generatedMonths.push(ym);changed=true;return}
-   const amount=Math.abs(Number(r.amount)||0);
-   data.transactions.unshift({
-    id,type:'expense',name:(r.name||'Tekrarlayan')+' ↻',
-    category:r.category||'Diğer',amount:-amount,date:iso,time:'00:00',
-    account:r.account||((data.accounts||[])[0]||{}).name||'',recurringId:r.id
-   });
-   r.generatedMonths.push(ym);changed=true;
+   const legacyId='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
+   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId)))){r.generatedMonths.push(ym);changed=true;return}
+   const pendingId='expected-expense-recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
+   const existingPending=data.expectedIncomes.find(x=>x&&String(x.id)===pendingId);
+   if(existingPending){if(existingPending.status==='paid'||existingPending.status==='cancelled'){r.generatedMonths.push(ym);changed=true}return}
+   createExpectedIncomeRecord({id:pendingId,kind:'expense',recurringId:r.id,recurringMonth:ym,name:r.name||'Tekrarlayan gider',amount:Math.abs(Number(r.amount)||0),category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',date:iso,status:'pending',source:'recurring-expense',createdAt:new Date().toISOString()});
+   changed=true;
   });
  });
  if(changed)save();
@@ -2404,7 +2404,7 @@ function payExpectedExpense(id){
  document.getElementById('expectedPaidConfirm').onclick=()=>{
   const amount=Number(String(document.getElementById('expectedPaidAmount').value||'').replace(',','.')),date=document.getElementById('expectedPaidDate').value;
   if(!Number.isFinite(amount)||amount<=0){showAlertCard('Ödenen tutar sıfırdan büyük olmalı.','Geçersiz tutar','error');return}
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date>today){showAlertCard('Ödeme için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today){showAlertCard('Ödeme için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
   if((data.transactions||[]).some(t=>String(t.expectedExpenseId||'')===String(record.id)||String(t.id)===transactionId)){showAlertCard('Bu bekleyen gider zaten gerçek bir işleme dönüştürülmüş.','Çift kayıt engellendi','error');return}
   const amountRounded=Math.round(amount*100)/100;
   data.transactions.unshift({id:transactionId,expectedExpenseId:String(record.id),type:'expense',name:record.name||'Gider',category:record.category||'Diğer',amount:-amountRounded,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:record.account,recurringId:record.recurringId});
