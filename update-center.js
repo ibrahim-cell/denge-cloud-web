@@ -89,7 +89,7 @@ function boot(){
  navigator.serviceWorker.getRegistration().then(reg=>{registration=reg;if(reg){reg.update().catch(()=>{});if(reg.waiting)getMeta().then(()=>showAvailable(!!metadata.required)).catch(()=>{});reg.addEventListener('updatefound',()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener('statechange',()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller){registration=reg;getMeta().then(()=>showAvailable(!!metadata.required)).catch(()=>showModal({available:true,notes:[]}));}});}}).catch(()=>{});
  getMeta().then(m=>{if(compare(m.version,APP_VERSION)>0){const dismissed=(()=>{try{return localStorage.getItem(DISMISSED_KEY)||'';}catch(_){return '';}})();if(m.required||dismissed!==m.version){setTimeout(()=>{if(!modalOpen&&!document.querySelector('input:focus,textarea:focus,select:focus'))showAvailable(!!m.required);},1800);}}).catch(()=>{});
  const observer=new MutationObserver(injectAboutEntry);observer.observe(document.body,{childList:true,subtree:true});injectAboutEntry();
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&registration)registration.update().catch(()=>{});});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(registration)registration.update().catch(()=>{});getMeta().then(m=>{if(compare(m.version,APP_VERSION)>0)showAvailable(!!m.required);}).catch(()=>{});}});
  window.DengeUpdates={open:()=>metadata?showModal({available:false,notes:metadata.notes,checkButton:true}):getMeta().then(m=>showModal({available:false,notes:m.notes,checkButton:true})),check:checkNow,version:APP_VERSION};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
