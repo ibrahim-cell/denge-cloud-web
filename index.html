@@ -641,7 +641,7 @@ window.__dengeCloudBridge={
   if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=currentSettings.profilePhoto||'';}
   else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=opts.deviceSettings.profilePhoto||'';}
   next.transactions=Array.isArray(next.transactions)?next.transactions:[];
-  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:[];
+  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:cloneDengeData(data&&Array.isArray(data.expectedIncomes)?data.expectedIncomes:[]);
   next.debts=Array.isArray(next.debts)?next.debts:[];
   next.goals=Array.isArray(next.goals)?next.goals:[];
   next.recurring=Array.isArray(next.recurring)?next.recurring:[];
@@ -3280,7 +3280,7 @@ function showClearDataConfirm(){
   button.disabled=true;
   const previous=data.settings||{};
   data={
-   transactions:[],
+   transactions:[],expectedIncomes:[],netWorthHistory:[],
    accounts:[{id:1,name:'Nakit',balance:0,openingBalance:0},{id:2,name:'Banka',balance:0,openingBalance:0},{id:3,name:'Kredi Kartı',balance:0,openingBalance:0}],
    categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},
    budgets:{},debts:[],goals:[],recurring:[],categoryIcons:{},
