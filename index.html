@@ -576,7 +576,7 @@ input,textarea,select,[contenteditable="true"]{
 <script>
 (function(){
 const KEY='denge-v3';
-const initial={widgetNote:'',netWorthHistory:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
+const initial={widgetNote:'',netWorthHistory:[],expectedIncomes:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
 let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
 // Geçersiz işlem tiplerini ve eski migration meta verisini temizle; borç/alacak korunur.
 if(Array.isArray(data.transactions)){data.transactions=data.transactions.filter(t=>t&&(['income','expense','transfer','debt'].includes(t.type)));}
@@ -585,8 +585,10 @@ if(!Array.isArray(data.recurring)) data.recurring=[];
 if(!Array.isArray(data.goals)) data.goals=[];
 if(!Array.isArray(data.reminders)) data.reminders=[];
 if(!Array.isArray(data.netWorthHistory)) data.netWorthHistory=[];
+if(!Array.isArray(data.expectedIncomes)) data.expectedIncomes=[];
 delete data.migration;
 data.accounts=(data.accounts||[]).filter(a=>String(a?.name||'').trim().toLowerCase()!=='hesap belirtilmemiş');
+try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelir göçü başarısız:',error)}
 (data.accounts||[]).forEach(a=>{if(a.openingBalance===undefined)a.openingBalance=0;if(a.balance===undefined)a.balance=0;if(!a.type)a.type=inferAccountType(a.name);});
 pruneDeletedDebtOrigins();
 (data.debts||[]).forEach(d=>{if(d&&d.dueDate)syncDebtReminder(d)});
@@ -626,7 +628,7 @@ function getCategoryIconKey(name){
 }
 function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
 function icoIcon(k){return getCategoryIcon(k);} // legacy helper
-function save(){if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
+function save(){if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
 function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:value))}
 window.__dengeCloudBridge={
  getData:()=>data,
@@ -638,21 +640,24 @@ window.__dengeCloudBridge={
   if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=currentSettings.profilePhoto||'';}
   else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=opts.deviceSettings.profilePhoto||'';}
   next.transactions=Array.isArray(next.transactions)?next.transactions:[];
+  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:[];
   next.debts=Array.isArray(next.debts)?next.debts:[];
   next.goals=Array.isArray(next.goals)?next.goals:[];
   next.recurring=Array.isArray(next.recurring)?next.recurring:[];
   next.reminders=Array.isArray(next.reminders)?next.reminders:[];
   next.netWorthHistory=Array.isArray(next.netWorthHistory)?next.netWorthHistory:[];
+  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:[];
   next.accounts=Array.isArray(next.accounts)?next.accounts:cloneDengeData(initial.accounts);
   next.categories=next.categories||cloneDengeData(initial.categories);
   next.budgets=next.budgets||{};
   next.categoryIcons=next.categoryIcons||{};
   next.widgetNote=String(next.widgetNote||'').slice(0,100);
   data=next;
+  try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelirler beklenen gelire taşınamadı:',error)}
   try{pruneDeletedDebtOrigins()}catch(error){console.warn('Silinen borç kayıtları temizlenemedi:',error)}
   localStorage.setItem(KEY,JSON.stringify(data));
   if(typeof render==='function')render();
-  try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts()}catch(e){}
+  try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts()}catch(e){}
  }
 };
 /* PIN security helpers — SHA-256 hash, never store plain PIN */
@@ -691,52 +696,109 @@ function optionalRecurringDayValue(value){
  const parsed=Number(value);
  return Number.isInteger(parsed)&&parsed>=1&&parsed<=31?parsed:NaN;
 }
-function processRecurring(){
-  data.recurring=Array.isArray(data.recurring)?data.recurring:[];
-  if(!data.recurring.length) return;
-  const now=new Date();
-  const ym=currentMonth();
-  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  let changed=false;
-  data.recurring.forEach(r=>{
-    if(!r||r.active===false||r.id==null) return;
-    const rDay=normalizeRecurringDay(r.dayOfMonth,1);
-    const dueDate=recurringDateForMonth(now.getFullYear(),now.getMonth(),rDay);
-    const actualDay=dueDate.getDate();
-    if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true;}
-    // Migrate legacy entries without backfilling a payment whose due date
-    // had already passed before this migration was first run.
-    if(!r.createdAt){
-      r.createdAt=now.toISOString();
-      if(dueDate<today&&!r.generatedMonths.includes(ym))r.generatedMonths.push(ym);
-      changed=true;
-    }
-    const createdAt=new Date(r.createdAt);
-    const createdDate=Number.isNaN(createdAt.getTime())?today:new Date(createdAt.getFullYear(),createdAt.getMonth(),createdAt.getDate());
-    if(today<dueDate||createdDate>dueDate)return;
-    if(r.generatedMonths.includes(ym))return;
-    const existing=data.transactions.some(t=>String(t.recurringId)===String(r.id)&&String(t.date||'').slice(0,7)===ym);
-    if(existing){r.generatedMonths.push(ym);changed=true;return;}
-    const id='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-    const deleted=data._denge_deleted&&data._denge_deleted.transactions;
-    if(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(id))){r.generatedMonths.push(ym);changed=true;return;}
-    const amt=Number(r.amount)||0;
-    const signed=r.type==='income'?Math.abs(amt):-Math.abs(amt);
-    const date=ym+'-'+String(actualDay).padStart(2,'0');
-    data.transactions.unshift({
-      id,type:r.type==='income'?'income':'expense',
-      name:(r.name||'Tekrarlayan')+' \u21bb',
-      category:r.category||'Diğer',
-      amount:signed,date,time:'00:00',
-      account:r.account||((data.accounts||[])[0]||{}).name||'',
-      recurringId:r.id
-    });
-    r.generatedMonths.push(ym);
-    changed=true;
-  });
-  if(changed) save();
+function createExpectedIncomeRecord(values){
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ const input=values||{},id=input.id||('expected-income-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
+ const existing=data.expectedIncomes.find(x=>x&&String(x.id)===String(id));
+ if(existing){Object.assign(existing,input,{id:existing.id});return existing}
+ const record=Object.assign({id,status:'pending',createdAt:new Date().toISOString()},input,{id});
+ record.amount=Math.round(Math.abs(Number(record.amount)||0)*100)/100;
+ record.status=record.status||'pending';
+ data.expectedIncomes.push(record);
+ return record;
 }
-
+function migrateFutureIncomeTransactions(){
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ data.transactions=Array.isArray(data.transactions)?data.transactions:[];
+ const today=localDateISO(),remaining=[];
+ let changed=false;
+ data.transactions.forEach(t=>{
+  const date=String(t&&t.date||'').slice(0,10);
+  if(t&&t.type==='income'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date>today){
+   const sourceId=String(t.id==null?'':t.id),existing=data.expectedIncomes.find(x=>x&&((sourceId&&String(x.sourceTransactionId||'')===sourceId)||String(x.id||'')==='expected-migrated-'+encodeURIComponent(sourceId)));
+   if(!existing){
+    const migrated=createExpectedIncomeRecord({
+     id:'expected-migrated-'+encodeURIComponent(sourceId||('legacy-'+Date.now())),
+     sourceTransactionId:sourceId||undefined,
+     name:String(t.name||t.category||'Beklenen gelir'),
+     amount:Math.abs(Number(t.amount)||0),
+     category:String(t.category||'Diğer'),
+     account:String(t.account||''),
+     date,
+     status:'pending',
+     source:'future-transaction-migration',
+     originalTransactionDate:date,
+     recurringId:t.recurringId==null?undefined:t.recurringId,
+     recurringMonth:date.slice(0,7)
+    });
+    if(migrated.recurringId!=null){
+     const recurring=(data.recurring||[]).find(r=>String(r.id)===String(migrated.recurringId));
+     if(recurring){recurring.expectedMonths=Array.isArray(recurring.expectedMonths)?recurring.expectedMonths:[];if(!recurring.expectedMonths.includes(migrated.recurringMonth))recurring.expectedMonths.push(migrated.recurringMonth)}
+    }
+   }
+   changed=true;
+   return;
+  }
+  remaining.push(t);
+ });
+ if(changed)data.transactions=remaining;
+ return changed;
+}
+function processRecurring(){
+ data.recurring=Array.isArray(data.recurring)?data.recurring:[];
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ if(!data.recurring.length)return;
+ const now=new Date(),today=localDateISO(),currentYear=now.getFullYear(),currentMonthIndex=now.getMonth();
+ const currentKey=currentYear+'-'+String(currentMonthIndex+1).padStart(2,'0');
+ const todayDate=new Date(currentYear,currentMonthIndex,now.getDate());
+ let changed=false;
+ data.recurring.forEach(r=>{
+  if(!r||r.active===false||r.id==null)return;
+  const day=normalizeRecurringDay(r.dayOfMonth,1);
+  if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true}
+  if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
+  if(!r.createdAt){r.createdAt=now.toISOString();changed=true}
+  const rawCreated=new Date(r.createdAt),createdDate=Number.isNaN(rawCreated.getTime())?todayDate:new Date(rawCreated.getFullYear(),rawCreated.getMonth(),rawCreated.getDate());
+  const monthOffsets=r.type==='income'?[0,1]:[0];
+  monthOffsets.forEach(offset=>{
+   const monthDate=new Date(currentYear,currentMonthIndex+offset,1);
+   const ym=monthDate.getFullYear()+'-'+String(monthDate.getMonth()+1).padStart(2,'0');
+   const dueDate=recurringDateForMonth(monthDate.getFullYear(),monthDate.getMonth(),day);
+   if(createdDate>dueDate)return;
+   const iso=dueDate.getFullYear()+'-'+String(dueDate.getMonth()+1).padStart(2,'0')+'-'+String(dueDate.getDate()).padStart(2,'0');
+   const existingTransaction=data.transactions.some(t=>String(t.recurringId)===String(r.id)&&String(t.date||'').slice(0,7)===ym);
+   if(r.type==='income'){
+    if(existingTransaction){if(!r.generatedMonths.includes(ym)){r.generatedMonths.push(ym);changed=true}return}
+    if(r.generatedMonths.includes(ym))return;
+    const existingExpected=data.expectedIncomes.find(x=>x&&String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym);
+    if(existingExpected){if(!r.expectedMonths.includes(ym)){r.expectedMonths.push(ym);changed=true}return}
+    if(r.expectedMonths.includes(ym))return;
+    createExpectedIncomeRecord({
+     id:'expected-recurring-'+encodeURIComponent(String(r.id))+'-'+ym,
+     recurringId:r.id,recurringMonth:ym,
+     name:r.name||'Beklenen gelir',amount:Math.abs(Number(r.amount)||0),
+     category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',
+     date:iso,status:'pending',source:'recurring',createdAt:new Date().toISOString()
+    });
+    r.expectedMonths.push(ym);changed=true;return;
+   }
+   // Recurring expenses retain the existing rule: they post only on/after their due date.
+   if(offset!==0||todayDate<dueDate)return;
+   if(r.generatedMonths.includes(ym))return;
+   const deleted=data._denge_deleted&&data._denge_deleted.transactions;
+   const id='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
+   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(id)))){r.generatedMonths.push(ym);changed=true;return}
+   const amount=Math.abs(Number(r.amount)||0);
+   data.transactions.unshift({
+    id,type:'expense',name:(r.name||'Tekrarlayan')+' ↻',
+    category:r.category||'Diğer',amount:-amount,date:iso,time:'00:00',
+    account:r.account||((data.accounts||[])[0]||{}).name||'',recurringId:r.id
+   });
+   r.generatedMonths.push(ym);changed=true;
+  });
+ });
+ if(changed)save();
+}
 
 function inferAccountType(name){
  const n=String(name||'').trim().toLocaleLowerCase('tr-TR');
@@ -1035,6 +1097,8 @@ function computedAccountBalances(){
   out[name]=opening;
  });
  (data.transactions||[]).forEach(t=>{
+  const txDate=String(t&&t.date||'').slice(0,10);
+  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(txDate)&&txDate>localDateISO())return;
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
    const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
@@ -1192,7 +1256,7 @@ function sanitizeDengeData(src){
    if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0}));
  });
  ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0});});
- return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[]};
+ return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[]};
 }
 function __applyImportedBackup(raw){try{
  const imported=typeof raw==='string'?JSON.parse(raw):raw;
