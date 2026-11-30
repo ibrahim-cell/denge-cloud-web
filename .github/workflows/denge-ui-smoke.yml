@@ -59,8 +59,6 @@ jobs:
             while (true) {
               const token = tokenizer.getToken();
               const label = token.type.label;
-              if (token.start > code.length - 12 && label === '}') console.error('Final IIFE close matches:', stack[stack.length - 1]);
-              if (token.loc.start.line >= 2948) console.error('TAIL_TOKEN', label, token.loc.start.line, token.loc.start.column, 'STACK', stack.slice(-6));
               if (opens[label]) stack.push({ label, expected: opens[label], start: token.start, line: token.loc.start.line });
               else if (closes.has(label)) {
                 const top = stack[stack.length - 1];
@@ -92,7 +90,7 @@ jobs:
           SERVER_PID=$!
           trap "kill $SERVER_PID || true" EXIT
           cmp -s service-worker.js public/service-worker.js || { echo "Root and public service workers differ"; exit 1; }
-          grep -q "denge-static-v1.2.6-startup-syntax-fix" public/service-worker.js || { echo "Expected pending expense cache version missing"; exit 1; }
+          grep -q "denge-static-v1.2.7-render-brace-fix" public/service-worker.js || { echo "Expected pending expense cache version missing"; exit 1; }
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/index.html >/dev/null; then break; fi
             sleep 1
