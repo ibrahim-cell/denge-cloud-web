@@ -60,6 +60,7 @@ jobs:
               const token = tokenizer.getToken();
               const label = token.type.label;
               if (token.start > code.length - 12 && label === '}') console.error('Final IIFE close matches:', stack[stack.length - 1]);
+              if (token.loc.start.line >= 2948) console.error('TAIL_TOKEN', label, token.loc.start.line, token.loc.start.column, 'STACK', stack.slice(-6));
               if (opens[label]) stack.push({ label, expected: opens[label], start: token.start, line: token.loc.start.line });
               else if (closes.has(label)) {
                 const top = stack[stack.length - 1];
