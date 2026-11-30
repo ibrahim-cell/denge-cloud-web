@@ -40,13 +40,23 @@ jobs:
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          const chunks = html.split('<script');
           let checked = 0;
-          for (const match of scripts) {
-            if (/\\bsrc\\s*=/.test(match[1])) continue;
-            const code = match[2].trim();
+          for (let i = 1; i < chunks.length; i++) {
+            const chunk = chunks[i];
+            const tagEnd = chunk.indexOf('>');
+            const scriptEnd = chunk.indexOf('</script>');
+            if (tagEnd < 0 || scriptEnd < 0) continue;
+            const attrs = chunk.slice(0, tagEnd);
+            if (attrs.includes('src=') || attrs.includes('src =')) continue;
+            const code = chunk.slice(tagEnd + 1, scriptEnd).trim();
             if (!code) continue;
-            new vm.Script(code, { filename: 'index.html:inline-script-' + (++checked) });
+            try {
+              new vm.Script(code, { filename: 'index.html:inline-script-' + (++checked) });
+            } catch (error) {
+              console.error('Inline script #' + checked + ' syntax error:', error.message);
+              throw error;
+            }
           }
           console.log('Validated ' + checked + ' inline script(s)');
           NODE
