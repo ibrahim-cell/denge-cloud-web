@@ -1,0 +1,12 @@
+{
+  "version": "1.1.5",
+  "publishedAt": "2026-11-30",
+  "summary": "Güncelleme altyapısı ve daha güvenli PWA yenileme.",
+  "notes": [
+    "Otomatik sürüm kontrolü eklendi.",
+    "Güncelleme bildirimi ve Yenilikler ekranı hazırlandı.",
+    "PWA güncellemeleri kullanıcı onayıyla güvenli şekilde uygulanır.",
+    "Çevrimdışı kullanım ve finansal kayıtlar korunacak şekilde önbellek akışı iyileştirildi."
+  ],
+  "required": false
+}
