@@ -628,7 +628,7 @@ function getCategoryIconKey(name){
 }
 function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
 function icoIcon(k){return getCategoryIcon(k);} // legacy helper
-function save(){if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
+function save(){try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
 function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:value))}
 window.__dengeCloudBridge={
  getData:()=>data,
@@ -646,7 +646,7 @@ window.__dengeCloudBridge={
   next.recurring=Array.isArray(next.recurring)?next.recurring:[];
   next.reminders=Array.isArray(next.reminders)?next.reminders:[];
   next.netWorthHistory=Array.isArray(next.netWorthHistory)?next.netWorthHistory:[];
-  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:[];
+  
   next.accounts=Array.isArray(next.accounts)?next.accounts:cloneDengeData(initial.accounts);
   next.categories=next.categories||cloneDengeData(initial.categories);
   next.budgets=next.budgets||{};
@@ -2395,6 +2395,25 @@ function sendFinanceNotification(title,body,tag){
   }
  }catch(e){console.warn('Denge bildirimi gösterilemedi:',e)}
  return false;
+}
+function checkExpectedIncomeAlerts(){
+ if(!data||!data.settings||!data.settings.notifications||!notificationPermissionGranted())return;
+ const today=localDateISO(),todayDate=new Date(today+'T00:00:00');
+ let sent={};try{sent=JSON.parse(localStorage.getItem('denge-expected-income-alerts-v1')||'{}')||{}}catch(_){}
+ let changed=false;
+ (data.expectedIncomes||[]).filter(x=>x&&x.status==='pending').forEach(record=>{
+  const date=String(record.date||'').slice(0,10);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const due=new Date(date+'T00:00:00'),days=Math.round((due-todayDate)/86400000);
+  const state=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
+  if(!state)return;
+  const key=String(record.id)+'|'+date+'|'+state;if(sent[key])return;
+  const amount=new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(record.amount)||0);
+  const title=state==='overdue'?'Beklenen gelir gecikti':state==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın';
+  const body=(record.name||'Beklenen gelir')+' · '+amount+' · '+(state==='overdue'?'Ödeme tarihini kontrol et.':(record.account||'Hesabını kontrol et.'));
+  if(sendFinanceNotification(title,body,'expected-income-'+encodeURIComponent(key))){sent[key]=true;changed=true}
+ });
+ if(changed){try{localStorage.setItem('denge-expected-income-alerts-v1',JSON.stringify(sent))}catch(_){}}
 }
 function syncNativeFinanceSchedule(){
  if(!isNativeAndroidBridge()||typeof AndroidBridge.syncFinanceReminderSchedule!=='function')return;
