@@ -2194,7 +2194,7 @@ function profile(){
  +'</div><button class="profile-about-card" data-nav="about"><img class="profile-about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge"><div><b>Denge hakkında</b><span>Sürüm ve uygulama bilgileri</span></div><span class="chev">›</span></button></div><div style="height:8px"></div>';
 }
 function about(){
- const webVersion='1.1.4';
+ const webVersion='1.1.5';
  const nativeVersion=isNativeAndroidBridge()&&typeof AndroidBridge.getAppVersionName==='function'?AndroidBridge.getAppVersionName():'';
  const appVersion=nativeVersion||webVersion;
  const platformLabel=isNativeAndroidBridge()?'Android APK · WebView':(/Android/i.test(navigator.userAgent)?'Android · Chrome / PWA':(/Windows|Macintosh|Linux/i.test(navigator.userAgent)?'PC · Web / Chrome':'Web · Chrome / PWA'));
@@ -3491,4 +3491,4 @@ if(data.settings.security&&data.settings.pin){window.__pinBootDone=true;appLocke
 setInterval(()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}const active=document.activeElement;const editingAddForm=page==='add'&&!!(active&&active.closest&&active.closest('.add-page')&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));if(document.visibilityState==='hidden'&&data.settings.security&&!editingAddForm){appLocked=true;setPinGateVisible(true)}if(document.visibilityState==='visible'&&data.settings.security&&appLocked&&!editingAddForm){setPinGateVisible(true);setTimeout(showPinUnlock,80)}});
 })();
-</script></body></html>
+</script><script src="./update-center.js" defer></script></body></html>
