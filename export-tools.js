@@ -14,14 +14,16 @@ function buildSheets(d,from,to){
  const all=Array.isArray(d.transactions)?d.transactions:[],tx=all.filter(t=>{const dt=String(t&&t.date||'');return !dt||(dt>=from&&dt<=to)}).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
  const b=balances(d),accounts=(d.accounts||[]).filter(a=>String(a.name||'').trim()&&String(a.name).trim().toLowerCase()!=='hesap belirtilmemiş');
  const currency=d.settings&&d.settings.currency||'TRY',income=tx.filter(t=>t.type==='income').reduce((s,t)=>s+Math.max(0,num(t.amount)),0),expense=tx.filter(t=>t.type==='expense').reduce((s,t)=>s+Math.abs(Math.min(0,num(t.amount))),0);
+ const expected=(Array.isArray(d.expectedIncomes)?d.expectedIncomes:[]).filter(v=>{const date=String(v&&v.date||'');return !date||(date>=from&&date<=to)}),expectedPending=expected.filter(v=>v&&v.status==='pending'),expectedAmount=expectedPending.reduce((sum,v)=>sum+Math.max(0,num(v.amount)),0);
  const openDebt=(d.debts||[]).filter(x=>x&&x.status!=='closed').reduce((s,x)=>s+Math.max(0,num(x.remaining!==undefined?x.remaining:x.amount)),0),total=accounts.reduce((s,a)=>s+num(b[a.name]),0);
- const summary={headers:['Bilgi','Değer'],rows:[['Dışa aktarma zamanı',new Date().toLocaleString('tr-TR')],['İşlem tarih aralığı',from+' – '+to],['Para birimi',currency],['İşlem sayısı',tx.length],['Toplam gelir',income],['Toplam gider',expense],['Net nakit akışı',income-expense],['Nakit bakiye',num(b.Nakit)],['Banka bakiye',num(b.Banka)],['Tüm hesapların net bakiyesi',total],['Açık borç / alacak kalan toplamı',openDebt],['Transfer sayısı',tx.filter(t=>t.type==='transfer').length]]};
+ const summary={headers:['Bilgi','Değer'],rows:[['Dışa aktarma zamanı',new Date().toLocaleString('tr-TR')],['İşlem tarih aralığı',from+' – '+to],['Para birimi',currency],['İşlem sayısı',tx.length],['Toplam gelir',income],['Toplam gider',expense],['Net nakit akışı',income-expense],['Beklenen gelir toplamı (bakiyeye dahil değil)',expectedAmount],['Beklenen gelir kayıt sayısı',expected.length],['Nakit bakiye',num(b.Nakit)],['Banka bakiye',num(b.Banka)],['Tüm hesapların net bakiyesi',total],['Açık borç / alacak kalan toplamı',openDebt],['Transfer sayısı',tx.filter(t=>t.type==='transfer').length]]};
  const catRows=[];['income','expense'].forEach(k=>((d.categories||{})[k]||[]).forEach((name,i)=>catRows.push({type:k,name,index:i+1,icon:(d.categoryIcons||{})[name]||''})));
  const budgets=Object.entries(d.budgets||{}).map(([category,amount])=>({category,monthlyBudget:num(amount),currency}));
  const accountRows=accounts.map(a=>Object.assign({},a,{currentBalance:num(b[a.name])}));
  return [
  {name:'Özet',...summary},
  {name:'İşlemler',...recordsTable(tx,['id','type','name','category','amount','transferAmount','date','time','account','fromAccount','toAccount','person','debtType','debtTypeLabel','recurringId'])},
+ {name:'Beklenen Gelirler',...recordsTable(expected,['id','name','amount','category','account','date','status','source','recurringId','recurringMonth','receivedAmount','receivedDate','deferCount'])},
  {name:'Hesaplar',...recordsTable(accountRows,['id','name','openingBalance','balance','currentBalance'])},
  {name:'Kategoriler',...recordsTable(catRows,['type','name','index','icon'])},
  {name:'Bütçeler',...recordsTable(budgets,['category','monthlyBudget','currency'])},
