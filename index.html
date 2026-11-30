@@ -715,7 +715,7 @@ function migrateFutureIncomeTransactions(){
  let changed=false;
  data.transactions.forEach(t=>{
   const date=String(t&&t.date||'').slice(0,10);
-  if(t&&t.type==='income'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date>today){
+  if(t&&t.type==='income'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>today){
    const sourceId=String(t.id==null?'':t.id),existing=data.expectedIncomes.find(x=>x&&((sourceId&&String(x.sourceTransactionId||'')===sourceId)||String(x.id||'')==='expected-migrated-'+encodeURIComponent(sourceId)));
    if(!existing){
     const migrated=createExpectedIncomeRecord({
@@ -1099,7 +1099,7 @@ function computedAccountBalances(){
  });
  (data.transactions||[]).forEach(t=>{
   const txDate=String(t&&t.date||'').slice(0,10);
-  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(txDate)&&txDate>localDateISO())return;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(txDate)&&txDate>localDateISO())return;
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
    const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
@@ -2350,7 +2350,7 @@ function showExpectedIncomeEditor(existing){
  document.getElementById('expectedEditorSave').onclick=()=>{
   const name=document.getElementById('expectedName').value.trim(),amount=Number(String(document.getElementById('expectedAmount').value||'').replace(',','.')),category=document.getElementById('expectedCategory').value,account=document.getElementById('expectedAccount').value,date=document.getElementById('expectedDate').value;
   if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard('Gelir adı ve sıfırdan büyük tutar gir.','Eksik bilgi','error');return}
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
   if(!accounts.some(a=>String(a.name)===String(account))){showAlertCard('Beklenen gelirin yatacağı hesabı seç.','Hesap seçilmedi','error');return}
   data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
   if(editing){
@@ -2375,7 +2375,7 @@ function receiveExpectedIncome(id){
  document.getElementById('expectedReceiveConfirm').onclick=()=>{
   const amount=Number(String(document.getElementById('expectedReceivedAmount').value||'').replace(',','.')),date=document.getElementById('expectedReceivedDate').value;
   if(!Number.isFinite(amount)||amount<=0){showAlertCard('Gerçekleşen tutar sıfırdan büyük olmalı.','Geçersiz tutar','error');return}
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date>today){showAlertCard('Gerçekleşen gelir için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today){showAlertCard('Gerçekleşen gelir için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
   if((data.transactions||[]).some(t=>String(t.expectedIncomeId||'')===String(record.id)||String(t.id)===transactionId)){showAlertCard('Bu beklenen gelir zaten gerçek bir işleme dönüştürülmüş.','Çift kayıt engellendi','error');return}
   data.transactions.unshift({id:transactionId,expectedIncomeId:String(record.id),type:'income',name:record.name||'Beklenen gelir',category:record.category||'Diğer',amount:Math.round(amount*100)/100,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:record.account});
   record.status='received';record.realizedTransactionId=transactionId;record.receivedAmount=Math.round(amount*100)/100;record.receivedDate=date;record.receivedAt=new Date().toISOString();
@@ -2390,7 +2390,7 @@ function deferExpectedIncome(id){
  modal.innerHTML='<div class="settings-modal-card goal-modal-card"><h3>Beklenen geliri ertele</h3><p>'+esc(record.name||'Gelir')+' için yeni ödeme tarihi belirle.</p><label>Yeni tarih</label><input id="expectedDeferDate" type="date" class="field" value="'+esc(record.date||localDateISO())+'" min="'+localDateISO()+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedDeferCancel">Vazgeç</button><button type="button" class="primary" id="expectedDeferSave">Ertele</button></div></div>';
  document.body.appendChild(modal);
  modal.querySelector('#expectedDeferCancel').onclick=()=>modal.remove();
- modal.querySelector('#expectedDeferSave').onclick=()=>{const date=modal.querySelector('#expectedDeferDate').value;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date<localDateISO()){showAlertCard('Bugün veya ileri bir tarih seç.','Geçersiz tarih','error');return}record.date=date;record.deferCount=Number(record.deferCount||0)+1;record.updatedAt=new Date().toISOString();save();modal.remove();render(true);toast('Beklenen gelir ertelendi.')};
+ modal.querySelector('#expectedDeferSave').onclick=()=>{const date=modal.querySelector('#expectedDeferDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<localDateISO()){showAlertCard('Bugün veya ileri bir tarih seç.','Geçersiz tarih','error');return}record.date=date;record.deferCount=Number(record.deferCount||0)+1;record.updatedAt=new Date().toISOString();save();modal.remove();render(true);toast('Beklenen gelir ertelendi.')};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function cancelExpectedIncome(id){
@@ -2501,7 +2501,7 @@ function checkExpectedIncomeAlerts(){
  let changed=false;
  (data.expectedIncomes||[]).filter(x=>x&&x.status==='pending').forEach(record=>{
   const date=String(record.date||'').slice(0,10);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   const due=new Date(date+'T00:00:00'),days=Math.round((due-todayDate)/86400000);
   const state=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
   if(!state)return;
