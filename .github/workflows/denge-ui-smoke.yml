@@ -32,21 +32,55 @@ jobs:
           node-version: "22"
       - name: Install Playwright
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright acorn
           npx playwright install --with-deps chromium
       - name: Validate inline JavaScript syntax
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const vm = require('node:vm');
+          const acorn = require('acorn');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          const chunks = html.split('<script');
           let checked = 0;
-          for (const match of scripts) {
-            if (/\\bsrc\\s*=/.test(match[1])) continue;
-            const code = match[2].trim();
+          for (let i = 1; i < chunks.length; i++) {
+            const chunk = chunks[i];
+            const tagEnd = chunk.indexOf('>');
+            const scriptEnd = chunk.indexOf('</script>');
+            if (tagEnd < 0 || scriptEnd < 0) continue;
+            const attrs = chunk.slice(0, tagEnd);
+            if (attrs.includes('src=') || attrs.includes('src =')) continue;
+            const code = chunk.slice(tagEnd + 1, scriptEnd).trim();
             if (!code) continue;
-            new vm.Script(code, { filename: 'index.html:inline-script-' + (++checked) });
+            checked++;
+            const tokenizer = acorn.tokenizer(code, { ecmaVersion: 'latest', locations: true });
+            const stack = [];
+            const opens = { '(': ')', '[': ']', '{': '}', '${': '}' };
+            const closes = new Set([')', ']', '}']);
+            while (true) {
+              const token = tokenizer.getToken();
+              const label = token.type.label;
+              if (opens[label]) stack.push({ label, expected: opens[label], start: token.start, line: token.loc.start.line });
+              else if (closes.has(label)) {
+                const top = stack[stack.length - 1];
+                if (!top || top.expected !== label) {
+                  console.error('Unmatched closing ' + label + ' at offset ' + token.start + ' (line ' + token.loc.start.line + ')');
+                  console.error('Top open delimiter:', top, 'at line', top?.line);
+                  process.exit(2);
+                }
+                stack.pop();
+              }
+              if (label === 'eof') break;
+            }
+            if (stack.length) {
+              console.error('Unclosed delimiters:', stack.slice(-12).map(x => ({ ...x, line: code.slice(0, x.start).split('\\n').length })));
+              process.exit(2);
+            }
+            try {
+              acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script' });
+            } catch (error) {
+              console.error('Inline script #' + checked + ' parse error at line ' + error.loc?.line + ', column ' + error.loc?.column + ': ' + error.message);
+              throw error;
+            }
           }
           console.log('Validated ' + checked + ' inline script(s)');
           NODE
@@ -56,7 +90,7 @@ jobs:
           SERVER_PID=$!
           trap "kill $SERVER_PID || true" EXIT
           cmp -s service-worker.js public/service-worker.js || { echo "Root and public service workers differ"; exit 1; }
-          grep -q "denge-static-v1.2.5-pending-expense-confirmation" public/service-worker.js || { echo "Expected pending expense cache version missing"; exit 1; }
+          grep -q "denge-static-v1.2.7-render-brace-fix" public/service-worker.js || { echo "Expected pending expense cache version missing"; exit 1; }
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/index.html >/dev/null; then break; fi
             sleep 1
