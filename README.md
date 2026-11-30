@@ -13,7 +13,7 @@ Responsive personal-finance PWA for Android and desktop browsers.
 
 ## Financial model
 
-See [docs/FINANCIAL_MODEL.md](docs/FINANCIAL_MODEL.md) for the account ledger, credit-card available-limit model, dated limit changes, historical balances, warning behavior, and legacy-data limitations.
+See [docs/FINANCIAL_MODEL.md](docs/FINANCIAL_MODEL.md) for the account ledger, credit-card available-limit model, expected vs. realized income, dated limit changes, historical balances, warning behavior, and legacy-data limitations.
 
 **Source of truth:** account balances are derived from opening balances and the signed transaction ledger. Do not independently mutate a displayed or cached balance when saving a transaction.
 
