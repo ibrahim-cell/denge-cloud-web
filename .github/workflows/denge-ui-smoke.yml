@@ -52,19 +52,19 @@ jobs:
             const code = chunk.slice(tagEnd + 1, scriptEnd).trim();
             if (!code) continue;
             checked++;
-            const tokenizer = acorn.tokenizer(code, { ecmaVersion: 'latest' });
+            const tokenizer = acorn.tokenizer(code, { ecmaVersion: 'latest', locations: true });
             const stack = [];
-            const opens = { '(': ')', '[': ']', '{': '}' };
+            const opens = { '(': ')', '[': ']', '{': '}', '${': '}' };
             const closes = new Set([')', ']', '}']);
             while (true) {
               const token = tokenizer.getToken();
               const label = token.type.label;
-              if (opens[label]) stack.push({ label, expected: opens[label], start: token.start });
+              if (opens[label]) stack.push({ label, expected: opens[label], start: token.start, line: token.loc.start.line });
               else if (closes.has(label)) {
                 const top = stack[stack.length - 1];
                 if (!top || top.expected !== label) {
-                  console.error('Unmatched closing ' + label + ' at offset ' + token.start + ' (line ' + token.loc?.start?.line + ')');
-                  console.error('Top open delimiter:', top);
+                  console.error('Unmatched closing ' + label + ' at offset ' + token.start + ' (line ' + token.loc.start.line + ')');
+                  console.error('Top open delimiter:', top, 'at line', top?.line);
                   process.exit(2);
                 }
                 stack.pop();
