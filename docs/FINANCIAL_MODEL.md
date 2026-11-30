@@ -28,7 +28,23 @@ Limit değişikliği açılış bakiyesini yeniden yazmaz. Her değişiklik `cre
 
 Kredi kartı hesabının türü doğrudan başka hesap türüne çevrilmez; kart borcunun/limit defterinin yanlış sınıflandırılmaması için ayrı hesap açılmalıdır.
 
-## 3. Tarih bazlı bakiye
+## 3. Beklenen gelir ve gerçekleşen gelir
+
+Henüz hesaba geçmemiş para `expectedIncomes` koleksiyonunda tutulur; `transactions` işlem defterine yazılmaz ve hiçbir hesap/net varlık bakiyesine eklenmez.
+
+- Gelir formunda kullanıcı `Gerçekleşen gelir` veya `Beklenen gelir` seçebilir. Gelecek tarihli gelir, seçimden bağımsız olarak beklenen gelir olarak kaydedilir.
+- Beklenen gelir kaydı ad, tutar, kategori, hedef hesap ve beklenen tarihi tutar. Durumları bekliyor, gerçekleşti veya iptal edildi olarak izlenir.
+- Ödeme hesaba geçtiğinde kullanıcı `Geldi` işlemini onaylar. Gerçekleşen tutar ve tarih doğrulanır; beklenen kaydın kimliğine bağlı tekil bir gelir işlemi oluşturulur. Aynı kaydın yeniden onaylanması ikinci işlem oluşturmaz.
+- Erteleme yalnızca beklenen tarihi değiştirir. İptal, beklenen kaydı iptal durumuna alır. İkisi de hesap bakiyesini değiştirmez.
+- Eski kayıtlarda bugünden ileri tarihli gelir işlemleri uygulama açılışında beklenen gelir defterine taşınır. Gerçekleşmiş ve geçmiş tarihli gelir işlemleri değiştirilmez.
+- Yinelenen gelir planları, cari ve bir sonraki ödeme dönemi için beklenen gelir oluşturur. Kullanıcı gerçekleşti onayı verene kadar gerçek gelir işlemine dönüşmez. Yinelenen giderlerin mevcut ödeme günü davranışı korunur.
+- Beklenen gelirler bulut verisinin ve JSON yedeğinin parçasıdır; Excel dışa aktarımında ayrı bir `Beklenen Gelirler` sayfasında gösterilir. Gerçekleşen gelir toplamına ve hesap bakiyelerine karıştırılmaz.
+
+### Bildirim zamanlaması
+
+Uygulama açıkken veya yeniden ön plana geldiğinde beklenen tarihten bir gün önce, ödeme günü ve gecikme durumunda bildirim kontrol edilir. Kontrol aynı kayıt/tarih/durum için tekrarlı bildirim üretmemek üzere cihazda işaretlenir. Uygulama tamamen kapalıyken arka planda kesin bildirim garantisi verilmez; web/PWA tarafında bunun için ayrıca zamanlanmış push bildirimi altyapısı gerekir.
+
+## 4. Tarih bazlı bakiye
 
 Net Varlık Geçmişi ekranındaki tarih seçimi, seçilen gün sonuna kadar kayıtlı işlemleri ve o güne kadar geçerli kredi kartı limit olaylarını hesaplar.
 
@@ -44,19 +60,19 @@ Eski hesap kayıtlarında `createdAt` veya kredi kartı limit geçmişi bulunmay
 
 Eski kredi kartlarında ilk limit düzenlemesinde eski limit açılış noktası olarak sabitlenir; önceki kayıtlar yeniden yazılmaz. Eski yedeklerde eksik açılış alanları ayrıca doğrulanmalıdır.
 
-## 4. Eksi bakiye ve limit uyarıları
+## 5. Eksi bakiye ve limit uyarıları
 
 Nakit/banka hesabındaki gider veya transfer kaynak bakiyeyi eksiye düşürecekse; kredi kartı gideri kullanılabilir limiti aşacaksa işlem öncesinde uyarı gösterilir.
 
 Bu uyarılar yeni kayıt ve düzenleme akışlarında bilinçli olarak yumuşaktır: kullanıcı işlemi iptal edebilir veya eksi bakiyeye/limit aşımına izin vererek devam edebilir. Finansal gerçekliği engellemek yerine kullanıcının kararını görünür kılar. Uyarıyı onaylamak, bakiyeyi ayrıca değiştirmez; işlem yine yalnızca deftere yazılır.
 
-## 5. Kategori ikonları
+## 6. Kategori ikonları
 
 İkon anahtarları tek bir `CATEGORY_ICON_KEYS` kataloğunda tutulur. Varsayılan kategori eşleştirmeleri `CATEGORY_ICON_DEFAULTS` içindedir; kullanıcının seçtiği `categoryIcons` değeri önceliklidir. Tanınmayan veya geçersiz ikon anahtarı katalog dışı SVG üretmez ve güvenli geri dönüş ikonuna düşer.
 
 Yeni ikon eklenirken katalogla birlikte `sicon()` içindeki SVG karşılığı da eklenmelidir.
 
-## 6. Değişiklik ve test ilkeleri
+## 7. Değişiklik ve test ilkeleri
 
 Finansal değişikliklerde en az şu senaryolar kontrol edilmelidir:
 
