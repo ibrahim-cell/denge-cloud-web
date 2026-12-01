@@ -2327,7 +2327,7 @@ function expectedIncomeStatusLabel(record){
  if(record.status==='received')return 'Gerçekleşti';
  if(record.status==='cancelled')return 'İptal edildi';
  const info=expectedIncomeDateInfo(record);
- return info.days!==null&&info.days<0?'Gecikti':'Bekleniyor';
+ return info.days!==null&&info.days<0?(record.kind==='expense'?'Gider gecikti':'Gelir gecikti'):'Bekleniyor';
 }
 function expectedIncomePendingTotals(){
  const records=(data.expectedIncomes||[]).filter(x=>x&&x.status==='pending');
@@ -2434,10 +2434,10 @@ function payExpectedExpense(id){
 function deferExpectedIncome(id){
  const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending')return;
  const modal=document.createElement('div');modal.className='settings-modal expected-income-modal';
- modal.innerHTML='<div class="settings-modal-card goal-modal-card"><h3>Beklenen geliri ertele</h3><p>'+esc(record.name||'Gelir')+' için yeni ödeme tarihi belirle.</p><label>Yeni tarih</label><input id="expectedDeferDate" type="date" class="field" value="'+esc(record.date||localDateISO())+'" min="'+localDateISO()+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedDeferCancel">Vazgeç</button><button type="button" class="primary" id="expectedDeferSave">Ertele</button></div></div>';
+ modal.innerHTML='<div class="settings-modal-card goal-modal-card"><h3>'+(record.kind==='expense'?'Beklenen gideri ertele':'Beklenen geliri ertele')+'</h3><p>'+esc(record.name||(record.kind==='expense'?'Gider':'Gelir'))+' için yeni ödeme tarihi belirle.</p><label>Yeni tarih</label><input id="expectedDeferDate" type="date" class="field" value="'+esc(record.date||localDateISO())+'" min="'+localDateISO()+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedDeferCancel">Vazgeç</button><button type="button" class="primary" id="expectedDeferSave">Ertele</button></div></div>';
  document.body.appendChild(modal);
  modal.querySelector('#expectedDeferCancel').onclick=()=>modal.remove();
- modal.querySelector('#expectedDeferSave').onclick=()=>{const date=modal.querySelector('#expectedDeferDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<localDateISO()){showAlertCard('Bugün veya ileri bir tarih seç.','Geçersiz tarih','error');return}record.date=date;record.deferCount=Number(record.deferCount||0)+1;record.updatedAt=new Date().toISOString();save();modal.remove();render(true);toast('Beklenen gelir ertelendi.')};
+ modal.querySelector('#expectedDeferSave').onclick=()=>{const date=modal.querySelector('#expectedDeferDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<localDateISO()){showAlertCard('Bugün veya ileri bir tarih seç.','Geçersiz tarih','error');return}record.date=date;record.deferCount=Number(record.deferCount||0)+1;record.updatedAt=new Date().toISOString();save();modal.remove();render(true);toast(record.kind==='expense'?'Beklenen gider ertelendi.':'Beklenen gelir ertelendi.')};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function cancelExpectedIncome(id){
