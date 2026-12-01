@@ -2373,7 +2373,7 @@ function showExpectedIncomeEditor(existing){
  document.getElementById('expectedEditorSave').onclick=()=>{
   const kind=kindSelect.value,name=document.getElementById('expectedName').value.trim(),amount=Number(String(document.getElementById('expectedAmount').value||'').replace(',','.')),category=categorySelect.value,account=document.getElementById('expectedAccount').value,date=document.getElementById('expectedDate').value,expense=kind==='expense';
   if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard((expense?'Gider':'Gelir')+' adı ve sıfırdan büyük tutar gir.','Eksik bilgi','error');return}
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
   if(!accounts.some(a=>String(a.name)===String(account))){showAlertCard((expense?'Beklenen giderin ödeneceği':'Beklenen gelirin yatacağı')+' hesabı seç.','Hesap seçilmedi','error');return}
   data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
   if(editing){
