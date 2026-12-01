@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.2.8-pending-home-icon';
+const CACHE_NAME = 'denge-static-v1.2.9-chevron-fix';
 const CORE = ['./', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
