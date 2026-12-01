@@ -2371,9 +2371,14 @@ function showExpectedIncomeEditor(existing){
  kindSelect.onchange=()=>updateKindFields(kindSelect.value);
  document.getElementById('expectedEditorCancel').onclick=()=>modal.remove();
  document.getElementById('expectedEditorSave').onclick=()=>{
-  const kind=kindSelect.value,name=document.getElementById('expectedName').value.trim(),amount=Number(String(document.getElementById('expectedAmount').value||'').replace(',','.')),category=categorySelect.value,account=document.getElementById('expectedAccount').value,date=document.getElementById('expectedDate').value,expense=kind==='expense';
+  const kind=kindSelect.value,name=document.getElementById('expectedName').value.trim(),amount=Number(String(document.getElementById('expectedAmount').value||'').replace(',','.')),category=categorySelect.value,account=document.getElementById('expectedAccount').value,expense=kind==='expense';
+  const dateInput=document.getElementById('expectedDate');
+  let date=String(dateInput?.value||'').trim();
+  if(!date&&dateInput?.valueAsDate){const picked=dateInput.valueAsDate;date=localDateISO(new Date(picked.getUTCFullYear(),picked.getUTCMonth(),picked.getUTCDate()));}
   if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard((expense?'Gider':'Gelir')+' adı ve sıfırdan büyük tutar gir.','Eksik bilgi','error');return}
-  const validExpectedDate=typeof date==='string'&&date.length===10&&date[4]==='-'&&date[7]==='-'&&!Number.isNaN(Date.parse(date))&&new Date(date+'T00:00:00').toISOString().slice(0,10)===date;
+  const dateMatch=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  let validExpectedDate=false;
+  if(dateMatch){const year=Number(dateMatch[1]),month=Number(dateMatch[2]),day=Number(dateMatch[3]),check=new Date(year,month-1,day);validExpectedDate=check.getFullYear()===year&&check.getMonth()===month-1&&check.getDate()===day;}
   if(!validExpectedDate){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
   if(!accounts.some(a=>String(a.name)===String(account))){showAlertCard((expense?'Beklenen giderin ödeneceği':'Beklenen gelirin yatacağı')+' hesabı seç.','Hesap seçilmedi','error');return}
   data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
