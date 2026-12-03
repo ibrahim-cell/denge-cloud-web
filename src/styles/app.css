@@ -263,6 +263,13 @@
 .native-select-control .themed-picker-trigger{width:100%}
 .dark .styled-date-trigger .date-icon{color:#a99aff}
 .dark .native-select-control .themed-picker-trigger{background:#202332!important;border-color:#303345!important;color:#eef0fa!important}
+.transaction-advanced-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.transaction-advanced-filters label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#858c9c;font-size:10px;font-weight:750}
+.transaction-advanced-filters select{width:100%;height:38px;min-width:0;border:1px solid #eceaf4;border-radius:12px;background:#fff;color:#364055;padding:0 10px;font-size:12px;outline:none}
+.transaction-advanced-filters select:focus{border-color:#8376ed;box-shadow:0 0 0 3px #8376ed20}
+.dark .transaction-advanced-filters select{background:#202332;border-color:#303345;color:#eef0fa}
+.transaction-date-filter .transaction-date-clear{white-space:nowrap;font-size:10px;font-weight:750;padding:7px 9px;border-radius:10px;background:#eeebff;color:#6758e8}
+.dark .transaction-date-filter .transaction-date-clear{background:#292741;color:#b4a9ff}
 .transaction-date-filter .styled-date-trigger{height:36px;min-height:36px;padding:0 8px;border-radius:10px;font-size:11px;gap:6px}
 .transaction-date-filter .styled-date-trigger .date-icon svg{width:14px;height:14px}
 @media(max-width:520px){.transaction-date-filter .styled-date-trigger{font-size:10px;padding:0 5px}.transaction-date-filter .styled-date-trigger .date-icon svg{width:12px;height:12px}}
