@@ -3190,6 +3190,9 @@ function showCurrency(){const options=['TRY','USD','EUR','GBP'];const labels={TR
 
 if(data.settings.security&&data.settings.pin){appLocked=true;window.__pinBootDone=true;setPinGateVisible(true)}
 render();
+// Restore the native alarm timeline from persisted local data at every Android launch.
+// This is important after reinstall/update, permission return, or a device restart.
+try{syncNativeFinanceSchedule();syncNativeHomeWidget()}catch(error){console.warn('Android finans takvimi başlatılamadı:',error)}
 window.__dengeCloudStateChanged=(state)=>updateCloudPanel(state);
 window.__dengeCloudAuthDismissed=false;
 window.__dengeMaybeShowCloudAuth=()=>{
