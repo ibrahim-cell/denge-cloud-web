@@ -961,3 +961,459 @@ input,textarea,select,[contenteditable="true"]{
   .settings-modal-card textarea{transition:none}
 }
 
+
+
+
+/* Denge unified compact design system — settings, transactions, reports and dialogs */
+:root{
+  --denge-accent:#7564ef;
+  --denge-accent-soft:#eeebff;
+  --denge-surface:#fff;
+  --denge-border:#e9e7f1;
+  --denge-muted:#858da0;
+  --denge-radius-card:18px;
+  --denge-radius-control:12px;
+}
+.dark{
+  --denge-accent:#a99aff;
+  --denge-accent-soft:#292541;
+  --denge-surface:#181a27;
+  --denge-border:#292c3c;
+  --denge-muted:#9da4b7;
+}
+
+/* Settings: consistent icon / title / description / trailing control alignment */
+.settings-section-label{
+  margin:16px 4px 7px;
+  color:var(--denge-muted);
+  font-size:11px;
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:.015em;
+}
+.setting-group{
+  border-radius:var(--denge-radius-card);
+  border-color:var(--denge-border);
+  margin-bottom:9px;
+  box-shadow:0 4px 14px rgba(25,22,58,.035);
+}
+.setting{
+  min-height:60px;
+  padding:10px 13px;
+  gap:12px;
+  border-color:var(--denge-border);
+}
+.setting:last-child{border-bottom:0}
+.setting .setleft{
+  flex:1;
+  min-width:0;
+  gap:10px;
+  align-items:center;
+}
+.setting .setleft>.seticon{
+  width:35px;
+  height:35px;
+  flex:0 0 35px;
+  border-radius:12px;
+}
+.setting .setleft>span:not(.seticon){
+  display:flex;
+  flex:1;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:3px;
+}
+.setting .setleft>b,
+.setting .setleft>span:not(.seticon)>b{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  color:inherit;
+  font-size:12px;
+  font-weight:750;
+  line-height:1.3;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.setting .setting-sub,
+.setting .setleft>span:not(.seticon)>small{
+  display:block;
+  max-width:100%;
+  margin:0;
+  color:var(--denge-muted);
+  font-size:9px;
+  font-weight:500;
+  line-height:1.4;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.setting .setright{
+  flex:0 0 auto;
+  max-width:36%;
+  justify-content:flex-end;
+  gap:4px;
+  font-size:10px;
+  line-height:1.3;
+  white-space:nowrap;
+}
+.setting .switch{flex:0 0 43px}
+.settings-note{
+  padding:7px 12px 9px;
+  font-size:9px;
+  line-height:1.4;
+}
+.backup-row{gap:7px}
+.backup-row .setting{
+  min-height:58px;
+  padding:10px;
+  border:1px solid var(--denge-border);
+  border-radius:15px;
+}
+.backup-row .setting .setleft{gap:8px}
+.backup-row .setting .seticon{width:32px;height:32px;flex-basis:32px}
+.backup-row .setting .setleft>b{font-size:11px;white-space:nowrap}
+.budget-notifications-group{margin-bottom:9px}
+.budget-notifications-toggle{
+  min-height:46px;
+  padding:9px 13px;
+  font-size:11px;
+}
+.budget-notifications-panel .setting{min-height:56px;padding:9px 12px}
+.budget-notifications-panel .reminder-preferences{
+  padding:9px 12px 11px;
+  gap:5px 9px;
+}
+.budget-notifications-panel .reminder-preferences label{font-size:9px;line-height:1.35}
+.budget-notifications-panel .reminder-preferences .field{
+  height:35px;
+  min-height:35px;
+  margin:0;
+  padding:6px 9px;
+  border-radius:10px;
+  font-size:10px;
+}
+
+/* Transaction history: shorter rows, clearer type hierarchy and calmer filters */
+.transactions-header{margin-bottom:12px}
+.transactions-header h1{font-size:19px;letter-spacing:-.25px}
+.transactions-view-switch{
+  gap:4px;
+  padding:4px;
+  margin-bottom:10px;
+  border-radius:14px;
+}
+.transactions-view-switch button{
+  min-height:36px;
+  padding:8px 5px;
+  gap:5px;
+  border-radius:10px;
+  font-size:10px;
+  line-height:1.2;
+}
+.transactions-view-icon svg{width:15px;height:15px}
+.transactions-page .seg,
+.shell:has(.transactions-view-switch) .seg{
+  gap:3px;
+  padding:3px;
+  margin-bottom:9px;
+  border-radius:13px;
+}
+.transactions-page .seg button,
+.shell:has(.transactions-view-switch) .seg button{
+  min-height:34px;
+  padding:7px 4px;
+  border-radius:10px;
+  font-size:10px;
+  line-height:1.15;
+}
+.transaction-advanced-filters{gap:7px;margin:0 0 8px}
+.transaction-advanced-filters label{gap:4px;font-size:9px}
+.transaction-advanced-filters select{
+  height:35px;
+  border-radius:10px;
+  padding:0 9px;
+  font-size:10px;
+}
+.transaction-date-filter{
+  gap:6px;
+  margin:0 0 9px;
+  padding:7px 8px;
+  border-radius:12px;
+}
+.transaction-date-filter label{gap:3px;font-size:8px}
+.transaction-date-filter input,
+.transaction-date-filter .styled-date-trigger{
+  min-height:32px;
+  height:32px;
+  border-radius:9px;
+  padding:0 7px;
+  font-size:10px;
+}
+.transaction-date-clear{
+  min-height:30px;
+  padding:6px 8px;
+  border-radius:9px;
+  font-size:9px;
+}
+.day-title{
+  margin:10px 2px 5px;
+  font-size:9px;
+  line-height:1.3;
+  letter-spacing:.01em;
+}
+.day-list{
+  margin-bottom:8px;
+  border-radius:15px;
+}
+.day-list .tx-action{
+  min-height:0;
+  border-color:var(--denge-border);
+}
+.day-list .txrow{
+  min-height:58px;
+  gap:9px;
+  padding:8px 10px;
+}
+.day-list .caticon{
+  width:36px;
+  height:36px;
+  border-radius:11px;
+}
+.day-list .caticon svg{width:17px;height:17px}
+.day-list .txmain{min-width:0}
+.day-list .txmain b{
+  font-size:12px;
+  line-height:1.25;
+  font-weight:750;
+  letter-spacing:0;
+  text-transform:none;
+}
+.day-list .txmain span{
+  margin-top:2px;
+  font-size:9px;
+  line-height:1.3;
+  overflow-wrap:anywhere;
+}
+.day-list .txrow>strong{
+  flex:0 0 auto;
+  font-size:12px;
+  line-height:1.2;
+  letter-spacing:-.15px;
+  white-space:nowrap;
+}
+.transaction-pager{padding:12px 8px 17px}
+.transaction-pager button{font-size:10px}
+
+/* Reports: compact tabs and cards while preserving visible TL values */
+.analysis-page{padding-top:0}
+.analysis-top{margin-bottom:9px}
+.analysis-top h1{font-size:18px;line-height:32px;letter-spacing:-.3px}
+.analysis-top .analysis-back{width:32px;height:32px}
+.analysis-page .report-period-switch.report-period-three{
+  min-height:48px;
+  gap:4px;
+  padding:4px;
+  margin-bottom:9px;
+  border-radius:14px;
+}
+.analysis-page .report-period-switch.report-period-three button{
+  min-height:38px;
+  padding:6px 4px;
+  border-radius:10px;
+  font-size:10px;
+  font-weight:750;
+}
+.analysis-page .report-week-picker{
+  grid-template-columns:32px minmax(0,1fr) 32px auto;
+  gap:5px;
+  padding:5px;
+  margin-bottom:9px;
+  border-radius:12px;
+}
+.analysis-page .report-week-picker button{
+  height:31px;
+  border-radius:9px;
+  font-size:10px;
+}
+.analysis-page .report-week-picker>div b{font-size:10px}
+.analysis-page .report-week-picker>div small{font-size:8px}
+.analysis-page .month-picker{margin-bottom:9px}
+.analysis-page .month-trigger{height:32px;border-radius:10px;font-size:10px}
+.analysis-page .analysis-tabs{
+  gap:3px;
+  padding:3px;
+  margin-bottom:9px;
+  border-radius:13px;
+}
+.analysis-page .analysis-tabs button{
+  height:34px;
+  border-radius:10px;
+  font-size:10px;
+}
+.analysis-page .report-summary-grid{
+  gap:7px;
+  margin:0 0 11px;
+}
+.analysis-page .report-summary-card{
+  min-height:78px;
+  padding:10px 11px;
+  gap:4px;
+  border-radius:15px;
+}
+.analysis-page .report-summary-card small{font-size:9px;line-height:1.25}
+.analysis-page .report-summary-card b{font-size:16px;line-height:1.2}
+.analysis-page .report-summary-card span{font-size:8px;line-height:1.25}
+.analysis-page .report-section{margin-top:11px}
+.analysis-page .report-section-title{
+  gap:8px;
+  margin:0 2px 6px;
+}
+.analysis-page .report-section-title b{font-size:12px;line-height:1.25}
+.analysis-page .report-section-title span{
+  font-size:9px;
+  line-height:1.25;
+  text-align:right;
+}
+.analysis-page .report-category-list{
+  padding:3px 10px;
+  border-radius:15px;
+}
+.analysis-page .report-category-row{
+  grid-template-columns:30px minmax(0,1fr) auto;
+  gap:8px;
+  padding:9px 1px;
+}
+.analysis-page .report-category-icon{width:28px;height:28px;border-radius:9px}
+.analysis-page .report-category-icon svg{width:15px;height:15px}
+.analysis-page .report-category-main{gap:3px}
+.analysis-page .report-category-main>b{font-size:11px;line-height:1.25}
+.analysis-page .report-category-main>small{font-size:8px;line-height:1.3}
+.analysis-page .report-category-track{height:4px;margin-top:1px}
+.analysis-page .report-category-value{font-size:10px;line-height:1.2}
+.analysis-page .report-category-value small{font-size:8px;margin-top:3px}
+.analysis-page .analysis-main-card{
+  padding:13px 12px 11px;
+  margin-bottom:11px;
+  border-radius:17px;
+}
+.analysis-page .analysis-card-head{gap:8px;margin-bottom:10px}
+.analysis-page .analysis-card-head span{font-size:10px}
+.analysis-page .analysis-card-head strong{font-size:19px}
+.analysis-page .analysis-card-body{
+  grid-template-columns:minmax(100px,34%) minmax(0,1fr);
+  gap:10px;
+}
+.analysis-page .analysis-donut{width:min(100%,126px)}
+.analysis-page .analysis-legend{gap:1px}
+.analysis-page .analysis-legend-row{
+  grid-template-columns:7px minmax(0,1fr) auto auto;
+  gap:4px;
+  margin:3px 0;
+  font-size:9px;
+}
+.analysis-page .analysis-legend-row b{font-size:9px}
+.analysis-page .analysis-legend-row small{font-size:8px;min-width:24px}
+.analysis-page .report-chart-note{margin-top:8px;font-size:9px;line-height:1.4}
+.analysis-page .report-comparison{gap:7px}
+.analysis-page .report-comparison>div{padding:10px;border-radius:14px}
+.analysis-page .report-comparison small{font-size:9px;line-height:1.3}
+.analysis-page .report-comparison strong{font-size:16px;line-height:1.2}
+.analysis-page .report-comparison em{font-size:8px;line-height:1.3}
+.analysis-page .report-dual-bars{gap:8px;padding:11px;border-radius:15px}
+.analysis-page .report-dual-bar-row{
+  grid-template-columns:35px minmax(0,1fr) 88px;
+  gap:5px;
+  font-size:8px;
+}
+.analysis-page .report-dual-bar-row>small{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:2px;
+  font-size:8px;
+  line-height:1.15;
+  white-space:nowrap;
+}
+.analysis-page .report-dual-bar{gap:2px;padding:2px;border-radius:6px}
+.analysis-page .report-dual-bar i{height:5px}
+.analysis-page .report-forecast{
+  padding:12px;
+  border-radius:15px;
+}
+.analysis-page .report-forecast>small{display:block;font-size:9px;line-height:1.4}
+.analysis-page .report-forecast>strong{font-size:20px;line-height:1.2;margin:5px 0 7px}
+.analysis-page .report-year-row{
+  grid-template-columns:minmax(0,1fr) auto auto;
+  gap:7px;
+  padding:9px 0;
+  font-size:10px;
+}
+.analysis-page .report-year-row strong{font-size:14px}
+.analysis-page .report-year-row small{font-size:8px}
+
+/* Shared controls and dialogs use the same compact radius, typography and spacing */
+.seg{gap:3px;padding:3px;border-radius:13px}
+.seg button{min-height:35px;padding:7px 9px;border-radius:10px;font-size:11px}
+.settings-modal-card,.goal-modal-card,.picker-card,.tx-modal-card,.debt-modal-card,.reminder-editor-card,.cloud-modal-card{
+  border-radius:20px;
+  padding:16px;
+}
+.settings-modal-card h3,.goal-modal-card h3,.picker-card h3,.tx-modal-card h3,.debt-modal-card h3{
+  font-size:15px;
+  line-height:1.3;
+  letter-spacing:-.15px;
+}
+.settings-modal-card p,.goal-modal-card p,.picker-card p,.tx-modal-card p,.debt-modal-card p{
+  font-size:10px;
+  line-height:1.5;
+}
+.settings-modal-card label,.goal-modal-card label,.picker-card label,.tx-modal-card label,.debt-modal-card label{
+  font-size:10px;
+  line-height:1.35;
+}
+.settings-modal-card input:not([type=checkbox]):not([type=radio]),
+.settings-modal-card select,.settings-modal-card textarea,
+.goal-modal-card input:not([type=checkbox]):not([type=radio]),
+.goal-modal-card select,.goal-modal-card textarea,
+.picker-card input:not([type=checkbox]):not([type=radio]),
+.picker-card select,.picker-card textarea,
+.tx-modal-card input:not([type=checkbox]):not([type=radio]),
+.tx-modal-card select,.tx-modal-card textarea,
+.debt-modal-card input:not([type=checkbox]):not([type=radio]),
+.debt-modal-card select,.debt-modal-card textarea{
+  min-height:40px;
+  padding:9px 11px;
+  border-radius:11px;
+  font-size:11px;
+}
+.settings-modal-card .goal-actions button,
+.settings-modal-card .pin-actions button,
+.settings-modal-card .confirm-actions button,
+.goal-modal-card .goal-actions button,
+.tx-modal-card .goal-actions button,
+.debt-modal-card .goal-actions button{
+  min-height:40px;
+  border-radius:11px;
+  font-size:11px;
+}
+.dark .setting-group{box-shadow:none}
+.dark .day-list .tx-action{border-color:#292c3c}
+.dark .day-list .txrow{background:#181a27}
+.dark .transaction-date-filter{background:#181a27;border-color:#292c3c}
+.dark .analysis-page .report-period-switch.report-period-three{background:#1c2030;border-color:#34374b}
+.dark .analysis-page .report-period-switch.report-period-three button.active{background:#282344;color:#c5baff}
+.dark .analysis-page .report-forecast{background:#24213d;border-color:#3a345a}
+@media(max-width:380px){
+  .setting{padding:9px 10px;gap:8px}
+  .setting .setleft{gap:8px}
+  .setting .setright{font-size:9px;max-width:34%}
+  .day-list .txrow{padding:8px 9px;gap:7px}
+  .day-list .txrow>strong{font-size:11px}
+  .analysis-page .report-dual-bar-row{grid-template-columns:31px minmax(0,1fr) 80px;gap:4px}
+  .analysis-page .analysis-card-body{grid-template-columns:minmax(92px,33%) minmax(0,1fr);gap:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .setting,.seg button,.analysis-tabs button,.transactions-view-switch button{transition:none!important}
+}
