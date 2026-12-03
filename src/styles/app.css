@@ -1482,3 +1482,60 @@ input,textarea,select,[contenteditable="true"]{
     max-width:136px;
   }
 }
+
+
+/* LIGHT THEME COMPLETION — reports and quick-add must follow the selected theme */
+body:not(.dark) .analysis-page .analysis-tabs{background:#eeedf6!important;border-color:#e5e2f0!important}
+body:not(.dark) .analysis-page .analysis-tabs button{color:#858b9c!important}
+body:not(.dark) .analysis-page .analysis-tabs button.active{background:linear-gradient(135deg,#7563ee,#8a78f4)!important;color:#fff!important;border:0!important;box-shadow:0 3px 10px rgba(103,88,239,.2)!important}
+body:not(.dark) .analysis-page .report-summary-card,
+body:not(.dark) .analysis-page .analysis-main-card,
+body:not(.dark) .analysis-page .report-category-list,
+body:not(.dark) .analysis-page .report-comparison>div,
+body:not(.dark) .analysis-page .report-finance-breakdown{background:#fff!important;border-color:#e9e7f1!important;color:#252b3b!important;box-shadow:0 5px 18px rgba(39,35,75,.045)}
+body:not(.dark) .analysis-page .report-summary-card small,
+body:not(.dark) .analysis-page .report-summary-card span,
+body:not(.dark) .analysis-page .analysis-card-head span,
+body:not(.dark) .analysis-page .report-chart-note,
+body:not(.dark) .analysis-page .report-comparison small{color:#858da0!important}
+body:not(.dark) .analysis-page .analysis-card-head strong{color:#252b3b}
+body:not(.dark) .analysis-page .analysis-card-head strong.income{color:#159866}
+body:not(.dark) .analysis-page .analysis-card-head strong.expense{color:#e26070}
+body:not(.dark) .analysis-page .analysis-donut-inner{background:#fff!important;border:1px solid #eeebf5!important;box-shadow:0 2px 9px rgba(39,35,75,.07)!important}
+body:not(.dark) .analysis-page .analysis-donut-inner b{color:#292d40!important}
+body:not(.dark) .analysis-page .analysis-donut-inner span{color:#858da0!important}
+body:not(.dark) .analysis-page .analysis-legend-row b{color:#34394a!important}
+body:not(.dark) .analysis-page .analysis-legend-row small{color:#858da0!important}
+body:not(.dark) .analysis-page .analysis-legend-row span:nth-child(2){color:#626a7c!important}
+body:not(.dark) .analysis-page .report-category-main>b,
+body:not(.dark) .analysis-page .report-category-value{color:#34394a!important}
+body:not(.dark) .analysis-page .report-category-main>small{color:#858da0!important}
+body:not(.dark) .analysis-page .report-category-track,
+body:not(.dark) .analysis-page .report-dual-bar{background:#eeedf4!important}
+body:not(.dark) .analysis-page .report-category-row{border-color:#eeedf4!important}
+body:not(.dark) .analysis-page .report-category-icon{background:#f0edff!important;color:#6d5dfc!important}
+body:not(.dark) .analysis-page .report-comparison strong{color:#30364a!important}
+body:not(.dark) .analysis-page .report-section-title b{color:#292f40!important}
+body:not(.dark) .analysis-page .report-section-title span{color:#858da0!important}
+body:not(.dark) .analysis-page .report-detail-row{color:#34394a!important;border-color:#eeedf4!important}
+body:not(.dark) .analysis-page .report-detail-row small{color:#858da0!important}
+
+/* Quick-add sheet: replace its fixed dark palette with the selected light theme */
+body:not(.dark) .quick-add-overlay{background:rgba(31,29,55,.28)!important}
+body:not(.dark) .quick-add-sheet{background:#fbfaff!important;border-color:#e7e3f3!important;box-shadow:0 24px 70px rgba(39,35,75,.2)!important}
+body:not(.dark) .quick-add-sheet .add-page{color:#252b3b!important}
+body:not(.dark) .quick-add-sheet .add-header{background:#fbfaff!important;border-bottom-color:#ebe8f3!important}
+body:not(.dark) .quick-add-sheet .add-header h1{color:#252b3b!important}
+body:not(.dark) .quick-add-sheet .add-back{background:#efedfa!important;color:#6758d9!important}
+body:not(.dark) .quick-add-sheet .add-page label{color:#646d80!important}
+body:not(.dark) .quick-add-sheet .add-page .field,
+body:not(.dark) .quick-add-sheet .add-page input,
+body:not(.dark) .quick-add-sheet .add-page select,
+body:not(.dark) .quick-add-sheet .add-page .picker-trigger{background:#f2f1f8!important;border-color:#e5e2ef!important;color:#30364a!important}
+body:not(.dark) .quick-add-sheet .add-page .amount-field{background:#f2f1f8!important;border-color:#e5e2ef!important}
+body:not(.dark) .quick-add-sheet .add-page .amount-field input{background:transparent!important}
+body:not(.dark) .quick-add-sheet .add-page .picker-value{color:#30364a!important}
+body:not(.dark) .quick-add-sheet .add-page .muted,
+body:not(.dark) .quick-add-sheet .add-page small{color:#858da0!important}
+body:not(.dark) .quick-add-sheet .add-page .save-tx{box-shadow:0 -8px 18px #fbfaff!important}
+body:not(.dark) .quick-add-sheet .add-page .add-form{background:#fff!important;border-color:#e8e5f0!important}
