@@ -3,7 +3,7 @@ import { mountAccessibleModal } from './modal-accessibility.js';
 
 (function(){
 const KEY='denge-v3';
-const initial={widgetNote:'',netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
+const initial={widgetNote:'',notifications:[],netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
 let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
 // Geçersiz işlem tiplerini ve eski migration meta verisini temizle; borç/alacak korunur.
 if(Array.isArray(data.transactions)){data.transactions=data.transactions.filter(t=>t&&(['income','expense','transfer','debt'].includes(t.type)));}
@@ -14,6 +14,7 @@ if(!Array.isArray(data.reminders)) data.reminders=[];
 if(!Array.isArray(data.netWorthHistory)) data.netWorthHistory=[];
 if(!Array.isArray(data.expectedIncomes)) data.expectedIncomes=[];
 if(!Array.isArray(data.creditPlans)) data.creditPlans=[];
+if(!Array.isArray(data.notifications)) data.notifications=[];
 delete data.migration;
 data.accounts=(data.accounts||[]).filter(a=>String(a?.name||'').trim().toLowerCase()!=='hesap belirtilmemiş');
 try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelir göçü başarısız:',error)}
@@ -34,6 +35,7 @@ let transactionsView='history';
 let transactionLimit=30;
 let transactionDateFrom='',transactionDateTo='';
 let transactionAccountFilter='all',transactionCategoryFilter='all';
+let notificationFilter='all';
 const money=n=>{const v=Number(n)||0;const hasFrac=Math.abs(v%1)>1e-9;return new Intl.NumberFormat('tr-TR',{style:'currency',currency:data?.settings?.currency||'TRY',minimumFractionDigits:hasFrac?2:0,maximumFractionDigits:2}).format(v)};
 window.__dengeWidgetReady=true;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -59,7 +61,7 @@ function getCategoryIconKey(name){
 }
 function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
 function icoIcon(k){return getCategoryIcon(k);} // legacy helper
-function save(){try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
+function save(){try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();try{refreshSmartNotifications()}catch(e){console.warn('Bildirim merkezi güncellenemedi:',e)}localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
 function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:value))}
 window.__dengeCloudBridge={
  getData:()=>data,
@@ -78,6 +80,7 @@ window.__dengeCloudBridge={
   next.recurring=Array.isArray(next.recurring)?next.recurring:[];
   next.reminders=Array.isArray(next.reminders)?next.reminders:[];
   next.netWorthHistory=Array.isArray(next.netWorthHistory)?next.netWorthHistory:[];
+  next.notifications=mergeNotificationHistory(next.notifications,data&&data.notifications);
   
   next.accounts=Array.isArray(next.accounts)?next.accounts:cloneDengeData(initial.accounts);
   next.categories=next.categories||cloneDengeData(initial.categories);
@@ -681,7 +684,7 @@ function txRow(t,del=false){
  const amountLabel=isTransfer?money(transferAmountOf(t)):money(Math.abs(Number(t.amount)||0));
  return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(t.name||t.category||'Transfer')+'</b><span>'+meta+'</span></div><strong class="'+cls+'">'+(isTransfer?'':(t.amount>0?'+':'-'))+amountLabel+'</strong></div></div>';
 }
-function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1>'+(add?'<button class="round" data-nav="add">＋</button>':'<span></span>')+'</div>'}
+function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1><span class="header-actions"><button type="button" class="header-notification-button" data-nav="notificationCenter" aria-label="Bildirim Merkezi">'+sicon('bell')+(unreadNotificationCount()?'<i>'+Math.min(99,unreadNotificationCount())+'</i>':'')+'</button>'+(add?'<button class="round" data-nav="add">＋</button>':'')+'</span></div>'}
 function quickAddFab(){return '<button type="button" class="quick-add-fab" id="quickAddFab" aria-label="Hızlı işlem ekle" title="Hızlı işlem ekle">'+sicon('plus')+'</button>'}
 function bottom(){return '<nav class="bottom" aria-label="Ana menü"><button class="navitem '+(page==='home'?'active':'')+'" data-nav="home"><span class="navicon">'+navSvg('home')+'</span><span>Ana Sayfa</span></button><button class="navitem '+(page==='transactions'?'active':'')+'" data-nav="transactions"><span class="navicon">'+navSvg('transactions')+'</span><span>İşlemler</span></button><button class="navitem '+(page==='analysis'?'active':'')+'" data-nav="analysis"><span class="navicon">'+navSvg('analysis')+'</span><span>Analiz</span></button><button class="navitem '+(page==='profile'?'active':'')+'" data-nav="profile"><span class="navicon">'+navSvg('profile')+'</span><span>Profil</span></button></nav>'}
 function navSvg(name){const a={home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8 12 4l8.5 6.8v8.2a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 19z"/><path d="M9.2 20.5v-6h5.6v6"/></svg>',transactions:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="15" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>',analysis:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V10M12 19V5M19 19v-7"/><path d="M3.5 19.5h17"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z"/><path d="m19.2 13.3 1.2 1-.9 1.6-1.5-.5a7.3 7.3 0 0 1-1.8 1l-.2 1.6h-1.9l-.4-1.5a7.5 7.5 0 0 1-2.1 0l-.4 1.5h-1.9l-.2-1.6a7.3 7.3 0 0 1-1.8-1l-1.5.5-.9-1.6 1.2-1a7.3 7.3 0 0 1 0-2.6l-1.2-1 .9-1.6 1.5.5a7.3 7.3 0 0 1 1.8-1l.2-1.6h1.9l.4 1.5a7.5 7.5 0 0 1 2.1 0l.4-1.5h1.9l.2 1.6a7.3 7.3 0 0 1 1.8 1l1.5-.5.9 1.6-1.2 1a7.3 7.3 0 0 1 0 2.6Z"/></svg>',profile:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>'};return a[name]||a.home}
@@ -2022,6 +2025,88 @@ function clearExpectedIncomeAlertState(id){
   localStorage.setItem(key,JSON.stringify(sent));
  }catch(_){}
 }
+
+function mergeNotificationHistory(primary,secondary){
+ const map=new Map();
+ [...(Array.isArray(secondary)?secondary:[]),...(Array.isArray(primary)?primary:[])].forEach(item=>{
+  if(!item||!item.id)return;
+  const old=map.get(String(item.id));
+  if(!old){map.set(String(item.id),item);return}
+  const newer=String(item.updatedAt||item.createdAt||'')>=String(old.updatedAt||old.createdAt||'')?item:old;
+  map.set(String(item.id),Object.assign({},old,newer,{readAt:old.readAt||item.readAt||null}));
+ });
+ return [...map.values()].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,250);
+}
+function recordAppNotification(key,type,title,body,deepLink){
+ data.notifications=Array.isArray(data.notifications)?data.notifications:[];
+ const id='notice-'+String(key);
+ if(data.notifications.some(item=>item&&String(item.id)===id))return false;
+ const now=new Date().toISOString();
+ data.notifications.unshift({id,key:String(key),type:String(type||'info'),title:String(title||'Denge bildirimi').slice(0,100),body:String(body||'').slice(0,320),deepLink:String(deepLink||'/').slice(0,160),createdAt:now,updatedAt:now,readAt:null});
+ data.notifications=data.notifications.slice(0,250);
+ return true;
+}
+function unreadNotificationCount(){return (data.notifications||[]).filter(item=>item&&!item.readAt).length}
+function persistNotificationHistory(){
+ try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){console.warn('Bildirim geçmişi yerel kayda yazılamadı:',e)}
+ try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Bildirim geçmişi Cloud kuyruğuna eklenemedi:',e)}
+}
+function refreshSmartNotifications(){
+ if(!data||!data.settings)return;
+ let changed=false;
+ const today=localDateISO(),todayDate=new Date(today+'T00:00:00'),month=today.slice(0,7);
+ const fmt=value=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(value)||0);
+ const spent={};
+ (data.transactions||[]).forEach(tx=>{if(String(tx.date||'').slice(0,7)!==month||tx.type==='transfer'||tx.type==='debt')return;const amount=Number(tx.amount)||0;if(amount<0){const cat=String(tx.category||'Diğer');spent[cat]=(spent[cat]||0)+Math.abs(amount)}});
+ Object.entries(data.budgets||{}).forEach(([category,rawLimit])=>{
+  const limit=Number(rawLimit)||0;if(limit<=0)return;const amount=Number(spent[category]||0),pct=amount/limit*100;
+  if(pct>=100&&data.settings.budgetAlert100!==false)changed=recordAppNotification('budget|'+month+'|'+category+'|100','budget','Bütçe aşıldı: '+category,fmt(amount)+' / '+fmt(limit)+' harcandı. Kategori harcamalarını gözden geçir.','budget')||changed;
+  else if(pct>=80&&data.settings.budgetAlert80!==false)changed=recordAppNotification('budget|'+month+'|'+category+'|80','budget','Bütçe limitine yaklaşıyor: '+category,fmt(amount)+' / '+fmt(limit)+' harcandı.','budget')||changed;
+ });
+ (data.expectedIncomes||[]).filter(item=>item&&item.status==='pending').forEach(item=>{
+  const date=String(item.date||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),phase=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
+  if(!phase)return;const expense=item.kind==='expense';
+  const title=expense?(phase==='overdue'?'Beklenen gider gecikti':phase==='today'?'Beklenen gider bugün':'Beklenen gider yarın'):(phase==='overdue'?'Beklenen gelir gecikti':phase==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın');
+  changed=recordAppNotification('expected|'+item.id+'|'+date+'|'+phase,expense?'payment':'income',title,(item.name||(expense?'Beklenen gider':'Beklenen gelir'))+' · '+fmt(item.amount)+' · '+(item.account||'Hesap bilgisini kontrol et.'),'transactions')||changed;
+ });
+ if(data.settings.debtDueReminders!==false)(data.debts||[]).filter(item=>item&&item.status!=='closed'&&item.dueDate&&debtOutstanding(item)>0.009).forEach(item=>{
+  const date=String(item.dueDate).slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),lead=Math.max(0,Number(item.reminderDays??data.settings.debtReminderDays??3));if(days>lead)return;
+  const phase=days<0?'overdue':'due';
+  changed=recordAppNotification('debt|'+item.id+'|'+date+'|'+phase,'payment',phase==='overdue'?'Borç / alacak vadesi geçti':'Borç / alacak vadesi yaklaşıyor',(item.person||'Kişi')+' · '+fmt(debtOutstanding(item))+' · '+(phase==='overdue'?'Vade tarihi geçti.':days===0?'Vade bugün.':'Vade '+days+' gün sonra.'),'debtOverview')||changed;
+ });
+ (data.reminders||[]).filter(item=>item&&item.active!==false&&item.source!=='debt').forEach(item=>{
+  const date=String(item.date||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),lead=Math.max(0,Number(item.daysBefore)||0);if(days>lead)return;
+  const phase=days<0?'overdue':'due';
+  changed=recordAppNotification('reminder|'+item.id+'|'+date+'|'+phase,'reminder',phase==='overdue'?'Hatırlatma tarihi geçti':'Hatırlatma zamanı yaklaşıyor',(item.title||'Hatırlatma')+' · '+(item.amount>0?fmt(item.amount)+' · ':'')+(phase==='overdue'?'Tarihi kontrol et.':days===0?'Bugün.':days+' gün sonra.'),'reminders')||changed;
+ });
+ (data.recurring||[]).filter(item=>item&&item.active!==false&&item.type!=='income').forEach(item=>{
+  const due=recurringDateForMonth(todayDate.getFullYear(),todayDate.getMonth(),normalizeRecurringDay(item.dayOfMonth,1)),dueIso=localDateISO(due),days=Math.round((due-todayDate)/86400000),lead=Math.max(0,Number(data.settings.recurringReminderDays??1));
+  if(days<0||days>lead)return;
+  changed=recordAppNotification('recurring|'+item.id+'|'+dueIso.slice(0,7),'payment','Düzenli ödeme yaklaşıyor: '+(item.name||'Ödeme'),fmt(item.amount)+' · '+(days===0?'Bugün ödeme günü.':'Ödeme '+days+' gün sonra.'),'recurring')||changed;
+ });
+ (data.goals||[]).filter(item=>item&&Number(item.autoContributionAmount)>0).forEach(item=>{
+  const day=Math.min(28,Math.max(1,Number(item.autoContributionDay)||1));if(todayDate.getDate()!==day)return;
+  changed=recordAppNotification('goal|'+item.id+'|'+today,'goal','Finansal hedef katkı günü',(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.','budget')||changed;
+ });
+ if(changed)persistNotificationHistory();
+}
+function notificationCenter(){
+ const items=(data.notifications||[]).filter(item=>item&&(notificationFilter==='all'||(notificationFilter==='unread'&&!item.readAt)||(notificationFilter==='finance'&&['budget','payment','income','goal','reminder','sync','security'].includes(item.type))||(notificationFilter==='updates'&&['update','release'].includes(item.type))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ const unread=unreadNotificationCount(),total=(data.notifications||[]).length;
+ const icons={budget:'chart',payment:'calendar',income:'income',goal:'target',reminder:'bell',sync:'cloud',security:'shield',update:'sparkles',release:'download',info:'bell'};
+ const rows=items.map(item=>{
+  const stamp=item.createdAt?new Date(item.createdAt).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return '<button type="button" class="notification-row '+(item.readAt?'is-read':'is-unread')+'" data-notification-read="'+esc(item.id)+'"><span class="notification-row-icon '+esc(item.type)+'">'+sicon(icons[item.type]||'bell')+'</span><span class="notification-row-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(stamp)+'</small></span>'+(item.readAt?'':'<i class="notification-unread-dot" aria-label="Okunmadı"></i>')+'</button>';
+ }).join('');
+ return header('Bildirim Merkezi','profile')
+ +'<section class="notification-summary"><div><small>Toplam bildirim</small><b>'+total+'</b></div><div><small>Okunmamış</small><b>'+unread+'</b></div><button type="button" id="markAllNotificationsRead" '+(unread?'':'disabled')+'>Tümünü okundu işaretle</button></section>'
+ +'<div class="notification-filters"><button type="button" data-notification-filter="all" class="'+(notificationFilter==='all'?'active':'')+'">Tümü</button><button type="button" data-notification-filter="unread" class="'+(notificationFilter==='unread'?'active':'')+'">Okunmamış</button><button type="button" data-notification-filter="finance" class="'+(notificationFilter==='finance'?'active':'')+'">Finans</button><button type="button" data-notification-filter="updates" class="'+(notificationFilter==='updates'?'active':'')+'">Güncellemeler</button></div>'
+ +'<section class="notification-list">'+(rows||'<div class="notification-empty"><span>'+sicon('bell')+'</span><b>Henüz bildirim yok</b><small>Ödeme, bütçe, hedef ve güncelleme bildirimlerin burada görünecek.</small></div>')+'</section>';
+}
+
 function checkExpectedIncomeAlerts(){
  if(!data||!data.settings||!data.settings.notifications||!notificationPermissionGranted())return;
  const today=localDateISO(),todayDate=new Date(today+'T00:00:00');
@@ -2172,7 +2257,7 @@ function settings(){
  +'<div class="settings-section-label">Görünüm</div><div class="setting-group">'
  +'<button class="setting" id="theme"><span class="setleft"><span class="seticon">'+sicon('moon')+'</span><b>Tema</b></span><span class="setright">'+esc(data.settings.theme||'Açık')+' ›</span></button>'
  +'<button class="setting" id="appLanguage"><span class="setleft"><span class="seticon">'+sicon('globe')+'</span><b>Dil</b></span><span class="setright">'+(data.settings.language==='en'?'English':'Türkçe')+' ›</span></button></div>'
- +'<div class="settings-section-label">Bildirimler</div><div class="setting-group">'
+ +'<div class="settings-section-label">Bildirimler</div><div class="setting-group"><button type="button" class="setting" data-nav="notificationCenter"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Bildirim Merkezi</b><small class="setting-sub">'+unreadNotificationCount()+' okunmamış bildirim</small></span></span><span class="setright">Aç ›</span></button>'
  +'<button class="setting" id="notify"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Bildirimler</b><small class="setting-sub" id="notificationStatus">'+notificationStatusLabel()+'</small></span></span><span class="switch '+(data.settings.notifications&&notificationPermissionGranted()?'on':'')+'"><i></i></span></button></div>'
  +'<div class="setting-group budget-notifications-group"><button type="button" class="budget-notifications-toggle" id="budgetNotificationsToggle" aria-expanded="false" aria-controls="budgetNotificationsPanel"><b>Bütçe ve ödeme uyarıları</b><svg class="budget-notifications-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="budget-notifications-panel" id="budgetNotificationsPanel" hidden>'
  +'<button class="setting" id="budgetAlert80"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span class="budget-setting-copy"><b>%80 uyarısı</b><small class="setting-sub">Bütçe limitine yaklaşınca</small></span></span><span class="switch '+(data.settings.budgetAlert80!==false?'on':'')+'"><i></i></span></button>'
@@ -2583,7 +2668,7 @@ function creditBindActions(){
 }
 
 function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():page==='notificationCenter'?notificationCenter():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {
@@ -2899,7 +2984,7 @@ function showAddRecurring(existingRecord){
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
 }
-function bind(){enhanceNativePickers(document.getElementById('app'));installPickerObserver();creditBindActions();document.querySelectorAll('[data-transactions-more]').forEach(b=>b.onclick=()=>{transactionLimit+=30;render()});document.querySelectorAll('[data-transactions-less]').forEach(b=>b.onclick=()=>{transactionLimit=Math.max(30,transactionLimit-30);render()});document.querySelectorAll('[data-home-all-transactions]').forEach(b=>b.onclick=()=>{transactionsView='history';filter='all';q='';searchOpen=false;nav('transactions')});const budgetNotificationsToggle=document.getElementById('budgetNotificationsToggle'),budgetNotificationsPanel=document.getElementById('budgetNotificationsPanel');if(budgetNotificationsToggle&&budgetNotificationsPanel){budgetNotificationsToggle.onclick=()=>{const expanded=budgetNotificationsToggle.getAttribute('aria-expanded')!=='true';budgetNotificationsToggle.setAttribute('aria-expanded',String(expanded));budgetNotificationsPanel.hidden=!expanded;}}document.querySelectorAll('[data-networth-range]').forEach(b=>b.onclick=()=>{window.netWorthRange=b.dataset.networthRange;render(true)});const netWorthDateInput=document.getElementById('netWorthAsOfDate');if(netWorthDateInput)netWorthDateInput.onchange=()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(netWorthDateInput.value)){netWorthAsOfDate=netWorthDateInput.value;render(true)}};const debtOverviewAdd=document.getElementById('debtOverviewAdd');if(debtOverviewAdd)debtOverviewAdd.onclick=()=>{window.homeAddType='debt';nav('add')};
+function bind(){enhanceNativePickers(document.getElementById('app'));installPickerObserver();creditBindActions();document.querySelectorAll('[data-transactions-more]').forEach(b=>b.onclick=()=>{transactionLimit+=30;render()});document.querySelectorAll('[data-transactions-less]').forEach(b=>b.onclick=()=>{transactionLimit=Math.max(30,transactionLimit-30);render()});document.querySelectorAll('[data-home-all-transactions]').forEach(b=>b.onclick=()=>{transactionsView='history';filter='all';q='';searchOpen=false;nav('transactions')});document.querySelectorAll('[data-notification-filter]').forEach(button=>button.onclick=()=>{notificationFilter=button.dataset.notificationFilter||'all';render(true)});document.querySelectorAll('[data-notification-read]').forEach(button=>button.onclick=()=>{const item=(data.notifications||[]).find(entry=>String(entry.id)===String(button.dataset.notificationRead));if(item&&!item.readAt){item.readAt=new Date().toISOString();item.updatedAt=item.readAt;persistNotificationHistory();render(true)}});const markAllNotificationsRead=document.getElementById('markAllNotificationsRead');if(markAllNotificationsRead)markAllNotificationsRead.onclick=()=>{const now=new Date().toISOString();(data.notifications||[]).forEach(item=>{if(item&&!item.readAt){item.readAt=now;item.updatedAt=now}});persistNotificationHistory();render(true);toast('Bildirimler okundu olarak işaretlendi.')};const budgetNotificationsToggle=document.getElementById('budgetNotificationsToggle'),budgetNotificationsPanel=document.getElementById('budgetNotificationsPanel');if(budgetNotificationsToggle&&budgetNotificationsPanel){budgetNotificationsToggle.onclick=()=>{const expanded=budgetNotificationsToggle.getAttribute('aria-expanded')!=='true';budgetNotificationsToggle.setAttribute('aria-expanded',String(expanded));budgetNotificationsPanel.hidden=!expanded;}}document.querySelectorAll('[data-networth-range]').forEach(b=>b.onclick=()=>{window.netWorthRange=b.dataset.networthRange;render(true)});const netWorthDateInput=document.getElementById('netWorthAsOfDate');if(netWorthDateInput)netWorthDateInput.onchange=()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(netWorthDateInput.value)){netWorthAsOfDate=netWorthDateInput.value;render(true)}};const debtOverviewAdd=document.getElementById('debtOverviewAdd');if(debtOverviewAdd)debtOverviewAdd.onclick=()=>{window.homeAddType='debt';nav('add')};
  const addDetailedDebt=document.getElementById('addDetailedDebt');if(addDetailedDebt)addDetailedDebt.onclick=()=>showDebtRecordModal();
  document.querySelectorAll('[data-debt-payment]').forEach(b=>b.onclick=()=>showDebtPaymentModal(b.dataset.debtPayment));
  document.querySelectorAll('[data-debt-edit]').forEach(b=>b.onclick=()=>showDebtRecordModal(b.dataset.debtEdit));
