@@ -1,0 +1,3238 @@
+(function(){
+const KEY='denge-v3';
+const initial={widgetNote:'',netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
+let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
+// Geçersiz işlem tiplerini ve eski migration meta verisini temizle; borç/alacak korunur.
+if(Array.isArray(data.transactions)){data.transactions=data.transactions.filter(t=>t&&(['income','expense','transfer','debt'].includes(t.type)));}
+if(!Array.isArray(data.debts)) data.debts=[];
+if(!Array.isArray(data.recurring)) data.recurring=[];
+if(!Array.isArray(data.goals)) data.goals=[];
+if(!Array.isArray(data.reminders)) data.reminders=[];
+if(!Array.isArray(data.netWorthHistory)) data.netWorthHistory=[];
+if(!Array.isArray(data.expectedIncomes)) data.expectedIncomes=[];
+if(!Array.isArray(data.creditPlans)) data.creditPlans=[];
+delete data.migration;
+data.accounts=(data.accounts||[]).filter(a=>String(a?.name||'').trim().toLowerCase()!=='hesap belirtilmemiş');
+try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelir göçü başarısız:',error)}
+(data.accounts||[]).forEach(a=>{if(a.openingBalance===undefined)a.openingBalance=0;if(a.balance===undefined)a.balance=0;if(!a.type)a.type=inferAccountType(a.name);});
+pruneDeletedDebtOrigins();
+(data.debts||[]).forEach(d=>{if(d&&d.dueDate)syncDebtReminder(d)});
+save();
+const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+try{processRecurring()}catch(e){}
+try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
+let page='home',hide=false,q='',filter='all',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
+let reportPeriod='month';
+let reportWeekStart=(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+let reportDrilldown=null;
+let netWorthAsOfDate=localDateISO();
+let recurringView='all';
+let transactionsView='history';
+let transactionLimit=30;
+let transactionDateFrom='',transactionDateTo='';
+const money=n=>{const v=Number(n)||0;const hasFrac=Math.abs(v%1)>1e-9;return new Intl.NumberFormat('tr-TR',{style:'currency',currency:data?.settings?.currency||'TRY',minimumFractionDigits:hasFrac?2:0,maximumFractionDigits:2}).format(v)};
+window.__dengeWidgetReady=true;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATEGORY_ICON_DEFAULTS={
+'Market':'market','Fatura':'invoice','Ulaşım':'transport','Yemek':'food','Alışveriş':'shopping',
+'Eğlence':'game','Sağlık':'health','Diğer':'dots','Kira':'home','Maaş':'wallet','Ek Gelir':'trendUp',
+'Yatırım':'chart','Freelance':'edit','Yakıt':'fuel','Eczane':'pharmacy','Kahve':'coffee',
+'Bakım':'tool','Yıkama':'carwash','Trafik cezası':'ticket','Kredi':'card','Banka':'bank',
+'Çamaşır':'home','Giyim':'shopping','Abonelik':'invoice','Eğitim':'invoice','Hediye':'heart',
+'Spor':'heart','Pet':'heart','Teknoloji':'monitor','Seyahat':'transport','Vergi':'invoice',
+'Prim':'wallet','Bonus':'trendUp','Kira Geliri':'home','Faiz':'chart','Komisyon':'currency'
+};
+const CATEGORY_ICON_KEYS=['home','market','shopping','food','invoice','transport','game','health','wallet','chart','coffee','card','bank','fuel','tool','heart','currency','trendUp','tag','edit','bell','monitor','pharmacy','carwash','ticket','dots'];
+const FALLBACK_ICONS=['tag','home','shopping','food','transport','game','health','wallet','chart','coffee','card','bank','invoice','tool','heart','currency'];
+function getCategoryIconKey(name){
+  const n=String(name||'').trim();
+  if(!n) return 'tag';
+  if(data.categoryIcons&&CATEGORY_ICON_KEYS.includes(data.categoryIcons[n])) return data.categoryIcons[n];
+  if(CATEGORY_ICON_DEFAULTS[n]&&CATEGORY_ICON_KEYS.includes(CATEGORY_ICON_DEFAULTS[n])) return CATEGORY_ICON_DEFAULTS[n];
+  // deterministic fallback from name (not always dots)
+  let h=0; for(let i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
+  return FALLBACK_ICONS[h%FALLBACK_ICONS.length];
+}
+function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
+function icoIcon(k){return getCategoryIcon(k);} // legacy helper
+function save(){try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
+function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:value))}
+window.__dengeCloudBridge={
+ getData:()=>data,
+ defaultData:()=>cloneDengeData(initial),
+ setData:(incoming,options)=>{
+  const opts=options||{},currentSettings=data&&data.settings?data.settings:{};
+  const next=cloneDengeData(incoming||{});
+  next.settings=Object.assign({theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},next.settings||{});
+  if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=currentSettings.profilePhoto||'';}
+  else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=opts.deviceSettings.profilePhoto||'';}
+  next.transactions=Array.isArray(next.transactions)?next.transactions:[];
+  next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:cloneDengeData(data&&Array.isArray(data.expectedIncomes)?data.expectedIncomes:[]);
+  next.creditPlans=Array.isArray(next.creditPlans)?next.creditPlans:[];
+  next.debts=Array.isArray(next.debts)?next.debts:[];
+  next.goals=Array.isArray(next.goals)?next.goals:[];
+  next.recurring=Array.isArray(next.recurring)?next.recurring:[];
+  next.reminders=Array.isArray(next.reminders)?next.reminders:[];
+  next.netWorthHistory=Array.isArray(next.netWorthHistory)?next.netWorthHistory:[];
+  
+  next.accounts=Array.isArray(next.accounts)?next.accounts:cloneDengeData(initial.accounts);
+  next.categories=next.categories||cloneDengeData(initial.categories);
+  next.budgets=next.budgets||{};
+  next.categoryIcons=next.categoryIcons||{};
+  next.widgetNote=String(next.widgetNote||'').slice(0,100);
+  data=next;
+  try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelirler beklenen gelire taşınamadı:',error)}
+  try{pruneDeletedDebtOrigins()}catch(error){console.warn('Silinen borç kayıtları temizlenemedi:',error)}
+  localStorage.setItem(KEY,JSON.stringify(data));
+  if(typeof render==='function')render();
+  try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts()}catch(e){}
+ }
+};
+/* PIN security helpers — SHA-256 hash, never store plain PIN */
+const PIN_SALT='denge-pin-v1';
+async function hashPin(pin){
+  const enc=new TextEncoder();
+  const buf=await crypto.subtle.digest('SHA-256',enc.encode(PIN_SALT+':'+String(pin||'')));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function isPlainPin(v){return typeof v==='string'&&/^\d{4}$/.test(v)}
+async function verifyPin(input){
+  const stored=data.settings.pin||'';
+  if(!stored) return false;
+  if(isPlainPin(stored)){
+    // migrate legacy plain PIN on successful match
+    if(input===stored){data.settings.pin=await hashPin(input);save();return true}
+    return false;
+  }
+  const h=await hashPin(input);
+  return h===stored;
+}
+function emptyState(icon,title,desc,ctaLabel,ctaAttr){
+  return '<div class="empty-state"><div class="empty-ico">'+sicon(icon||'wallet')+'</div><h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p>'
+    +(ctaLabel?'<button type="button" class="empty-cta" '+ctaAttr+'>'+esc(ctaLabel)+'</button>':'')+'</div>';
+}
+function normalizeRecurringDay(value,fallback=1){
+ const parsed=Number.parseInt(value,10);
+ return Number.isInteger(parsed)?Math.min(31,Math.max(1,parsed)):fallback;
+}
+function recurringDateForMonth(year,monthIndex,day){
+ const maxDay=new Date(year,monthIndex+1,0).getDate();
+ return new Date(year,monthIndex,Math.min(maxDay,normalizeRecurringDay(day,1)));
+}
+function optionalRecurringDayValue(value){
+ if(value===null||value===undefined||String(value).trim()==='')return null;
+ const parsed=Number(value);
+ return Number.isInteger(parsed)&&parsed>=1&&parsed<=31?parsed:NaN;
+}
+function createExpectedIncomeRecord(values){
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ const input=values||{},id=input.id||('expected-income-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
+ const existing=data.expectedIncomes.find(x=>x&&String(x.id)===String(id));
+ if(existing){Object.assign(existing,input,{id:existing.id});return existing}
+ const record=Object.assign({id,status:'pending',createdAt:new Date().toISOString()},input,{id});
+ record.amount=Math.round(Math.abs(Number(record.amount)||0)*100)/100;
+ record.status=record.status||'pending';
+ data.expectedIncomes.push(record);
+ return record;
+}
+function migrateFutureIncomeTransactions(){
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ data.transactions=Array.isArray(data.transactions)?data.transactions:[];
+ const today=localDateISO(),remaining=[];
+ let changed=false;
+ data.transactions.forEach(t=>{
+  const date=String(t&&t.date||'').slice(0,10);
+  if(t&&t.type==='income'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>today){
+   const sourceId=String(t.id==null?'':t.id),linked=t.expectedIncomeId!=null?data.expectedIncomes.find(x=>String(x.id)===String(t.expectedIncomeId)):null,existing=linked||data.expectedIncomes.find(x=>x&&((sourceId&&String(x.sourceTransactionId||'')===sourceId)||String(x.id||'')==='expected-migrated-'+encodeURIComponent(sourceId)));
+   if(existing){
+    Object.assign(existing,{name:String(t.name||t.category||'Beklenen gelir'),amount:Math.round(Math.abs(Number(t.amount)||0)*100)/100,category:String(t.category||'Diğer'),account:String(t.account||''),date,updatedAt:new Date().toISOString()});
+    if(linked){
+     existing.status='pending';
+     delete existing.realizedTransactionId;delete existing.receivedAmount;delete existing.receivedDate;delete existing.receivedAt;
+    }
+   }else{
+    const migrated=createExpectedIncomeRecord({
+     id:'expected-migrated-'+encodeURIComponent(sourceId||('legacy-'+Date.now())),
+     sourceTransactionId:sourceId||undefined,
+     name:String(t.name||t.category||'Beklenen gelir'),
+     amount:Math.abs(Number(t.amount)||0),
+     category:String(t.category||'Diğer'),
+     account:String(t.account||''),
+     date,
+     status:'pending',
+     source:'future-transaction-migration',
+     originalTransactionDate:date,
+     recurringId:t.recurringId==null?undefined:t.recurringId,
+     recurringMonth:date.slice(0,7)
+    });
+    if(migrated.recurringId!=null){
+     const recurring=(data.recurring||[]).find(r=>String(r.id)===String(migrated.recurringId));
+     if(recurring){recurring.expectedMonths=Array.isArray(recurring.expectedMonths)?recurring.expectedMonths:[];if(!recurring.expectedMonths.includes(migrated.recurringMonth))recurring.expectedMonths.push(migrated.recurringMonth)}
+    }
+   }
+   changed=true;
+   return;
+  }
+  remaining.push(t);
+ });
+ if(changed)data.transactions=remaining;
+ return changed;
+}
+function processRecurring(){
+ data.recurring=Array.isArray(data.recurring)?data.recurring:[];
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ if(!data.recurring.length)return;
+ const now=new Date(),today=localDateISO(),currentYear=now.getFullYear(),currentMonthIndex=now.getMonth();
+ const currentKey=currentYear+'-'+String(currentMonthIndex+1).padStart(2,'0');
+ const todayDate=new Date(currentYear,currentMonthIndex,now.getDate());
+ let changed=false;
+ data.recurring.forEach(r=>{
+  if(!r||r.active===false||r.id==null)return;
+  const day=normalizeRecurringDay(r.dayOfMonth,1);
+  if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true}
+  if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
+  if(!r.createdAt){r.createdAt=now.toISOString();changed=true}
+  const rawCreated=new Date(r.createdAt),createdDate=Number.isNaN(rawCreated.getTime())?todayDate:new Date(rawCreated.getFullYear(),rawCreated.getMonth(),rawCreated.getDate());
+  const monthOffsets=[0,1];
+  monthOffsets.forEach(offset=>{
+   const monthDate=new Date(currentYear,currentMonthIndex+offset,1);
+   const ym=monthDate.getFullYear()+'-'+String(monthDate.getMonth()+1).padStart(2,'0');
+   const dueDate=recurringDateForMonth(monthDate.getFullYear(),monthDate.getMonth(),day);
+   if(createdDate>dueDate)return;
+   const iso=dueDate.getFullYear()+'-'+String(dueDate.getMonth()+1).padStart(2,'0')+'-'+String(dueDate.getDate()).padStart(2,'0');
+   const existingTransaction=data.transactions.some(t=>String(t.recurringId)===String(r.id)&&String(t.date||'').slice(0,7)===ym);
+   if(r.type==='income'){
+    if(existingTransaction){if(!r.generatedMonths.includes(ym)){r.generatedMonths.push(ym);changed=true}return}
+    if(r.generatedMonths.includes(ym))return;
+    const existingExpected=data.expectedIncomes.find(x=>x&&String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym);
+    if(existingExpected){if(!r.expectedMonths.includes(ym)){r.expectedMonths.push(ym);changed=true}return}
+    if(r.expectedMonths.includes(ym))return;
+    createExpectedIncomeRecord({
+     id:'expected-recurring-'+encodeURIComponent(String(r.id))+'-'+ym,
+     recurringId:r.id,recurringMonth:ym,
+     name:r.name||'Beklenen gelir',amount:Math.abs(Number(r.amount)||0),
+     category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',
+     date:iso,status:'pending',source:'recurring',createdAt:new Date().toISOString()
+    });
+    r.expectedMonths.push(ym);changed=true;return;
+   }
+   // Expenses are only queued; account balances change after explicit payment confirmation.
+   if(r.generatedMonths.includes(ym))return;
+   const leadDays=[1,3].includes(Number(data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
+   const activationDate=new Date(dueDate.getFullYear(),dueDate.getMonth(),dueDate.getDate()-leadDays);
+   if(todayDate<activationDate)return;
+   const deleted=data._denge_deleted&&data._denge_deleted.transactions;
+   const legacyId='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
+   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId)))){r.generatedMonths.push(ym);changed=true;return}
+   const pendingId='expected-expense-recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
+   const existingPending=data.expectedIncomes.find(x=>x&&String(x.id)===pendingId);
+   if(existingPending){if(existingPending.status==='paid'||existingPending.status==='cancelled'){r.generatedMonths.push(ym);changed=true}return}
+   createExpectedIncomeRecord({id:pendingId,kind:'expense',recurringId:r.id,recurringMonth:ym,name:r.name||'Tekrarlayan gider',amount:Math.abs(Number(r.amount)||0),category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',date:iso,status:'pending',source:'recurring-expense',createdAt:new Date().toISOString()});
+   changed=true;
+  });
+ });
+ if(changed)save();
+}
+
+function inferAccountType(name){
+ const n=String(name||'').trim().toLocaleLowerCase('tr-TR');
+ if(n.includes('kredi kart'))return 'credit';
+ if(n.includes('kripto')||n.includes('bitcoin')||n.includes('btc'))return 'crypto';
+ if(n.includes('yatırım')||n.includes('hisse')||n.includes('fon')||n.includes('altın'))return 'investment';
+ if(n.includes('birikim')||n.includes('tasarruf')||n.includes('vadeli'))return 'saving';
+ if(n.includes('banka')||n.includes('iban'))return 'bank';
+ return 'cash';
+}
+function accountTypeOf(account){const type=String(account&&account.type||'');return ['cash','bank','credit','saving','investment','crypto'].includes(type)?type:inferAccountType(account&&account.name)}
+function accountTypeLabel(type){return ({cash:'Nakit',bank:'Banka',credit:'Kredi kartı',saving:'Birikim',investment:'Yatırım',crypto:'Kripto'})[type]||'Nakit'}
+function accountBalanceSummary(){
+ const balances=computedAccountBalances();let assets=0,liabilities=0,creditCardDebt=0;
+ (data.accounts||[]).filter(a=>isRealAccount(a.name)).forEach(a=>{
+  const value=Number(balances[a.name]||0),type=accountTypeOf(a);
+  if(type==='credit'){
+   const limit=Math.max(0,Number(a.creditLimit)||0),debt=limit>0?Math.max(0,limit-value):Math.max(0,-value);
+   creditCardDebt+=debt;liabilities+=debt;return;
+  }
+  if(value>=0)assets+=value;else liabilities+=Math.abs(value);
+ });
+ const loanLiability=creditLoanLiabilityAsOf(localDateISO());
+ // Net Bakiye: sadece anlık hesap bakiyeleri ve kart borcu. Uzun vadeli kredi borcu Net Varlık'ta gösterilir.
+ return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),net:assets-liabilities,balances};
+}
+function budgetMetricsForMonth(ym){
+ const tx=(data.transactions||[]).filter(t=>String(t.date||'').slice(0,7)===ym&&t.type!=='transfer'&&t.type!=='debt');
+ const income=tx.filter(t=>Number(t.amount||0)>0).reduce((s,t)=>s+Number(t.amount||0),0);
+ const expense=-tx.filter(t=>Number(t.amount||0)<0).reduce((s,t)=>s+Number(t.amount||0),0);
+ const byCategory={};tx.filter(t=>Number(t.amount||0)<0).forEach(t=>{const k=String(t.category||'Diğer');byCategory[k]=(byCategory[k]||0)+Math.abs(Number(t.amount)||0)});
+ const entries=Object.entries(data.budgets||{}).filter(([,v])=>Number(v)>0);
+ const budgetRemaining=entries.reduce((s,[k,v])=>s+(Number(v||0)-Number(byCategory[k]||0)),0);
+ const cashflowRemaining=income-expense;
+ const available=entries.length?Math.max(0,Math.min(cashflowRemaining,budgetRemaining)):Math.max(0,cashflowRemaining);
+ const now=new Date(),isCurrent=ym===now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const daysLeft=isCurrent?new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1:new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate();
+ return {income,expense,byCategory,budgetRemaining,cashflowRemaining,available,daysLeft,dailyAvailable:daysLeft>0?available/daysLeft:0};
+}
+function debtPrincipalRemaining(debt){
+ const fallback=Number(debt&&debt.remaining!==undefined?debt.remaining:debt&&debt.amount)||0;
+ return Math.max(0,Number(debt&&debt.principalRemaining!==undefined?debt.principalRemaining:fallback)||0);
+}
+function debtAccruedInterest(debt,now=new Date()){
+ const rate=Math.max(0,Number(debt&&debt.interestRateMonthly)||0);
+ const start=new Date(debt&&(debt.interestLastCalculatedAt||debt.createdAt)||now);
+ if(!rate||Number.isNaN(start.getTime()))return Math.max(0,Number(debt&&debt.interestBalance)||0);
+ const elapsed=Math.max(0,(now.getTime()-start.getTime())/(86400000*30.4375));
+ const base=debtPrincipalRemaining(debt);
+ return Math.max(0,Math.round((Number(debt&&debt.interestBalance||0)+base*rate/100*elapsed)*100)/100);
+}
+function debtOutstanding(debt,now=new Date()){
+ if(!debt||debt.status==='closed')return 0;
+ return Math.round((debtPrincipalRemaining(debt)+debtAccruedInterest(debt,now))*100)/100;
+}
+function syncDebtReminder(debt){
+ if(!debt||debt.id==null)return;
+ data.reminders=Array.isArray(data.reminders)?data.reminders:[];
+ const id='debt-due-'+String(debt.id);
+ let reminder=data.reminders.find(r=>String(r.id)===id);
+ if(!debt.dueDate){
+  if(reminder)data.reminders=data.reminders.filter(r=>String(r.id)!==id);
+  return;
+ }
+ if(!reminder){reminder={id,source:'debt',sourceId:String(debt.id)};data.reminders.push(reminder)}
+ reminder.title=(debt.direction==='payable'?'Borç ödeme vadesi: ':'Alacak tahsilat vadesi: ')+String(debt.person||'Kişi');
+ reminder.date=String(debt.dueDate);reminder.amount=debtOutstanding(debt);
+ reminder.daysBefore=Math.max(0,Number(debt.reminderDays??3));reminder.time=String(debt.reminderTime||'09:00');
+ reminder.repeatMonthly=false;reminder.active=data.settings.debtDueReminders!==false&&debt.status!=='closed'&&reminder.amount>0;
+ reminder.note='Denge borç/alacak vade hatırlatması';
+}
+function isDebtPaymentTransaction(tx){
+ if(!tx||tx.type!=='debt')return false;
+ if(tx.debtPaymentId||tx.debtAction==='payment')return true;
+ return ['Tahsilat','Ödeme','Borç tahsilatı','Borç geri ödemesi'].includes(String(tx.debtTypeLabel||tx.name||''));
+}
+function recalculateDebtLedger(debt){
+ if(!debt)return {ok:false,reason:'missing'};
+ const principalBase=Math.max(0,Number(debt.principalAmount!==undefined?debt.principalAmount:debt.amount)||0);
+ const rate=Math.max(0,Number(debt.interestRateMonthly)||0);
+ let principal=principalBase,interest=0,last=new Date(debt.createdAt||localDateISO()+'T12:00:00');
+ if(Number.isNaN(last.getTime()))last=new Date(localDateISO()+'T12:00:00');
+ const payments=(Array.isArray(debt.payments)?debt.payments:[]).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+ for(const payment of payments){
+  const when=new Date(String(payment.date||localDateISO()).slice(0,10)+'T12:00:00');
+  if(Number.isNaN(when.getTime()))return {ok:false,reason:'invalid-date'};
+  if(when<last)when.setTime(last.getTime());
+  const elapsed=Math.max(0,(when.getTime()-last.getTime())/(86400000*30.4375));
+  interest=Math.max(0,interest+principal*rate/100*elapsed);
+  const amount=Math.max(0,Number(payment.amount)||0);
+  if(amount>principal+interest+0.01)return {ok:false,reason:'overpayment',payment,available:principal+interest};
+  const interestPaid=Math.min(amount,interest);
+  const principalPaid=Math.min(principal,Math.max(0,amount-interestPaid));
+  payment.interestPaid=Math.round(interestPaid*100)/100;
+  payment.principalPaid=Math.round(principalPaid*100)/100;
+  interest=Math.max(0,Math.round((interest-interestPaid)*100)/100);
+  principal=Math.max(0,Math.round((principal-principalPaid)*100)/100);
+  last=when;
+ }
+ debt.principalAmount=principalBase;
+ debt.principalRemaining=Math.round(principal*100)/100;
+ debt.interestBalance=Math.round(interest*100)/100;
+ debt.interestLastCalculatedAt=last.toISOString();
+ debt.remaining=Math.round((debt.principalRemaining+debt.interestBalance)*100)/100;
+ debt.status=debt.remaining<=0.01?'closed':'open';
+ return {ok:true};
+}
+function markTransactionDeleted(id){
+ if(id==null)return;
+ data._denge_deleted=data._denge_deleted&&typeof data._denge_deleted==='object'?data._denge_deleted:{};
+ data._denge_deleted.transactions=data._denge_deleted.transactions&&typeof data._denge_deleted.transactions==='object'?data._denge_deleted.transactions:{};
+ data._denge_deleted.transactions[String(id)]=new Date().toISOString();
+}
+function debtOriginIds(debt){
+ const ids=[];
+ if(debt&&debt.openingTransactionId!=null)ids.push(String(debt.openingTransactionId));
+ if(debt&&debt.id!=null){
+  ids.push('tx-'+String(debt.id));
+  ids.push(String(debt.id).replace(/^debt-/,''));
+ }
+ return [...new Set(ids)];
+}
+function findDebtOriginTransaction(debt){
+ if(!debt)return null;
+ const transactions=data.transactions||[];
+ if(debt.openingTransactionId){
+  const exact=transactions.find(t=>String(t.id)===String(debt.openingTransactionId));
+  if(exact)return exact;
+ }
+ const linked=transactions.find(t=>String(t.debtId||'')===String(debt.id)&&!isDebtPaymentTransaction(t));
+ if(linked)return linked;
+ const expected=debtDirectionOf(debt)==='payable'?'Borç Alındı':'Borç Verildi';
+ const amount=Math.abs(Number(debt.principalAmount!==undefined?debt.principalAmount:debt.amount)||0);
+ const created=String(debt.createdAt||'').slice(0,10);
+ const matches=transactions.filter(t=>{
+  if(t.type!=='debt'||isDebtPaymentTransaction(t)||t.debtId)return false;
+  if(String(t.person||'').trim().toLocaleLowerCase('tr-TR')!==String(debt.person||'').trim().toLocaleLowerCase('tr-TR'))return false;
+  const label=String(t.debtTypeLabel||t.name||'').toLocaleLowerCase('tr-TR');
+  const directionMatch=debtDirectionOf(debt)==='payable'?(label.includes('alındı')||label.includes('aldım')):(label.includes('verildi')||label.includes('verdim'));
+  if(!directionMatch||Math.abs(Number(t.amount)||0)!==amount)return false;
+  return !created||String(t.date||'').slice(0,10)===created;
+ });
+ return matches.length===1?matches[0]:null;
+}
+function findDebtForTransaction(tx){
+ if(!tx||tx.type!=='debt')return null;
+ if(tx.debtId){
+  const direct=(data.debts||[]).find(d=>String(d.id)===String(tx.debtId));
+  if(direct)return direct;
+ }
+ const byOrigin=(data.debts||[]).find(d=>{const origin=findDebtOriginTransaction(d);return origin&&String(origin.id)===String(tx.id)});
+ if(byOrigin)return byOrigin;
+ if(isDebtPaymentTransaction(tx)){
+  const personMatches=(data.debts||[]).filter(d=>String(d.person||'').trim().toLocaleLowerCase('tr-TR')===String(tx.person||'').trim().toLocaleLowerCase('tr-TR'));
+  const exact=personMatches.filter(d=>(d.payments||[]).some(p=>String(p.date||'')===String(tx.date||'')&&Math.abs(Number(p.amount)||0)===Math.abs(Number(tx.amount)||0)));
+  if(exact.length===1)return exact[0];
+  const direction=tx.debtDirection||((String(tx.debtTypeLabel||'').toLocaleLowerCase('tr-TR').includes('tahsilat'))?'receivable':'payable');
+  const byDirection=personMatches.filter(d=>debtDirectionOf(d)===direction);
+  return byDirection.length===1?byDirection[0]:null;
+ }
+ return null;
+}
+function pruneDeletedDebtOrigins(){
+ const deleted=data._denge_deleted&&data._denge_deleted.transactions||{};
+ if(!Array.isArray(data.debts))return;
+ data.debts=data.debts.filter(debt=>{
+  if(!debt)return false;
+  const debtId=String(debt.id),candidates=debtOriginIds(debt);
+  const deletedOrigin=candidates.some(id=>Object.prototype.hasOwnProperty.call(deleted,id));
+  if(deletedOrigin){
+   data.transactions=(data.transactions||[]).filter(tx=>String(tx.debtId||'')!==debtId&&!candidates.includes(String(tx.id)));
+   data.reminders=(data.reminders||[]).filter(reminder=>String(reminder.id)!=='debt-due-'+debtId);
+   return false;
+  }
+  const origin=findDebtOriginTransaction(debt);
+  if(origin){debt.openingTransactionId=String(origin.id);origin.debtId=debtId;origin.openingTransactionId=String(origin.id);return true}
+  return true;
+ });
+}
+function processGoalContributions(){
+ data.goals=Array.isArray(data.goals)?data.goals:[];
+ const today=localDateISO(),ym=today.slice(0,7),day=Number(today.slice(8,10));let changed=false;
+ data.goals.forEach(goal=>{
+  const amount=Math.max(0,Number(goal.autoContributionAmount)||0);
+  if(!amount||goal.autoContributionActive===false)return;
+  if(!Array.isArray(goal.generatedMonths)){goal.generatedMonths=[];changed=true}
+  if(goal.generatedMonths.includes(ym))return;
+  const dueDay=Math.min(28,Math.max(1,Number(goal.autoContributionDay||1))),createdDay=String(goal.createdAt||today).slice(0,10);
+  const dueDate=ym+'-'+String(dueDay).padStart(2,'0');
+  if(createdDay>dueDate){goal.generatedMonths.push(ym);changed=true;return}
+  if(day<dueDay)return;
+  const target=Math.max(0,Number(goal.targetAmount||goal.target)||0),saved=Math.max(0,Number(goal.savedAmount??goal.saved??0));
+  const contribution=Math.min(amount,Math.max(0,target-saved));
+  if(contribution>0){
+   goal.savedAmount=Math.round((saved+contribution)*100)/100;
+   goal.contributions=Array.isArray(goal.contributions)?goal.contributions:[];
+   goal.contributions.push({id:'goal-auto-'+goal.id+'-'+ym,amount:contribution,date:today,automatic:true});
+  }
+  goal.generatedMonths.push(ym);changed=true;
+ });
+ if(changed)save();
+}
+
+function isRealAccount(name){return String(name||'').trim()!==''&&String(name||'').trim().toLowerCase()!=='hesap belirtilmemiş'}
+function parseMoneyInput(value){
+ const raw=String(value??'').trim().replace(/\s+/g,'').replace(/₺/g,'');
+ if(!raw)return NaN;
+ const normalized=raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw;
+ const amount=Number(normalized);
+ return Number.isFinite(amount)?amount:NaN;
+}
+function transferAmountOf(transaction){
+ const raw=transaction&&transaction.transferAmount!==undefined&&transaction.transferAmount!==null&&transaction.transferAmount!==''?transaction.transferAmount:transaction&&transaction.amount;
+ const amount=Number(raw);
+ return Number.isFinite(amount)?Math.abs(amount):0;
+}
+function transferAccountsOf(transaction){
+ return {
+  from:String(transaction&&(transaction.fromAccount||transaction.sourceAccount)||''),
+  to:String(transaction&&(transaction.toAccount||transaction.targetAccount||transaction.account)||'')
+ };
+}
+function accountReferenceIssues(){
+ const accounts=new Set((data.accounts||[]).filter(a=>isRealAccount(a&&a.name)).map(a=>String(a.name)));
+ return (data.transactions||[]).filter(Boolean).reduce((issues,t)=>{
+  const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
+  if(type==='transfer'){
+   const refs=transferAccountsOf(t),missing=[];
+   if(!refs.from||!accounts.has(refs.from))missing.push('Kaynak hesap');
+   if(!refs.to||!accounts.has(refs.to))missing.push('Hedef hesap');
+   if(missing.length)issues.push({transaction:t,isTransfer:true,missing,refs});
+  }else{
+   const account=String(t.account||'');
+   if(!account||!accounts.has(account))issues.push({transaction:t,isTransfer:false,missing:['Hesap'],account});
+  }
+  return issues;
+ },[]);
+}
+function showAccountIssueRepair(transactionId){
+ const t=(data.transactions||[]).find(item=>String(item&&item.id)===String(transactionId));
+ if(!t)return;
+ const accounts=(data.accounts||[]).filter(a=>isRealAccount(a&&a.name));
+ if(!accounts.length){showAlertCard('Önce Hesaplar bölümünden en az bir hesap oluşturmalısın.','Hesap gerekli','error');return}
+ const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
+ const isTransfer=type==='transfer',current= isTransfer?transferAccountsOf(t):{account:String(t.account||'')};
+ if(isTransfer&&accounts.length<2){showAlertCard('Bir transferi eşleştirmek için en az iki hesap oluşturmalısın.','İki hesap gerekli','error');return}
+ const names=accounts.map(a=>String(a.name));
+ const optionList=selected=>'<option value="">Hesap seç</option>'+names.map(name=>'<option value="'+esc(name)+'" '+(name===selected?'selected':'')+'>'+esc(name)+'</option>').join('');
+ const title=String(t.name||t.category||(isTransfer?'Transfer':'İşlem'));
+ const html='<div class="settings-modal" id="accountIssueRepairModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('account')+'</span><div><h3>İşlem hesabını eşleştir</h3><p>'+esc(title)+' · '+esc(t.date||'Tarih yok')+'</p></div></div>'
+  +(isTransfer?'<label>Kaynak hesap</label><select id="repairFromAccount" class="field" style="width:100%;margin-bottom:10px">'+optionList(names.includes(current.from)?current.from:'')+'</select><label>Hedef hesap</label><select id="repairToAccount" class="field" style="width:100%;margin-bottom:10px">'+optionList(names.includes(current.to)?current.to:'')+'</select>'
+   :'<label>İşlemin hesabı</label><select id="repairAccount" class="field" style="width:100%;margin-bottom:10px">'+optionList(names.includes(current.account)?current.account:'')+'</select>')
+  +'<div class="goal-actions"><button type="button" class="goal-cancel" id="accountIssueCancel">Vazgeç</button><button type="button" class="goal-primary" id="accountIssueSave">Hesabı eşleştir</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('accountIssueRepairModal'),close=()=>modal&&modal.remove();
+ modal.querySelector('#accountIssueCancel').onclick=close;
+ modal.querySelector('#accountIssueSave').onclick=()=>{
+  if(isTransfer){
+   const from=modal.querySelector('#repairFromAccount').value,to=modal.querySelector('#repairToAccount').value;
+   if(!names.includes(from)||!names.includes(to)){showAlertCard('Kaynak ve hedef hesapların ikisini de seç.','Hesap seçilmedi','error');return}
+   if(from===to){showAlertCard('Kaynak ve hedef hesap aynı olamaz.','Transfer eşleştirilemedi','error');return}
+   t.type='transfer';t.transferAmount=transferAmountOf(t);t.fromAccount=from;t.toAccount=to;t.account=to;
+  }else{
+   const account=modal.querySelector('#repairAccount').value;
+   if(!names.includes(account)){showAlertCard('İşlemin bağlı olacağı hesabı seç.','Hesap seçilmedi','error');return}
+   t.account=account;
+   if(type==='debt'){
+    const debt=(data.debts||[]).find(item=>String(item&&item.id)===String(t.debtId));
+    if(debt){
+     if(t.debtPaymentId){
+      const payment=(debt.payments||[]).find(item=>String(item&&item.id)===String(t.debtPaymentId));
+      if(payment)payment.account=account;
+     }else if(!isDebtPaymentTransaction(t)){
+      debt.account=account;
+     }else{
+      const payment=(debt.payments||[]).find(item=>String(item&&item.date||'')===String(t.date||'')&&Math.abs(Number(item.amount)||0)===Math.abs(Number(t.amount)||0));
+      if(payment)payment.account=account;
+     }
+    }
+   }
+  }
+  save();close();render();toast('İşlem hesabı eşleştirildi. Bakiye yeniden hesaplandı.');
+ };
+ modal.onclick=e=>{if(e.target===modal)close()};
+}
+function accountReferenceIssuesMarkup(issues,accountCount){
+ if(!issues.length)return '';
+ const rows=issues.map(issue=>{
+  const t=issue.transaction,isTransfer=issue.isTransfer;
+  const details=isTransfer
+   ?'Kaynak: '+(issue.refs.from||'Seçilmemiş')+' · Hedef: '+(issue.refs.to||'Seçilmemiş')+' · Eksik: '+issue.missing.join(', ')
+   :'Hesap: '+(issue.account||'Seçilmemiş');
+  const amount=isTransfer?transferAmountOf(t):Math.abs(Number(t.amount)||0);
+  const sign=isTransfer?'':Number(t.amount)>0?'+':Number(t.amount)<0?'−':'';
+  const canRepair=isTransfer?accountCount>=2:accountCount>=1;
+  return '<div class="account-issue-row"><div class="account-issue-copy"><b>'+esc(t.name||t.category||(isTransfer?'Transfer':t.type==='debt'?'Borç / Alacak':'İşlem'))+'</b><span>'+esc(t.date||'Tarih yok')+' · '+esc(details)+'</span></div><strong class="account-issue-amount">'+sign+money(amount)+'</strong><button type="button" class="account-issue-action" data-account-issue-repair="'+esc(String(t.id))+'" '+(canRepair?'':'disabled')+'>'+(canRepair?'Hesap ata':'Hesap oluştur')+'</button></div>';
+ }).join('');
+ const transferBlocked=issues.some(issue=>issue.isTransfer)&&accountCount<2;
+ return '<section class="account-issues card"><div class="account-issues-head"><div><b>Hesap bağlantısı bekleyen işlemler</b><span>'+issues.length+' işlem bakiyelere dahil değil</span></div><span class="account-issues-count">'+issues.length+'</span></div><p>Bu işlemlerin hesabı boş veya artık kayıtlı değil. Doğru hesabı eşleştirene kadar toplam bakiyelerde görünmezler; hiçbir işlem otomatik olarak başka hesaba aktarılmaz.</p><div class="account-issues-list">'+rows+'</div>'+(transferBlocked?'<small>Transferleri eşleştirmek için en az iki hesap bulunmalı.</small>':'')+'</section>';
+}
+function computedAccountBalances(){
+ const out={};
+ (data.accounts||[]).forEach(a=>{const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);let opening=Number(a.openingBalance!==undefined?a.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(a.balance||0)))||0;
+  if(type==='credit'&&a.creditOpeningBalanceSet!==true&&limit>0&&opening===0&&Number(a.balance||0)===0)opening=limit;
+  out[name]=opening;
+ });
+ (data.transactions||[]).forEach(t=>{
+  const txDate=String(t&&t.date||'').slice(0,10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(txDate)&&txDate>localDateISO())return;
+  const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
+  if(type==='transfer'){
+   const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
+   if(accounts.from&&out[accounts.from]!==undefined)out[accounts.from]-=amount;
+   if(accounts.to&&out[accounts.to]!==undefined)out[accounts.to]+=amount;
+   return;
+  }
+  const account=String(t.account||'');
+  if(account&&out[account]!==undefined)out[account]+=Number(t.amount||0);
+ });
+ (data.accounts||[]).forEach(a=>{
+  if(accountTypeOf(a)!=='credit')return;
+  const events=(Array.isArray(a.creditLimitHistory)?a.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
+  let previous=Number(a.creditLimitInitial!==undefined?a.creditLimitInitial:a.creditLimit)||0;
+  events.forEach(event=>{
+   const next=Number(event&&event.limit);if(!Number.isFinite(next))return;
+   const delta=Number.isFinite(Number(event.delta))?Number(event.delta):next-previous;
+   out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
+  });
+ });
+ Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
+ return out;
+}
+function accountOpeningBalanceOf(account){
+ return Number(account&&account.openingBalance!==undefined?account.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(account&&account.balance||0)))||0;
+}
+function creditLimitAtDate(account,date){
+ let limit=Number(account&&account.creditLimitInitial!==undefined?account.creditLimitInitial:account&&account.creditLimit)||0;
+ const events=(Array.isArray(account&&account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
+ events.forEach(event=>{
+  const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
+  if(eventDate&&eventDate<=date&&Number.isFinite(next))limit=next;
+ });
+ return Math.max(0,limit);
+}
+function accountBalanceAtDate(account,date){
+ const createdDate=String(account&&account.createdAt||'').slice(0,10);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(createdDate)&&createdDate>date)return null;
+ let balance=accountOpeningBalanceOf(account),name=String(account&&account.name||''),limit=Math.max(0,Number(account&&account.creditLimit)||0);
+ if(accountTypeOf(account)==='credit'&&account.creditOpeningBalanceSet!==true&&limit>0&&balance===0&&Number(account.balance||0)===0)balance=Math.max(0,Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:limit)||0);
+ (data.transactions||[]).forEach(t=>{
+  const txDate=String(t&&t.date||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(txDate)||txDate>date)return;
+  const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
+  if(type==='transfer'){
+   const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
+   if(accounts.from===name)balance-=amount;
+   if(accounts.to===name)balance+=amount;
+  }else if(String(t.account||'')===name)balance+=Number(t.amount||0);
+ });
+ if(accountTypeOf(account)==='credit'){
+  const events=(Array.isArray(account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
+  let previous=Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:account.creditLimit)||0;
+  events.forEach(event=>{
+   const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
+   if(eventDate&&eventDate<=date&&Number.isFinite(next)){
+    const delta=Number.isFinite(Number(event.delta))?Number(event.delta):next-previous;
+    balance+=delta;previous=next;
+   }
+  });
+ }
+ return Math.round(balance*100)/100;
+}
+function accountBalanceSummaryAsOf(date){
+ const balances={};let assets=0,liabilities=0,creditCardDebt=0;
+ (data.accounts||[]).filter(a=>isRealAccount(a.name)).forEach(a=>{
+  const value=accountBalanceAtDate(a,date);if(value===null)return;balances[a.name]=value;
+  if(accountTypeOf(a)==='credit'){
+   const limit=creditLimitAtDate(a,date),debt=limit>0?Math.max(0,limit-value):Math.max(0,-value);
+   creditCardDebt+=debt;liabilities+=debt;
+  }else if(value>=0)assets+=value;else liabilities+=Math.abs(value);
+ });
+ const loanLiability=creditLoanLiabilityAsOf(date);liabilities=creditRound(liabilities+loanLiability);
+ return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),net:assets-liabilities,balances};
+}
+function totalRealAccountBalance(){return accountBalanceSummary().net}
+function syncNativeHomeWidget(){
+ if(!window.__dengeWidgetReady||!isNativeAndroidBridge()||typeof AndroidBridge.updateHomeWidget!=='function')return;
+ const balances=computedAccountBalances(),month=localDateISO().slice(0,7);
+ const monthTx=(data.transactions||[]).filter(t=>String(t.date||'').slice(0,7)===month&&t.type!=='transfer'&&t.type!=='debt');
+ const income=monthTx.filter(t=>Number(t.amount||0)>0).reduce((sum,t)=>sum+Number(t.amount||0),0);
+ const expense=-monthTx.filter(t=>Number(t.amount||0)<0).reduce((sum,t)=>sum+Number(t.amount||0),0);
+ const accountSummary=accountBalanceSummary(),budgetSummary=budgetMetricsForMonth(month);
+ const receivables=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtDirectionOf(d)==='receivable').reduce((s,d)=>s+debtOutstanding(d),0);
+ const payables=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtDirectionOf(d)==='payable').reduce((s,d)=>s+debtOutstanding(d),0);
+ const activeGoals=(data.goals||[]).filter(g=>g&&Number(g.targetAmount||g.target)>0);
+ const goalTarget=activeGoals.reduce((s,g)=>s+Math.max(0,Number(g.targetAmount||g.target)||0),0);
+ const goalSaved=activeGoals.reduce((s,g)=>s+Math.max(0,Number(g.savedAmount??g.saved??0)||0),0);
+ const payload={
+  balance:money(totalRealAccountBalance()),
+  cash:money(Number(balances.Nakit||0)),
+  bank:money(Number(balances.Banka||0)),
+  income:money(income),
+  expense:money(expense),
+  assets:money(accountSummary.assets),
+  liabilities:money(accountSummary.liabilities),
+  netWorth:money(accountSummary.net),
+  availableToSpend:money(budgetSummary.available),
+  debtReceivables:money(receivables),
+  debtPayables:money(payables),
+  goalsCompleted:activeGoals.filter(g=>Number(g.savedAmount??g.saved??0)>=Number(g.targetAmount||g.target)).length,
+  goalProgressPercent:goalTarget?Math.round(goalSaved/goalTarget*100):0,
+  quickNote:String(data.widgetNote||'').slice(0,100),
+  currency:String(data.settings.currency||'TRY'),
+  theme:effectiveTheme()==='Koyu'?'dark':'light',
+  updatedAt:new Date().toISOString()
+ };
+ try{AndroidBridge.updateHomeWidget(JSON.stringify(payload))}
+ catch(error){console.warn('Denge ana ekran widget verisi gönderilemedi:',error)}
+}
+function recordNetWorthSnapshot(){
+ if(!data||!Array.isArray(data.accounts))return;
+ data.netWorthHistory=Array.isArray(data.netWorthHistory)?data.netWorthHistory:[];
+ const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const value=Number(accountBalanceSummaryAsOf(date).net)||0;
+ const last=data.netWorthHistory[data.netWorthHistory.length-1];
+ if(last&&last.date===date){last.value=value;last.updatedAt=now.toISOString();return}
+ data.netWorthHistory.push({date,value,updatedAt:now.toISOString()});
+ data.netWorthHistory.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ if(data.netWorthHistory.length>730)data.netWorthHistory=data.netWorthHistory.slice(-730);
+}
+
+function sanitizeDengeData(src){
+ const baseSettings={theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true};
+ const sourceIsFix=src&&src.app==='Fix Finans'&&Array.isArray(src.transactions)&&(!src.accounts);
+ let tx=[];
+ if(sourceIsFix){
+   tx=src.transactions.filter(x=>Array.isArray(x)&&['Gelir','Gider','Transfer'].includes(String(x[4]||''))).map((x,i)=>{
+     const kind=String(x[4]||'');
+     const date=String(x[6]||'');
+     const iso=String(x[8]||'');
+     const time=/T(\d{2}:\d{2})/.exec(iso)?.[1]||'';
+     if(kind==='Transfer'){
+       const transferFrom=String(x[8]||'');
+       const transferTo=String(x[9]||'');
+       const amount=Math.abs(Number(x[10]||0))||0;
+       return {id:'fix-import-'+i,type:'transfer',name:String(x[5]||'Transfer').trim()||'Transfer',category:'Transfer',amount:0,transferAmount:amount,date,time,account:transferTo,fromAccount:transferFrom,toAccount:transferTo};
+     }
+     const account=['Nakit','Banka','Kredi Kartı'].includes(String(x[7]||''))?String(x[7]):'';
+     return {id:'fix-import-'+i,type:kind==='Gelir'?'income':'expense',name:String(x[5]||x[0]||'İşlem').trim()||'İşlem',category:String(x[0]||'Diğer'),amount:Number(x[1])||0,date,time,account};
+   });
+ }else{
+   tx=(Array.isArray(src.transactions)?src.transactions:[]).filter(t=>{const type=t&&t.type;return type==='income'||type==='expense'||type==='transfer'||type==='debt';}).map(t=>{
+     const x=Object.assign({},t);
+     if(x.type==='transfer'){x.amount=0;x.transferAmount=Math.abs(Number(x.transferAmount!==undefined?x.transferAmount:0))||0;}
+     else{x.amount=Number(x.amount)||0;}
+     if(String(x.account||'').trim().toLowerCase()==='hesap belirtilmemiş')x.account='';
+     return x;
+   });
+ }
+ const accounts=[];
+ const rawAccounts=Array.isArray(src.accounts)?src.accounts:[];
+ rawAccounts.forEach(a=>{
+   const name=String(a&&a.name||'').trim();
+   if(!name||name.toLowerCase()==='hesap belirtilmemiş')return;
+   if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0}));
+ });
+ ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0});});
+ return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[]};
+}
+function __applyImportedBackup(raw){try{
+ const imported=typeof raw==='string'?JSON.parse(raw):raw;
+ const validFix=imported&&imported.app==='Fix Finans'&&Array.isArray(imported.transactions);
+ const validDenge=imported&&Array.isArray(imported.transactions)&&Array.isArray(imported.accounts)&&imported.categories&&Array.isArray(imported.categories.income)&&Array.isArray(imported.categories.expense);
+ if(!validFix&&!validDenge)throw new Error('Geçersiz yedek');
+ data=sanitizeDengeData(imported);save();applyTheme();showAlertCard('Yedek yüklendi. Gelir, gider, transfer ve borç/alacak kayıtları aktarıldı.','Yedek başarıyla yüklendi','success');render();return true;
+ }catch(e){showAlertCard('Yedek dosyası geçersiz.','Yedek yüklenemedi','error');return false}}
+window.__dengeRestoreFromText=__applyImportedBackup;
+function nav(p){page=p;render(true);scrollTo(0,0)}
+function txRow(t,del=false){
+ const isTransfer=t.type==='transfer',isDebt=t.type==='debt';
+ const cls=isTransfer?'transfer':isDebt?'debt':(t.amount>0?'income':'expense');
+ const icon=isTransfer?'⇄':isDebt?'₺':getCategoryIcon(t.category);
+ const accounts=isTransfer?transferAccountsOf(t):null;
+ const meta=isTransfer?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')):(isDebt?(esc(t.person||'')+' · '+esc(t.debtTypeLabel||'Borç/Alacak')):(esc(t.category||'')+' · '+esc(t.time||'')));
+ const amountLabel=isTransfer?money(transferAmountOf(t)):money(Math.abs(Number(t.amount)||0));
+ return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(t.name||t.category||'Transfer')+'</b><span>'+meta+'</span></div><strong class="'+cls+'">'+(isTransfer?'':(t.amount>0?'+':'-'))+amountLabel+'</strong></div></div>';
+}
+function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1>'+(add?'<button class="round" data-nav="add">＋</button>':'<span></span>')+'</div>'}
+function quickAddFab(){return '<button type="button" class="quick-add-fab" id="quickAddFab" aria-label="Hızlı işlem ekle" title="Hızlı işlem ekle">'+sicon('plus')+'</button>'}
+function bottom(){return '<nav class="bottom" aria-label="Ana menü"><button class="navitem '+(page==='home'?'active':'')+'" data-nav="home"><span class="navicon">'+navSvg('home')+'</span><span>Ana Sayfa</span></button><button class="navitem '+(page==='transactions'?'active':'')+'" data-nav="transactions"><span class="navicon">'+navSvg('transactions')+'</span><span>İşlemler</span></button><button class="navitem '+(page==='analysis'?'active':'')+'" data-nav="analysis"><span class="navicon">'+navSvg('analysis')+'</span><span>Analiz</span></button><button class="navitem '+(page==='profile'?'active':'')+'" data-nav="profile"><span class="navicon">'+navSvg('profile')+'</span><span>Profil</span></button></nav>'}
+function navSvg(name){const a={home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8 12 4l8.5 6.8v8.2a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 19z"/><path d="M9.2 20.5v-6h5.6v6"/></svg>',transactions:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="15" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>',analysis:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V10M12 19V5M19 19v-7"/><path d="M3.5 19.5h17"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z"/><path d="m19.2 13.3 1.2 1-.9 1.6-1.5-.5a7.3 7.3 0 0 1-1.8 1l-.2 1.6h-1.9l-.4-1.5a7.5 7.5 0 0 1-2.1 0l-.4 1.5h-1.9l-.2-1.6a7.3 7.3 0 0 1-1.8-1l-1.5.5-.9-1.6 1.2-1a7.3 7.3 0 0 1 0-2.6l-1.2-1 .9-1.6 1.5.5a7.3 7.3 0 0 1 1.8-1l.2-1.6h1.9l.4 1.5a7.5 7.5 0 0 1 2.1 0l.4-1.5h1.9l.2 1.6a7.3 7.3 0 0 1 1.8 1l1.5-.5.9 1.6-1.2 1a7.3 7.3 0 0 1 0 2.6Z"/></svg>',profile:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>'};return a[name]||a.home}
+function sortTransactionsNewestFirst(records){
+ return (Array.isArray(records)?records:[]).slice().sort((a,b)=>
+  String(b.date||'').localeCompare(String(a.date||'')) ||
+  String(b.time||'').localeCompare(String(a.time||''))
+ );
+}
+function homeRecentRow(t,catIcon){
+ const isTransfer=t.type==='transfer';
+ const accounts=isTransfer?transferAccountsOf(t):null;
+ const title=t.name||t.category||(isTransfer?'Transfer':'İşlem');
+ const meta=isTransfer
+  ?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')+' · Transfer · '+esc(t.time||''))
+  :(esc(t.category||'')+' · '+esc(t.time||''));
+ const amount=isTransfer?transferAmountOf(t):Math.abs(Number(t.amount)||0);
+ const amountClass=isTransfer?'transfer':(t.amount>=0?'income':'expense');
+ const amountPrefix=isTransfer?'':(t.amount>=0?'+':'−');
+ const icon=isTransfer?sicon('transfer'):sicon(catIcon(t));
+ return '<div class="recent-item" data-detail="'+esc(String(t.id))+'"><span class="recent-icon">'+icon+'</span><div class="recent-main"><b>'+esc(title)+'</b><span>'+meta+'</span></div><span class="recent-amount '+amountClass+'">'+amountPrefix+money(amount)+'</span></div>';
+}
+function home(){const accountBalances=computedAccountBalances(),cashBalance=Number(accountBalances['Nakit']||0),bankBalance=Number(accountBalances['Banka']||0);const monthKey=currentMonth(),monthTx=data.transactions.filter(t=>String(t.date||'').slice(0,7)===monthKey),income=monthTx.filter(t=>(t.type||'')!=='transfer'&&(t.type||'')!=='debt'&&Number(t.amount||0)>0).reduce((a,t)=>a+Number(t.amount||0),0),expense=-monthTx.filter(t=>(t.type||'')!=='transfer'&&(t.type||'')!=='debt'&&Number(t.amount||0)<0).reduce((a,t)=>a+Number(t.amount||0),0),net=totalRealAccountBalance();const date=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',year:'numeric'}).format(new Date());const recent=sortTransactionsNewestFirst(data.transactions).slice(0,4);const catIcon=t=>t.category==='Market'?'tag':t.category==='Yemek'?'tag':t.category==='Ulaşım'?'card':t.category==='Maaş'?'wallet':'card';return '<div class="home-head"><div class="brand-lockup"><img class="brand-lockup-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge logo"><div><div class="brand-lockup-name">DENGE</div><span class="brand-lockup-tag">Kolay Finans, Güzel Yaşam</span></div></div><h1 class="home-greeting">Finansını dengede tut 👋</h1><p class="home-date">'+date+'</p></div><section class="balance home-balance"><div class="balance-top"><div class="muted">Net bakiye</div><button class="balance-eye" id="hide" aria-label="Bakiyeyi gizle">'+(hide?sicon('eyeOff'):sicon('eye'))+'</button></div><div class="balance-main"><strong>'+(hide?'••••••':money(net))+'</strong><span class="balance-direction '+(net>0?'positive':net<0?'negative':'neutral')+'" aria-label="'+(net>0?'Pozitif bakiye':net<0?'Negatif bakiye':'Dengede')+'">'+sicon(net>0?'trendUp':net<0?'trendDown':'trendFlat')+'</span></div><div class="home-balance-breakdown"><div class="home-balance-item"><span class="home-balance-dot cash"></span><span class="home-balance-label">Nakit</span><strong class="'+(cashBalance<0?'home-balance-negative':'')+'">'+(hide?'••••••':money(cashBalance))+'</strong></div><div class="home-balance-item"><span class="home-balance-dot bank"></span><span class="home-balance-label">Banka</span><strong class="'+(bankBalance<0?'home-balance-negative':'')+'">'+(hide?'••••••':money(bankBalance))+'</strong></div><div class="home-balance-item"><span class="home-balance-dot bank"></span><span class="home-balance-label">Kart borcu</span><strong>'+(hide?'••••••':money(accountBalanceSummary().creditCardDebt))+'</strong></div></div></section><button type="button" class="expected-income-home" data-home-expected-income aria-label="Bekleyen İşlemler, yaklaşan gelir ve ödemeler"><span class="expected-income-home-icon" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M29 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h17"/><path d="M15 14h18M15 20h14M15 26h10M35 8h3a2 2 0 0 1 2 2v13"/><circle cx="31" cy="32" r="11.5"/><path d="M31 25v7l5 3.5"/></svg></span><span class="expected-income-home-copy"><b>Bekleyen İşlemler</b><small>Yaklaşan gelir ve ödemeler</small></span>'+(hide?'<strong class="expected-income-home-count" aria-label="Sayı gizli">••</strong>':(expectedIncomePendingTotals().count>0?'<strong class="expected-income-home-count">'+expectedIncomePendingTotals().count+'</strong>':''))+'<svg class="expected-income-home-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="home-money-grid"><div class="money-card money-income"><div><small>Bu ay gelir</small><b>'+(hide?'••••••':money(income))+'</b></div></div><div class="money-card money-expense"><div><small>Bu ay gider</small><b>'+(hide?'••••••':money(expense))+'</b></div></div></div><div class="home-actions"><button class="home-action income-action" data-home-add="income"><span>'+sicon('plus')+'</span><b>Gelir</b></button><button class="home-action expense-action" data-home-add="expense"><span>'+sicon('minus')+'</span><b>Gider</b></button></div><section class="widget-note-card"><div class="widget-note-head"><span>'+sicon('edit')+'</span><div><b>Widget hızlı notu</b><small>Kısa notunu kaydet; destekleyen widget köprüsüne de aktarılır.</small></div></div><div class="widget-note-entry"><input id="widgetNoteInput" maxlength="100" value="'+esc(data.widgetNote||'')+'" placeholder="Örn. Bu hafta yakıt bütçesini aşma"><button type="button" id="saveWidgetNote">Kaydet</button></div></section>'+(recent.length?'<section class="recent-home"><div class="section-title"><h2>Son İşlemler</h2><button type="button" class="recent-see-all" data-home-all-transactions>Tümünü göster <span aria-hidden="true">›</span></button></div><div class="recent-list">'+recent.map(t=>homeRecentRow(t,catIcon)).join('')+'</div></section>':emptyState('wallet','Henüz işlem yok','Gelir veya gider ekleyerek finans takibine başla.','Gelir Ekle','data-home-add="income"'))+''}
+function transactions(){
+ let arr=data.transactions.filter(t=>Object.values(t||{}).map(v=>String(v??'')).join(' ').toLocaleLowerCase('tr-TR').includes(q.toLocaleLowerCase('tr-TR'))).filter(t=>filter==='all'||(filter==='income'&&t.type!=='transfer'&&t.type!=='debt'&&t.amount>0)||(filter==='expense'&&t.type!=='transfer'&&t.type!=='debt'&&t.amount<0)||(filter==='transfer'&&t.type==='transfer')||(filter==='debt'&&t.type==='debt')).filter(t=>(!transactionDateFrom||String(t.date||'')>=transactionDateFrom)&&(!transactionDateTo||String(t.date||'')<=transactionDateTo));
+ arr=sortTransactionsNewestFirst(arr);
+ const totalMatches=arr.length;
+ const visibleTransactions=arr.slice(0,transactionLimit);
+ const groups={}; visibleTransactions.forEach(t=>{(groups[t.date]||(groups[t.date]=[])).push(t)});
+ const dates=Object.keys(groups);
+ const today=new Date(); today.setHours(0,0,0,0);
+ const dayLabel=(d)=>{const x=new Date(d+'T00:00:00');const diff=Math.round((today-x)/86400000);const ds=x.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});return diff===0?'Bugün • '+ds:diff===1?'Dün • '+ds:ds};
+ const search=(q||searchOpen)?'<div class="search"><span class="search-svg">'+sicon('search')+'</span><input id="search" value="'+esc(q)+'" placeholder="İşlem ara..."></div>':'';
+ const searchButton='<button class="iconbtn search-trigger" id="openSearch" aria-label="Ara">'+sicon('search')+'</button>';
+ const dateFilter='<div class="transaction-date-filter"><label><span>Başlangıç</span><input type="date" id="transactionDateFrom" value="'+esc(transactionDateFrom)+'" aria-label="Başlangıç tarihi"></label><span class="transaction-date-separator">—</span><label><span>Bitiş</span><input type="date" id="transactionDateTo" value="'+esc(transactionDateTo)+'" aria-label="Bitiş tarihi"></label>'+(transactionDateFrom||transactionDateTo?'<button type="button" class="transaction-date-clear" data-date-clear>Temizle</button>':'')+'</div>';
+ const body=dates.length?dates.map(d=>'<div class="day-title">'+dayLabel(d)+'</div><div class="card list day-list">'+groups[d].map(t=>txRow(t,false)).join('')+'</div>').join(''):(q||filter!=='all'?emptyState('search','Sonuç yok','Arama veya filtreye uygun işlem bulunamadı.'):emptyState('wallet','İşlem geçmişi boş','İlk gelir veya giderini ekleyerek başla.','İşlem Ekle','data-nav="add"'));
+ const pager=totalMatches>0&&totalMatches>30?'<div class="transaction-pager">'+(transactionLimit>30?'<button type="button" data-transactions-less>Daha az <span aria-hidden="true">↑</span></button>':'')+(transactionLimit<totalMatches?'<button type="button" data-transactions-more>Daha fazla <span aria-hidden="true">↓</span></button>':'')+'</div>':'';
+ const viewSwitch='<div class="transactions-view-switch" role="tablist" aria-label="İşlem bölümü"><button type="button" role="tab" aria-selected="'+(transactionsView==='history'?'true':'false')+'" class="'+(transactionsView==='history'?'active':'')+'" data-transactions-view="history"><span class="transactions-view-icon">'+sicon('transactions')+'</span><span>İşlem Geçmişi</span></button><button type="button" role="tab" aria-selected="'+(transactionsView==='expected'?'true':'false')+'" class="'+(transactionsView==='expected'?'active':'')+'" data-transactions-view="expected"><span class="transactions-view-icon">'+sicon('calendar')+'</span><span>Bekleyen İşlemler</span></button><button type="button" role="tab" aria-selected="'+(transactionsView==='recurring'?'true':'false')+'" class="'+(transactionsView==='recurring'?'active':'')+'" data-transactions-view="recurring"><span class="transactions-view-icon">'+sicon('calendar')+'</span><span>Düzenli Ödemeler</span></button></div>';
+ const pageTitle=transactionsView==='recurring'?'Düzenli Ödemeler':transactionsView==='expected'?'Bekleyen İşlemler':'İşlemler';
+ const pageTop='<div class="header transactions-header"><button class="iconbtn" data-nav="home">‹</button><h1>'+pageTitle+'</h1><div class="transactions-header-actions">'+(transactionsView==='history'?searchButton:'')+(transactionsView==='history'?'<button type="button" class="desktop-new-transaction" data-nav="add"><span>'+sicon('plus')+'</span>Yeni işlem</button>':'')+'</div></div>';
+ if(transactionsView==='recurring')return pageTop+viewSwitch+recurring(true);
+ if(transactionsView==='expected')return pageTop+viewSwitch+expectedIncomePage(true);
+ return pageTop+viewSwitch+search+'<div class="seg"><button class="'+(filter==='all'?'on':'')+'" data-filter="all">Tümü</button><button class="'+(filter==='income'?'on':'')+'" data-filter="income">Gelir</button><button class="'+(filter==='expense'?'on':'')+'" data-filter="expense">Gider</button><button class="'+(filter==='transfer'?'on':'')+'" data-filter="transfer">Transfer</button><button class="'+(filter==='debt'?'on':'')+'" data-filter="debt">Borç</button></div>'+dateFilter+body+pager;
+}
+function parseMoneyExpression(raw){
+ const input=String(raw==null?'':raw).replace(/[₺\s]/g,'').replace(/[×xX]/g,'*').replace(/[÷]/g,'/');
+ if(!input)return NaN;
+ const tokenPattern=/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[()+*/-]/gy;
+ const tokens=[];let pos=0;
+ while(pos<input.length){tokenPattern.lastIndex=pos;const match=tokenPattern.exec(input);if(!match)return NaN;let token=match[0];pos=tokenPattern.lastIndex;
+  if(/[0-9]/.test(token)){if(token.includes(','))token=token.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(?:\.\d{3})+$/.test(token))token=token.replace(/\./g,'');else token=token.replace(',','.');const value=Number(token);if(!Number.isFinite(value))return NaN;tokens.push(value)}else tokens.push(token)}
+ let index=0;
+ function primary(){const token=tokens[index++];if(token==='+'||token==='-'){const value=primary();return token==='-'?-value:value}if(token==='('){const value=expression();if(tokens[index++]!==')')throw Error('paren');return value}if(typeof token==='number')return token;throw Error('number')}
+ function term(){let value=primary();while(tokens[index]==='*'||tokens[index]==='/'){const op=tokens[index++],right=primary();if(op==='/'&&right===0)throw Error('zero');value=op==='*'?value*right:value/right}return value}
+ function expression(){let value=term();while(tokens[index]==='+'||tokens[index]==='-'){const op=tokens[index++],right=term();value=op==='+'?value+right:value-right}return value}
+ try{const result=expression();if(index!==tokens.length||!Number.isFinite(result))return NaN;return Math.round((result+Number.EPSILON)*100)/100}catch(_){return NaN}
+}
+function add(){
+ const initialType=window.homeAddType||'expense'; const today=localDateISO(); const catList=initialType==='income'?data.categories.income:data.categories.expense; const active=x=>initialType===x?'active':'';
+ const transferFromDefault=data.accounts[0]?.name||'';
+ const transferToDefault=data.accounts.find(account=>account.name!==transferFromDefault)?.name||'';
+
+ return '<div class="add-page"><div class="add-header"><button class="add-back" data-nav="home" aria-label="Geri">‹</button><h1>İşlem Ekle</h1><span></span></div>'
+ +'<div class="type-switch four-types"><button type="button" id="incomeBtn" class="type-btn income-type '+active('income')+'"><span class="type-svg">'+sicon('income')+'</span><b>Gelir</b></button><button type="button" id="expenseBtn" class="type-btn expense-type '+active('expense')+'"><span class="type-svg">'+sicon('expense')+'</span><b>Gider</b></button><button type="button" id="transferBtn" class="type-btn transfer-type '+active('transfer')+'"><span class="type-svg">'+sicon('transfer')+'</span><b>Transfer</b></button><button type="button" id="debtBtn" class="type-btn debt-type '+active('debt')+'"><span class="type-svg">'+sicon('debt')+'</span><b>Borç / Alacak</b></button></div>'
+ +'<div class="add-form" id="addForm"><div id="normalFields"><label>Tutar</label><div class="amount-field"><span>₺</span><input id="amount" inputmode="decimal" placeholder="0"><small class="amount-expression-hint">Örn: 766,55+115+115</small></div><label>Kategori</label><div class="select-wrap picker-wrap"><span class="field-icon">'+sicon('category')+'</span><select id="category" class="field picker-hidden">'+catList.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><button type="button" id="categoryPicker" class="picker-trigger field"><span class="picker-value">'+esc(catList[0]||'Kategori seç')+'</span><span class="chevron">›</span></button></div><label>Hesap</label><div class="select-wrap picker-wrap"><span class="field-icon">'+sicon('account')+'</span><select id="account" class="field picker-hidden">'+data.accounts.map(x=>'<option>'+esc(x.name)+'</option>').join('')+'</select><button type="button" id="accountPicker" class="picker-trigger field"><span class="picker-value">'+esc(data.accounts[0]?.name||'Hesap seç')+'</span><span class="chevron">›</span></button></div></div>'
+ +'<div id="incomePlanFields" class="expected-income-entry" hidden><label>Gelir durumu</label><select id="incomeEntryMode" class="field"><option value="actual">Gerçekleşen gelir · Bakiyeye ekle</option><option value="expected">Beklenen gelir · Henüz bakiyeye ekleme</option></select><small class="expected-income-hint">Beklenen gelir, onaylanana kadar banka ve net bakiyeyi değiştirmez.</small></div>'
+ +'<div id="transferFields" class="special-fields" hidden><div class="special-title"><span class="special-ico">'+sicon('transfer')+'</span><div><b>Para transferi</b><small>Hesaplar arasında para taşır; gelir veya gider oluşturmaz.</small></div></div><label>Transfer türü</label><div class="transfer-mode-choice"><button type="button" class="active" data-transfer-mode="between">Hesaplar arası</button><button type="button" data-transfer-mode="withdraw">Nakit çekme</button><button type="button" data-transfer-mode="deposit">Para yatırma</button></div><small class="transfer-mode-hint" id="transferModeHint">Kaynak ve hedef hesapları seçerek transfer yap.</small><label>Nereden</label>'+styledSelectMarkup('fromAccount',data.accounts.map(x=>x.name),transferFromDefault,'Kaynak hesap seç','account','Hesap seç')+'<label>Nereye</label>'+styledSelectMarkup('toAccount',data.accounts.map(x=>x.name),transferToDefault,'Hedef hesap seç','account','Hesap seç')+'<label>Tutar</label><div class="amount-field"><span>₺</span><input id="transferAmount" inputmode="decimal" placeholder="0"></div></div>'
+ +'<div id="debtFields" class="special-fields" hidden><div class="special-title debt-title"><span class="special-ico">'+sicon('debt')+'</span><div><b>Borç / Alacak</b><small>Verme, alma, tahsilat ve geri ödemeyi ayrı hareketler olarak kaydet.</small></div></div><label>İşlem türü</label><div class="debt-choice"><button type="button" data-debt-kind="verildi" class="active">Borç Verdim</button><button type="button" data-debt-kind="alindi">Borç Aldım</button><button type="button" data-debt-kind="tahsilat">Tahsilat Al</button><button type="button" data-debt-kind="geriOdeme">Geri Ödeme Yap</button></div><div class="debt-action-hint" id="debtActionHint">Para hesabından çıkar; karşı taraf sana borçlanır ve alacağın oluşur.</div><div id="debtCreateFields"><label>Kişi</label><input id="debtPerson" class="field" placeholder="Örn: Kişi adı"></div><div id="debtPaymentFields" hidden><label>İlgili açık kayıt</label>'+styledSelectMarkup('debtTargetRecord',[{value:'',label:'Açık kayıt seç'}],'','İlgili borç / alacak kaydını seç','debt','Açık kayıt seç')+'<small class="debt-target-hint" id="debtTargetHint">Ödeme yapılacak borç / alacak kaydını seç.</small></div><label id="debtAmountLabel">Tutar</label><div class="amount-field"><span>₺</span><input id="debtAmount" inputmode="decimal" placeholder="0"></div><label>Para hareketinin hesabı</label>'+styledSelectMarkup('debtAccount',data.accounts.map(x=>x.name),data.accounts[0]?.name||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div>'
+ +'<div id="commonFields"><label>Tarih</label><div class="select-wrap date-wrap"><span class="field-icon">'+sicon('calendar')+'</span><input id="txDate" type="hidden" value="'+today+'"><button type="button" id="datePickerBtn" class="field picker-trigger date-trigger"><span class="picker-value" id="datePickerLabel">'+formatDateTR(today)+'</span><span class="chevron">›</span></button></div><label>Açıklama <small>(isteğe bağlı)</small></label><input id="name" class="field description-field" placeholder="Örn: Eylül maaşı"></div><button id="saveTx" class="primary save-tx">Kaydet</button></div></div>'
+}
+
+function networth(){
+ // Aynı güne ait birden fazla snapshot grafikte sahte dikey sıçrama oluşturmasın.
+ // Her gün için en güncel kayıt tutulur; eksik günler tahmin edilerek doldurulmaz.
+ const daily=new Map();
+ (Array.isArray(data.netWorthHistory)?data.netWorthHistory:[]).forEach((item,index)=>{
+  const date=String(item&&item.date||''),value=Number(item&&item.value);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(value))return;
+  const previous=daily.get(date);
+  const stamp=String(item.updatedAt||'');
+  const previousStamp=String(previous&&previous.updatedAt||'');
+  if(!previous||stamp>=previousStamp)daily.set(date,{date,value,updatedAt:stamp,_index:index});
+ });
+ const today=localDateISO();
+ const summary=accountBalanceSummary();
+ const current=creditRound(summary.net-(summary.loanLiability||0));
+ // Bugünün snapshot'ı eski kalmış veya bulut eşitlemesi sonrası eksik olabilir.
+ // Grafiğin son noktası her zaman ekranda gösterilen güncel net varlıkla aynı olmalı.
+ daily.set(today,{date:today,value:current,updatedAt:new Date().toISOString(),_live:true});
+ const all=Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date));
+ const range=window.netWorthRange||'30',days=range==='7'?7:range==='365'?365:range==='all'?null:30;
+ const cutoff=new Date();if(days){cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-days+1)}
+ const points=days?all.filter(x=>new Date(x.date+'T00:00:00')>=cutoff):all;
+ const first=points[0],last=points[points.length-1],delta=first&&last?creditRound(Number(last.value)-Number(first.value)):0;
+ const selectedDate=/^\d{4}-\d{2}-\d{2}$/.test(netWorthAsOfDate)?netWorthAsOfDate:today,historical=accountBalanceSummaryAsOf(selectedDate);
+ const fmt=d=>new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short'}).format(new Date(d+'T00:00:00'));
+ let chart='<div class="nw-empty">Günlük geçmiş kayıtları biriktikçe grafik burada görünecek.</div>';
+ if(points.length){
+  const vals=points.map(x=>Number(x.value)),min=Math.min(0,...vals),max=Math.max(0,...vals),span=max-min||1;
+  const coords=points.map((x,i)=>({x:12+(points.length===1?148:i/(points.length-1)*296),y:112-((Number(x.value)-min)/span)*92}));
+  const line=coords.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+  chart='<svg class="nw-chart" viewBox="0 0 320 142" role="img" aria-label="Net varlık geçmişi"><polyline points="'+line+'" fill="none" stroke="#6d5dfc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+coords.map((p,i)=>i===coords.length-1?'<circle cx="'+p.x+'" cy="'+p.y+'" r="4.5" fill="#6d5dfc"/>':'').join('')+'</svg><div class="nw-chart-labels"><span>'+fmt(points[0].date)+'</span><span>'+fmt(points[points.length-1].date)+'</span></div>';
+ }
+ const ranges=[['7','7 Gün'],['30','30 Gün'],['365','1 Yıl'],['all','Tümü']],typeTotals={};
+ (data.accounts||[]).filter(a=>isRealAccount(a.name)).forEach(a=>{
+  const type=accountTypeOf(a),value=Number(summary.balances[a.name]||0);
+  const contribution=type==='credit'?-Math.max(0,(Math.max(0,Number(a.creditLimit)||0)>0?Math.max(0,(Number(a.creditLimit)||0)-value):Math.max(0,-value))):(value>=0?value:-Math.abs(value));
+  typeTotals[type]=(typeTotals[type]||0)+contribution;
+ });
+ if(summary.loanLiability>0)typeTotals.loan=-summary.loanLiability;
+ const typeRows=Object.entries(typeTotals).map(([type,value])=>'<div class="report-year-row"><span>'+(type==='loan'?'Banka kredileri':accountTypeLabel(type))+'</span><strong class="'+(value<0?'expense':'')+'">'+money(value)+'</strong><small>'+(value<0?'Borç':'Varlık')+'</small></div>').join('');
+ const historicalRows=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&historical.balances[a.name]!==undefined).map(a=>{
+  const value=Number(historical.balances[a.name]||0),type=accountTypeOf(a),credit=type==='credit';
+  if(credit){
+   const limit=creditLimitAtDate(a,selectedDate),debt=Math.max(0,limit>0?limit-value:-value);
+   return '<div class="report-year-row"><span>'+esc(a.name)+'</span><strong class="'+(debt>0?'expense':'')+'">'+(hide?'••••••':money(debt))+'</strong><small>Limit borcu · '+(hide?'••••••':money(value))+' kullanılabilir / '+(hide?'••••••':money(limit))+' limit</small></div>';
+  }
+  return '<div class="report-year-row"><span>'+esc(a.name)+'</span><strong class="'+(value<0?'expense':'')+'">'+(hide?'••••••':money(value))+'</strong><small>'+accountTypeLabel(type)+(value<0?' · Eksi bakiye':'')+'</small></div>';
+ }).join('');
+ const legacyAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&!/^\d{4}-\d{2}-\d{2}/.test(String(a.createdAt||''))).length;
+ const historyNote=legacyAccounts?' '+legacyAccounts+' eski hesabın oluşturulma tarihi kaydedilmediğinden, bu hesapların başlangıç bakiyesi seçilen tarihten önce var kabul edilir.':' Hesap açılış tarihleri kayıtlı olduğu için seçilen tarihten sonra açılan hesaplar dışarıda bırakılır.';
+ return '<div class="nw-page"><div class="nw-header"><button class="nw-back" data-nav="profile">‹</button><h1>Net Varlık Geçmişi</h1><span></span></div>'
+ +'<section class="nw-hero"><span>Net varlık</span><strong>'+(hide?'••••••':money(current))+'</strong><small>Toplam varlık eksi toplam borç</small></section>'
+ +'<section class="networth-breakdown"><div><small>Toplam varlık</small><b>'+(hide?'••••••':money(summary.assets))+'</b></div><div class="liability"><small>Toplam borç / eksi bakiye</small><b>'+(hide?'••••••':money(creditRound(summary.liabilities+(summary.loanLiability||0))))+'</b></div></section>'
+ +'<section class="nw-card"><div class="nw-card-head"><b>Net varlık değişimi</b><strong class="'+(delta>=0?'nw-up':'nw-down')+'">'+(first&&last?(delta>0?'+':'')+money(delta):'—')+'</strong></div><div class="nw-ranges">'+ranges.map(([v,l])=>'<button data-networth-range="'+v+'" class="'+(range===v?'active':'')+'">'+l+'</button>').join('')+'</div>'+chart+'</section>'
+ +'<section class="nw-card nw-info"><div class="nw-card-head"><b>Tarihe göre hesap bakiyeleri</b><input id="netWorthAsOfDate" class="field" type="date" max="'+today+'" value="'+selectedDate+'" aria-label="Bakiye tarihi"></div>'
+ +'<section class="networth-breakdown"><div><small>Varlık</small><b>'+(hide?'••••••':money(historical.assets))+'</b></div><div class="liability"><small>Borç</small><b>'+(hide?'••••••':money(historical.liabilities))+'</b></div></section><div class="report-year-row"><span>Seçilen tarihte net varlık</span><strong class="'+(historical.net<0?'expense':'')+'">'+(hide?'••••••':money(historical.net))+'</strong></div>'
+ +'<div class="report-year-list">'+(historicalRows||'<p>Bu tarihte gösterilecek hesap bulunmuyor.</p>')+'</div><p>'+esc('Seçilen tarihteki işlem defteri ve o tarihe kadar geçerli kart limiti esas alınır.')+esc(historyNote)+'</p></section>'
+ +'<section class="nw-card nw-info"><b>Hesap türlerine göre dağılım</b>'+(typeRows||'<p>Henüz hesap kaydı yok.</p>')+'</section>'
+ +'<section class="networth-net-card"><small>Hesap bakiyelerinin net etkisi</small><strong>'+(hide?'••••••':money(current))+'</strong></section>'
+ +'<section class="nw-card nw-info"><b>Geçmiş kayıtları</b><p>Denge her gün açıldığında ve finansal kayıtlar kaydedildiğinde o günün net varlık değeri güncellenir. Borç ve alacak kişisel kayıtları bu hesap toplamına ayrıca eklenmez.</p></section></div>';
+}
+function analysisCategoryIcon(k){return getCategoryIcon(k)}
+function analysis(){
+ const ym=/^\d{4}-\d{2}$/.test(analysisMonth)?analysisMonth:currentMonth(),year=Number(ym.slice(0,4));
+ const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const dt=k=>new Date(String(k)+'T12:00:00');
+ const day=(k,n)=>{const d=dt(k);d.setDate(d.getDate()+n);return key(d)};
+ const month=(k,n)=>{const p=k.split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+ const monday=k=>{const d=dt(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return key(d)};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(reportWeekStart||''))reportWeekStart=monday(localDateISO());
+ const ws=monday(reportWeekStart),we=day(ws,6);
+ const monthName=k=>{const p=k.split('-');return new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(+p[0],+p[1]-1,1))};
+ const dateText=k=>new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(dt(k));
+ const metrics=(from,to)=>{
+  const all=(data.transactions||[]).filter(t=>{const d=String(t.date||'').slice(0,10);return d>=from&&d<=to});
+  const tx=all.filter(t=>t.type!=='transfer'&&t.type!=='debt'&&Number(t.amount||0)!==0);
+  const incomeTx=tx.filter(t=>Number(t.amount||0)>0),expenseTx=tx.filter(t=>Number(t.amount||0)<0);
+  const income=creditRound(incomeTx.reduce((a,t)=>a+Number(t.amount||0),0)),expense=creditRound(-expenseTx.reduce((a,t)=>a+Number(t.amount||0),0));
+  const principalTx=all.filter(t=>t.creditPaymentKind==='loanPrincipal'),cardTx=all.filter(t=>t.creditPaymentKind==='card');
+  const principal=creditRound(principalTx.reduce((a,t)=>a+Math.abs(Number(t.amount)||0),0)),cardPay=creditRound(cardTx.reduce((a,t)=>a+Math.abs(Number(t.transferAmount)||0),0));
+  return {income,expense,net:creditRound(income-expense),incomeTx,expenseTx,tx,principalTx,cardTx,principal,cardPay,count:tx.length};
+ };
+ const range=reportPeriod==='year'?{a:year+'-01-01',b:year+'-12-31'}:reportPeriod==='week'?{a:ws,b:we}:{a:ym+'-01',b:ym+'-'+String(new Date(year,+ym.slice(5,7),0).getDate()).padStart(2,'0')};
+ const active=metrics(range.a,range.b);
+ const priorRange=reportPeriod==='year'?{a:(year-1)+'-01-01',b:(year-1)+'-12-31'}:reportPeriod==='week'?{a:day(ws,-7),b:day(we,-7)}:(()=>{const k=month(ym,-1),p=k.split('-').map(Number);return {a:k+'-01',b:k+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0')}})();
+ const prior=metrics(priorRange.a,priorRange.b);
+ const summarize=tx=>Object.entries(tx.reduce((a,t)=>{const k=t.category||'Diğer';if(!a[k])a[k]={amount:0,count:0,tx:[]};a[k].amount+=Math.abs(Number(t.amount)||0);a[k].count++;a[k].tx.push(t);return a},{})).map(([category,v])=>({category,amount:creditRound(v.amount),count:v.count,tx:v.tx})).sort((a,b)=>b.amount-a.amount);
+ const incomes=summarize(active.incomeTx),expenses=summarize(active.expenseTx);
+ const colors=['#6d5dfc','#ef6b77','#55c7a0','#f1b55b','#7b9cf5','#d48bdc','#6bc4d4','#9d8af2','#d88f5c','#4da9a0'];
+ const total=analysisMode==='income'?active.income:analysisMode==='expense'?active.expense:active.net;
+ const modeLabel=analysisMode==='income'?'Gelir kaynakları':analysisMode==='expense'?'Gider kategorileri':'Gelir / gider dengesi';
+ const amountClass=analysisMode==='income'?'income':analysisMode==='expense'||total<0?'expense':'income';
+ const visual=analysisMode==='income'?incomes.map(x=>({name:x.category,value:x.amount})):analysisMode==='expense'?expenses.map(x=>({name:x.category,value:x.amount})):[{name:'Gelir',value:active.income},{name:'Gider',value:active.expense}].filter(x=>x.value>0);
+ const visualTotal=visual.reduce((a,x)=>a+x.value,0);let angle=0;
+ const gradient=visual.length?'conic-gradient('+visual.map((x,i)=>{const deg=visualTotal?x.value/visualTotal*360:0,p=colors[i%colors.length]+' '+angle+'deg '+(angle+deg)+'deg';angle+=deg;return p}).join(',')+')':'conic-gradient(#343748 0 360deg)';
+ const center=analysisMode==='net'?(active.income?Math.round(active.expense/active.income*100)+'%':'—'):analysisMode==='income'?incomes.length+' kaynak':expenses.length+' kategori';
+ const legend=visual.map((x,i)=>'<div class="analysis-legend-row"><i class="analysis-dot" style="background:'+colors[i%colors.length]+'"></i><span>'+esc(x.name)+'</span><b>'+money(x.value)+'</b><small>'+Math.round(x.value/(visualTotal||1)*100)+'%</small></div>').join('');
+ const categoryList=(rows,type,sum)=>rows.length?rows.map((r,i)=>{const share=sum?r.amount/sum*100:0;return '<button class="report-category-row" type="button" data-report-category="'+esc(r.category)+'" data-report-type="'+type+'"><span class="report-category-icon">'+getCategoryIcon(r.category)+'</span><span class="report-category-main"><b>'+esc(r.category)+'</b><small>'+r.count+' işlem · toplamın %'+share.toLocaleString('tr-TR',{maximumFractionDigits:1})+'</small><span class="report-category-track"><i style="width:'+Math.min(100,share)+'%;background:'+colors[i%colors.length]+'"></i></span></span><span class="report-category-value">'+money(r.amount)+'<small>Detay ›</small></span></button>'}).join(''):'<div class="report-category-empty">Bu dönemde '+(type==='income'?'gelir':'gider')+' kaydı bulunmuyor.</div>';
+ const drillRows=reportDrilldown?(reportDrilldown.type==='income'?incomes:expenses):[],drill=drillRows.find(x=>x.category===reportDrilldown?.category);
+ const drillHtml=drill?'<section class="report-drilldown"><div class="report-drilldown-head"><div><b>'+esc(drill.category)+'</b><small>'+(reportDrilldown.type==='income'?'Gelir':'Gider')+' işlemleri · '+drill.count+' kayıt</small></div><strong>'+money(drill.amount)+'</strong><button type="button" data-report-close>×</button></div><div>'+drill.tx.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(t=>'<button class="report-detail-row" type="button" data-detail="'+esc(String(t.id))+'"><span><b>'+esc(t.name||t.category||'İşlem')+'</b><small>'+dateText(String(t.date||'').slice(0,10))+' · '+esc(t.account||'Hesap belirtilmedi')+'</small></span><strong class="'+(Number(t.amount)>0?'income':'expense')+'">'+money(Math.abs(Number(t.amount)||0))+'</strong><span>›</span></button>').join('')+'</div></section>':'';
+ const monthMetrics=k=>{const p=k.split('-').map(Number);return metrics(k+'-01',k+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0'))};
+ const keys=reportPeriod==='year'?Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0')):Array.from({length:6},(_,i)=>month(ym,i-5));
+ const trend=reportPeriod==='week'?Array.from({length:7},(_,i)=>{const k=day(ws,i),m=metrics(k,k);return {label:['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][i],income:m.income,expense:m.expense}}):keys.map(k=>{const m=monthMetrics(k);return {label:k.slice(5,7)+'.'+k.slice(2,4),income:m.income,expense:m.expense}});
+ const maxTrend=Math.max(1,...trend.flatMap(x=>[x.income,x.expense]));
+ const trendHtml=trend.map(x=>'<div class="report-dual-bar-row"><span>'+esc(x.label)+'</span><div class="report-dual-bar"><i class="income-bar" style="width:'+Math.min(100,x.income/maxTrend*100)+'%"></i><i class="expense-bar" style="width:'+Math.min(100,x.expense/maxTrend*100)+'%"></i></div><small><b class="income">'+money(x.income)+'</b><b class="expense">'+money(x.expense)+'</b></small></div>').join('');
+ const comparisonLabel=reportPeriod==='year'?'Geçen yıl':reportPeriod==='week'?'Önceki hafta':'Geçen ay';
+ const comparison=['income','expense'].map(type=>{const now=active[type],before=prior[type],change=creditRound(now-before),good=type==='income'?change:-change,detail=prior.count===0?'Önceki dönem verisi yok':before>0?(change>0?'+':'')+Math.round(change/before*100)+'% · '+(change>0?'+':'')+money(change):(change>0?'Yeni · +':'')+money(change);return '<div><small>'+(type==='income'?'Gelir':'Gider')+'</small><strong>'+money(now)+'</strong><em class="'+(good>0?'report-down':good<0?'report-up':'report-neutral')+'">'+detail+'</em><small>'+comparisonLabel+': '+money(before)+'</small></div>'}).join('');
+ const ratio=active.income?active.expense/active.income*100:0;
+ const summary='<div class="report-summary-grid"><div class="report-summary-card"><small>Toplam gelir</small><b class="income">'+money(active.income)+'</b><span>'+active.incomeTx.length+' işlem</span></div><div class="report-summary-card"><small>Toplam gider</small><b class="expense">'+money(active.expense)+'</b><span>'+active.expenseTx.length+' işlem</span></div><div class="report-summary-card"><small>Gelir – gider farkı</small><b class="'+(active.net<0?'expense':'income')+'">'+(active.net>0?'+':'')+money(active.net)+'</b><span>'+(active.net>=0?'Dönem fazlası':'Dönem açığı')+'</span></div><div class="report-summary-card"><small>Gider / gelir oranı</small><b class="'+(ratio>100?'expense':'')+'">'+(active.income?('%'+ratio.toLocaleString('tr-TR',{maximumFractionDigits:1})):'—')+'</b><span>'+(active.income?'Gelirin ne kadarı harcandı':'Gelir kaydı yok')+'</span></div></div>';
+ const finance=(active.principal||active.cardPay)?'<section class="report-section"><div class="report-section-title"><b>Borç ve kart ödemeleri</b><span>Gider toplamına ikinci kez eklenmez</span></div><div class="card report-finance-breakdown">'+(active.principal?'<div><span><b>Kredi anapara ödemeleri</b><small>'+active.principalTx.length+' işlem · borç azalımı</small></span><strong>'+money(active.principal)+'</strong></div>':'')+(active.cardPay?'<div><span><b>Kredi kartı borç transferleri</b><small>'+active.cardTx.length+' işlem · banka → karta</small></span><strong>'+money(active.cardPay)+'</strong></div>':'')+'</div></section>':'';
+ const monthOptions=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
+ const periodControl=reportPeriod==='week'?'<div class="report-week-picker"><button type="button" data-week-shift="-1">‹</button><div><b>'+dateText(ws)+' – '+dateText(we)+' '+we.slice(0,4)+'</b><small>Haftalık · Pazartesi – Pazar</small></div><button type="button" data-week-shift="1">›</button><button type="button" data-week-current>Bu hafta</button></div>':'<div class="month-picker"><button type="button" id="monthTrigger" class="month-trigger" aria-expanded="false">'+esc(monthName(ym))+'</button><div id="monthMenu" class="month-menu" hidden>'+monthOptions.map(k=>'<button type="button" data-month="'+k+'" class="'+(k===ym?'selected':'')+'">'+esc(monthName(k).replace(' '+year,''))+'</button>').join('')+'</div></div>';
+ const forecastBase=[-3,-2,-1].map(n=>{const m=monthMetrics(month(localDateISO().slice(0,7),n));return {expense:m.expense,hasData:m.count>0}}),observed=forecastBase.filter(x=>x.hasData),average=observed.length?observed.reduce((a,x)=>a+x.expense,0)/observed.length:0;
+ const forecastRows=[1,2,3].map(n=>'<div class="report-year-row"><span>'+esc(monthName(month(localDateISO().slice(0,7),n)))+'</span><strong>'+money(average)+'</strong><small>Tahmin</small></div>').join('');
+ const showForecast=reportPeriod!=='week';
+ return '<div class="analysis-page analysis-mode-'+analysisMode+'"><div class="analysis-top"><button class="analysis-back" data-nav="home" aria-label="Geri">‹</button><h1>Raporlar & Finansal Analiz</h1></div>'
+ +' <div class="report-period-switch report-period-three"><button type="button" data-report-period="week" class="'+(reportPeriod==='week'?'active':'')+'">Haftalık</button><button type="button" data-report-period="month" class="'+(reportPeriod==='month'?'active':'')+'">Aylık</button><button type="button" data-report-period="year" class="'+(reportPeriod==='year'?'active':'')+'">Yıllık</button></div>'
+ +' '+periodControl
+ +' <div class="analysis-tabs"><button class="'+(analysisMode==='income'?'active':'')+'" data-analysis-mode="income">Gelir</button><button class="'+(analysisMode==='expense'?'active':'')+'" data-analysis-mode="expense">Gider</button><button class="'+(analysisMode==='net'?'active':'')+'" data-analysis-mode="net">Net</button></div>'
+ +' '+summary
+ +(analysisMode!=='expense'?'<section class="report-section report-breakdown-section"><div class="report-section-title"><b>Gelir kaynakları</b><span>'+money(active.income)+' · '+incomes.length+' kategori</span></div><div class="card report-category-list">'+categoryList(incomes,'income',active.income)+'</div></section>':'')
+ +(analysisMode!=='income'?'<section class="report-section report-breakdown-section"><div class="report-section-title"><b>Gider kategorileri</b><span>'+money(active.expense)+' · '+expenses.length+' kategori</span></div><div class="card report-category-list">'+categoryList(expenses,'expense',active.expense)+'</div></section>':'')
+ +' '+drillHtml
+ +' <section class="card analysis-main-card"><div class="analysis-card-head"><span>'+modeLabel+'</span><strong class="'+amountClass+'">'+money(total)+'</strong></div><div class="analysis-card-body"><div class="analysis-donut" style="background:'+gradient+'"><div class="analysis-donut-inner"><b>'+center+'</b><span>'+(analysisMode==='net'?'Gider / gelir':analysisMode==='income'?'Gelir kaynağı':'Gider kategorisi')+'</span></div></div><div class="analysis-legend">'+(legend||'<div class="muted">Bu dönem veri yok</div>')+'</div></div><p class="report-chart-note">'+(analysisMode==='net'?'Grafik gelir ve giderin payını karşılaştırır; net fark yukarıda gösterilir.':'Grafik tutarları ve kategori paylarını açıklar.')+'</p></section>'
+ +' <section class="report-section"><div class="report-section-title"><b>Önceki dönem karşılaştırması</b><span>'+comparisonLabel+'</span></div><div class="report-comparison">'+comparison+'</div></section>'
+ +' <section class="report-section"><div class="report-section-title"><b>'+(reportPeriod==='week'?'Haftanın günlerine göre gelir / gider':reportPeriod==='year'?'Aylara göre gelir / gider':'Son 6 ay gelir / gider karşılaştırması')+'</b><span>Gerçekleşen</span></div><div class="card report-bars report-dual-bars"><div class="report-chart-legend"><span><i class="income-swatch"></i>Gelir</span><span><i class="expense-swatch"></i>Gider</span></div>'+trendHtml+'</div></section>'
+ +' '+finance
+ +' '+(showForecast?'<section class="report-section"><div class="report-section-title"><b>Önümüzdeki 3 ay tahmini</b><span>Son 3 tamamlanmış ay ortalaması</span></div><div class="report-forecast"><small>Öngörülen toplam gider</small><strong>'+money(average*3)+'</strong><small>Aylık ortalama: '+money(average)+' · Basit tahmin, kesin gelecek harcaması değildir.</small>'+(observed.length?forecastRows:'<p>Henüz yeterli geçmiş veri yok.</p>')+'</div></section>':'')
+ +' </div>';
+}
+function categories(){const catType=window.catType||'expense';const list=data.categories[catType]||[];return header('Kategoriler','profile')+'<div class="cat-head"><div class="muted">Kategorilerini yönet</div><button class="cat-add" id="addCategory">＋ Ekle</button></div><div class="cat-tabs"><button class="'+(catType==='expense'?'on':'')+'" data-cat-type="expense">Gider</button><button class="'+(catType==='income'?'on':'')+'" data-cat-type="income">Gelir</button></div><div class="card cat-list" id="catList">'+list.map((x,i)=>'<div class="cat-row" data-cat-name="'+esc(x)+'" data-cat-index="'+i+'"><span class="cat-drag" title="Sürükle">⋮⋮</span><span class="caticon">'+getCategoryIcon(x)+'</span><b class="cat-name">'+esc(x)+'</b><div class="cat-actions"><button type="button" class="cat-action move" data-cat-up="'+i+'" aria-label="Yukarı"'+(i===0?' disabled':'')+'>↑</button><button type="button" class="cat-action move" data-cat-down="'+i+'" aria-label="Aşağı"'+(i===list.length-1?' disabled':'')+'>↓</button><button type="button" class="cat-action edit" data-cat-edit="'+esc(x)+'" aria-label="Düzenle">'+sicon('edit')+'</button><button type="button" class="cat-action delete" data-cat-delete="'+esc(x)+'" aria-label="Sil">'+sicon('trash')+'</button></div></div>').join('')+'</div>'}
+function accountSvg(type){
+ const common='viewBox="0 0 24 24" aria-hidden="true"';
+ if(type==='cash')return '<svg '+common+'><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9h.01M18 15h.01"/></svg>';
+ if(type==='bank')return '<svg '+common+'><path d="M3 9h18L12 4 3 9Z"/><path d="M5 10v7M9 10v7M15 10v7M19 10v7M3 19h18"/></svg>';
+ if(type==='credit')return '<svg '+common+'><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M7 14h4"/></svg>';
+ if(type==='saving')return '<svg '+common+'><path d="M5 8.5A5.5 5.5 0 0 1 15.5 6 4.5 4.5 0 0 1 19 14H8a4 4 0 0 1-3-5.5Z"/><path d="M9 14v3M13 14v3M7 19h8"/></svg>';
+ if(type==='investment')return '<svg '+common+'><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-7M15 6h4v4"/></svg>';
+ if(type==='crypto')return '<svg '+common+'><path d="M12 3v18M8 6.5h6a3 3 0 0 1 0 6H8h7a3 3 0 0 1 0 6H8"/><path d="M7 4v16"/></svg>';
+ return '<svg '+common+'><path d="M5 19V10M10 19V6M15 19v-8M20 19V4"/><path d="M4 20h17"/></svg>';
+}
+function showAccountModal(){
+ const html='<div class="settings-modal" id="accountModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('card')+'</span><div><h3>Hesap ekle</h3><p>Nakit, banka, kredi kartı veya yatırım hesabını tanımla.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountName" maxlength="50" placeholder="Örn. Günlük banka"></div><div class="goal-field"><label>Hesap türü</label><select id="accountType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountOpeningField"><label>Başlangıç bakiyesi</label><input id="accountOpening" inputmode="decimal" placeholder="0"></div><div id="accountCreditFields" hidden><div class="goal-field"><label>Kredi kartı toplam limiti</label><input id="accountCreditLimit" inputmode="decimal" placeholder="Örn. 15000"></div><div class="goal-field"><label>Mevcut kart borcu</label><input id="accountCreditDebt" inputmode="decimal" placeholder="Borç yoksa 0" value="0"></div></div></div><div class="goal-actions"><button class="goal-cancel" id="accountCancel">Vazgeç</button><button class="goal-primary" id="accountSave">Hesabı kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const m=document.getElementById('accountModal'),typeSelect=document.getElementById('accountType'),openingField=document.getElementById('accountOpeningField'),creditFields=document.getElementById('accountCreditFields');
+ const balanceInput=document.getElementById('accountOpening'),limitInput=document.getElementById('accountCreditLimit'),debtInput=document.getElementById('accountCreditDebt');
+ const updateAccountInput=()=>{const credit=typeSelect.value==='credit';openingField.hidden=credit;creditFields.hidden=!credit};
+ typeSelect.onchange=updateAccountInput;updateAccountInput();
+ document.getElementById('accountCancel').onclick=()=>m.remove();
+ document.getElementById('accountSave').onclick=()=>{
+  const name=document.getElementById('accountName').value.trim(),type=typeSelect.value;
+  const parseAmount=input=>Number(String(input.value||'0').trim().replace(',','.'));
+  if(!name){showAlertCard('Hesap adı girin.','Hesap eklenemedi','error');return}
+  if((data.accounts||[]).some(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){showAlertCard('Bu isimde bir hesap zaten var.','Hesap eklenemedi','error');return}
+  data.accounts=data.accounts||[];
+  let account;
+  if(type==='credit'){
+   const limit=parseAmount(limitInput),debt=parseAmount(debtInput);
+   if(!Number.isFinite(limit)||limit<=0){showAlertCard('Kredi kartının toplam limitini sıfırdan büyük girin.','Geçersiz kart limiti','error');return}
+   if(!Number.isFinite(debt)||debt<0){showAlertCard('Mevcut kart borcu sıfır veya daha büyük olmalı.','Geçersiz kart borcu','error');return}
+   if(debt>limit){showAlertCard('Mevcut kart borcu, toplam kart limitinden büyük olamaz.','Kart borcu limitten fazla','error');return}
+   const available=Math.round((limit-debt)*100)/100;
+   account={id:'account-'+Date.now(),name,type,createdAt:new Date().toISOString(),creditLimit:limit,creditLimitInitial:limit,creditLimitHistory:[],openingBalance:available,balance:available,creditOpeningBalanceSet:true};
+  }else{
+   const balance=parseAmount(balanceInput);
+   if(!Number.isFinite(balance)||balance<0){showAlertCard('Sıfır veya daha büyük geçerli bir başlangıç bakiyesi girin.','Geçersiz bakiye','error');return}
+   account={id:'account-'+Date.now(),name,type,createdAt:new Date().toISOString(),openingBalance:balance,balance};
+  }
+  data.accounts.push(account);save();m.remove();render();toast('Hesap eklendi.');
+ };
+ m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showAccountEditModal(accountName){
+ const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return;
+ const isCredit=accountTypeOf(account)==='credit',limit=Math.max(0,Number(account.creditLimit)||0);
+ const html='<div class="settings-modal" id="accountEditModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Hesabı düzenle</h3><p>Hesap adını ve kredi kartı limitini güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountEditName" maxlength="50" value="'+esc(account.name)+'"></div><div class="goal-field"><label>Hesap türü</label><select id="accountEditType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountEditLimitField" '+(isCredit?'':'hidden')+'><label>Kredi kartı toplam limiti</label><input id="accountEditLimit" inputmode="decimal" value="'+(limit||'')+'" placeholder="Örn. 10000"></div></div><div class="goal-actions"><button class="goal-cancel" id="accountEditCancel">Vazgeç</button><button class="goal-primary" id="accountEditSave">Değişiklikleri kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('accountEditModal'),type=document.getElementById('accountEditType'),limitField=document.getElementById('accountEditLimitField');
+ type.value=accountTypeOf(account);type.onchange=()=>{limitField.hidden=type.value!=='credit'};
+ document.getElementById('accountEditCancel').onclick=()=>modal.remove();
+ document.getElementById('accountEditSave').onclick=()=>{
+  const name=document.getElementById('accountEditName').value.trim(),newType=type.value,newLimit=Number(String(document.getElementById('accountEditLimit').value||'0').replace(',','.'));
+  const oldType=accountTypeOf(account),oldLimit=Math.max(0,Number(account.creditLimit)||0);
+  if(!name){showAlertCard('Hesap adı boş bırakılamaz.','Hesap güncellenemedi','error');return}
+  if(newType==='credit'&&(!Number.isFinite(newLimit)||newLimit<=0)){showAlertCard('Kredi kartı limiti sıfırdan büyük olmalı.','Geçersiz kart limiti','error');return}
+  if((oldType==='credit')!==(newType==='credit')){showAlertCard('Kredi kartı hesabının türü doğrudan değiştirilemez. Mevcut kart borcu ve limit geçmişi bozulmasın diye yeni hesap oluştur.','Hesap türü değiştirilemedi','error');return}
+  if((data.accounts||[]).some(a=>a!==account&&String(a.name||'').trim().toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){showAlertCard('Bu isimde bir hesap zaten var.','Hesap güncellenemedi','error');return}
+  const oldName=String(account.name);
+  const applyChanges=()=>{
+   account.name=name;account.type=newType;
+   if(newType==='credit'&&newLimit!==oldLimit){
+    if(account.creditOpeningBalanceSet!==true&&Number(account.openingBalance||0)===0&&Number(account.balance||0)===0){account.openingBalance=oldLimit;account.balance=oldLimit;account.creditOpeningBalanceSet=true;}
+    if(account.creditLimitInitial===undefined)account.creditLimitInitial=oldLimit;
+    account.creditLimitHistory=Array.isArray(account.creditLimitHistory)?account.creditLimitHistory:[];
+    account.creditLimitHistory.push({date:localDateISO(),createdAt:new Date().toISOString(),limit:newLimit,delta:Math.round((newLimit-oldLimit)*100)/100});
+    account.creditLimit=newLimit;
+   }else if(newType!=='credit')delete account.creditLimit;
+   if(oldName!==name){(data.transactions||[]).forEach(t=>{['account','fromAccount','toAccount','sourceAccount','targetAccount'].forEach(k=>{if(t[k]===oldName)t[k]=name})});(data.recurring||[]).forEach(r=>{if(r.account===oldName)r.account=name})}
+   save();modal.remove();render();toast('Hesap güncellendi.');
+  };
+  if(newType==='credit'&&newLimit!==oldLimit){
+   const currentAvailable=Number(computedAccountBalances()[oldName]||0),currentDebt=Math.max(0,oldLimit-currentAvailable);
+   const nextAvailable=Math.round((currentAvailable+newLimit-oldLimit)*100)/100;
+   if(nextAvailable<-.009){
+    showBalanceWarning('Kart borcu '+money(currentDebt)+' seviyesinde. Yeni limit '+money(newLimit)+' olduğunda kullanılabilir limit '+money(nextAvailable)+' olacak ve kart limiti aşılacak. Yine de kaydetmek istiyor musun?',applyChanges,'Kart limiti aşılacak');
+    return;
+   }
+  }
+  applyChanges();
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+
+function accounts(){
+ const summary=accountBalanceSummary(),realAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)),accountIssues=accountReferenceIssues();
+ return '<div class="account-header">'+header('Hesaplar','profile').replace('<span></span>','<button class="account-add" id="addAccount" aria-label="Hesap ekle">'+sicon('plus')+'</button>')+'</div>'
+ +'<div class="account-summary-grid"><div><small>Toplam varlık</small><b>'+money(summary.assets)+'</b></div><div class="liability"><small>Kredi kartı borcu</small><b>'+money(summary.creditCardDebt)+'</b></div><div class="liability"><small>Diğer borç / eksi bakiye</small><b>'+money(summary.otherLiabilities)+'</b></div><div class="net"><small>Net varlık</small><b>'+money(summary.net)+'</b></div></div>'
+ +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
+ +'<div class="accounts">'+realAccounts.map(a=>{
+  const type=accountTypeOf(a),bal=Number(summary.balances[a.name]||0),credit=type==='credit';
+  const limit=Math.max(0,Number(a.creditLimit)||0),accountSub=credit?(limit>0?'Kullanılabilir limit · '+money(bal)+' / '+money(limit):'Kredi kartı · Limit ekle'):accountTypeLabel(type);
+  return '<div class="account"><span class="account-icon '+type+'">'+accountSvg(type)+'</span><div><b>'+esc(a.name)+'</b><span class="account-type-label">'+esc(accountSub)+'</span></div><strong class="'+(bal<0?'expense':'')+'">'+money(bal)+'</strong><div class="account-actions"><button type="button" class="account-action edit" data-account-edit="'+esc(String(a.name))+'" aria-label="'+esc(a.name)+' hesabını düzenle">'+sicon('edit')+'</button><button type="button" class="account-action delete" data-account-delete="'+esc(String(a.name))+'" aria-label="'+esc(a.name)+' hesabını sil">'+sicon('trash')+'</button></div></div>';
+ }).join('')+'</div>'
+ +'<p class="budget-footnote">Kredi kartı limitinin kullanılmayan kısmı varlık sayılmaz. Kartta gerçekleşmiş, henüz ödenmemiş borç kredi kartı borcuna ve net varlıktan düşüme dahil edilir. Kart borcu ödemesi kart bakiyesini azaltan transfer olmalı; daha önce gider kaydedilmiş alışverişi ikinci kez gider saymamalıdır.</p>';
+}
+
+function budget(){
+ const ym=/^\d{4}-\d{2}$/.test(budgetMonth)?budgetMonth:currentMonth();
+ const metrics=budgetMetricsForMonth(ym);
+ const totalBudget=Object.values(data.budgets||{}).reduce((a,v)=>a+Math.max(0,Number(v)||0),0);
+ const months=Array.from({length:12},(_,i)=>ym.slice(0,4)+'-'+String(i+1).padStart(2,'0'));
+ const monthName=x=>{const [y,m]=x.split('-');return new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(Number(y),Number(m)-1,1));};
+ const palette={Market:'#7aa7ff',Fatura:'#f5a06f',Ulaşım:'#55c99b',Yemek:'#ef70a1'};
+ const icons={Market:sicon('market'),Fatura:sicon('invoice'),Ulaşım:sicon('transport'),Yemek:sicon('food')};
+ data.goals=Array.isArray(data.goals)?data.goals:[];
+ const goals=data.goals.map(g=>{
+  const target=Math.max(0,Number(g.targetAmount||g.target||0)),saved=Math.max(0,Number(g.savedAmount??g.saved??0));
+  const pct=target?Math.min(100,saved/target*100):0;
+  const auto=Number(g.autoContributionAmount)||0;
+  return '<article class="goal-card" data-goal-id="'+esc(String(g.id))+'"><div class="goal-top"><span class="goal-icon">'+sicon('target')+'</span><span class="goal-main"><b>'+esc(g.name||'Finansal Hedef')+'</b><small>'+(g.targetDate?'Hedef: '+esc(g.targetDate):'Hedef tarihi belirtilmedi')+(auto>0?' · Aylık otomatik '+money(auto):'')+'</small></span><span class="goal-amount"><b>'+money(saved)+'</b><small>/ '+money(target)+'</small></span></div><span class="goal-bar"><i style="width:'+pct+'%"></i></span><div class="goal-progress-meta"><span>%'+Math.round(pct)+' tamamlandı</span><span>Kalan: '+money(Math.max(0,target-saved))+'</span></div><div class="goal-card-actions"><button type="button" data-goal-contribute="'+esc(String(g.id))+'">＋ Katkı yap</button><button type="button" data-goal-auto="'+esc(String(g.id))+'">'+(auto>0&&g.autoContributionActive!==false?'Otomatik açık':'Otomatik katkı')+'</button><button type="button" data-goal-edit="'+esc(String(g.id))+'">Düzenle</button><button type="button" data-goal-delete="'+esc(String(g.id))+'">Sil</button></div></article>';
+ }).join('');
+ const rows=Object.entries(data.budgets||{}).map(([k,v])=>{
+  const lim=Math.max(0,Number(v)||0),spent=Number(metrics.byCategory[k]||0),remaining=lim-spent,pct=lim?Math.min(100,spent/lim*100):0;
+  const level=pct>=100?'over':pct>=80?'warn':'';
+  return '<button type="button" class="budget-item '+level+'" data-budget-cat="'+esc(k)+'"><span class="budget-icon" style="background:'+((palette[k]||'#8d7cf4'))+'22;color:'+((palette[k]||'#6d5dfc'))+'">'+(icons[k]||sicon('tag'))+'</span><span class="budget-mid"><span class="budget-name">'+esc(k)+'</span><span class="budget-bar"><i style="width:'+pct+'%;background:'+((palette[k]||'#6d5dfc'))+'"></i></span><small class="budget-remaining-label">'+(remaining>=0?'Kalan: ':'Aşım: ')+money(Math.abs(remaining))+'</small></span><span class="budget-right"><b>'+money(spent)+'</b><small>/ '+money(lim)+'</small></span><span class="budget-chevron">›</span></button>';
+ }).join('');
+ const alerts=Object.entries(data.budgets||{}).map(([cat,limit])=>{
+  const lim=Math.max(0,Number(limit)||0),spent=Number(metrics.byCategory[cat]||0),pct=lim?spent/lim*100:0;
+  if(pct>=100)return {level:'over',cat,spent,lim,pct};
+  if(pct>=80)return {level:'warn',cat,spent,lim,pct};
+  return null;
+ }).filter(Boolean);
+ const alertHtml=alerts.map(a=>'<div class="budget-alert '+a.level+'"><div><b>'+(a.level==='over'?'Bütçe aşıldı':'Bütçe limitine yaklaşıldı')+': '+esc(a.cat)+'</b>'+money(a.spent)+' / '+money(a.lim)+' ('+Math.round(a.pct)+'%) · '+(a.level==='over'?'Limit '+money(a.spent-a.lim)+' aşıldı':'Limitin %'+Math.round(100-a.pct)+' kısmı kaldı')+'</div></div>').join('');
+ return '<div class="budget-page">'
+ +' <div class="budget-head"><button class="budget-back" data-nav="profile" aria-label="Geri">‹</button><h1>Hedefler & Bütçe</h1></div>'
+ +' <div class="budget-month-picker"><button type="button" id="budgetMonthTrigger" class="budget-month-trigger" aria-expanded="false">'+esc(monthName(ym))+' <span>⌄</span></button><div id="budgetMonthMenu" class="budget-month-menu" hidden>'+months.map(m=>'<button type="button" data-budget-month="'+m+'" class="'+(m===ym?'selected':'')+'">'+esc(monthName(m).replace(' 2026',''))+'</button>').join('')+'</div></div>'
+ +' <div class="budget-tools"><button type="button" class="budget-tool goal" id="addGoal">'+sicon('target')+'<span>Hedef Ekle</span></button><button type="button" class="budget-tool budget" id="addBudget">'+sicon('chart')+'<span>Bütçe Ekle</span></button></div>'
+ +' <section class="budget-spendable" id="budgetSpendableSummary"><div><span>Bu ay ne kadar harcayabilirim?</span><strong>'+money(metrics.available)+'</strong><small>Günlük yaklaşık '+money(metrics.dailyAvailable)+' · '+metrics.daysLeft+' gün kaldı</small></div><div class="budget-spendable-icon">'+sicon('wallet')+'</div></section>'
+ +alertHtml
+ +' <section class="budget-summary"><div><span>Toplam kategori limiti</span><strong>'+money(totalBudget)+'</strong></div><div><span>Bu ay harcanan</span><strong>'+money(metrics.expense)+'</strong></div><div><span>Gelir − gider</span><strong class="'+(metrics.cashflowRemaining>=0?'remaining':'expense')+'">'+money(metrics.cashflowRemaining)+'</strong></div><div><span>Kategori limitlerinden kalan</span><strong class="'+(metrics.budgetRemaining>=0?'remaining':'expense')+'">'+money(metrics.budgetRemaining)+'</strong></div></section>'
+ +' <div class="budget-section-head"><h2>Finansal Hedefler</h2><span>'+data.goals.length+' hedef</span></div>'
+ +(goals?'<section class="goal-list">'+goals+'</section>':emptyState('target','Henüz hedef yok','Birikim veya ödeme hedefi ekleyerek ilerlemeni takip et.'))
+ +' <div class="budget-section-head"><h2>Kategori Bütçeleri</h2><span>'+Object.keys(data.budgets||{}).length+' kategori</span></div>'
+ +(rows?'<section class="budget-list">'+rows+'</section>':'<section class="budget-list empty-budget">Henüz kategori bütçesi yok. “Bütçe Ekle” ile başlayabilirsin.</section>')
+ +' <p class="budget-footnote">Harcayabileceğin tutar; aylık gelir-gider farkı ile tanımlı kategori limitlerinden kalan tutarın düşük olanıdır. Hedef katkıları birikim takibidir; banka hesabından otomatik para transferi yapmaz.</p>'
+ +' </div>';
+}
+function openEditCategoryModal(type,oldName){
+  const iconKeys=CATEGORY_ICON_KEYS;
+  let selectedIcon=getCategoryIconKey(oldName);
+  const html='<div class="settings-modal" id="editCatModal"><div class="settings-modal-card add-cat-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Kategoriyi düzenle</h3><p>İsim veya ikonu değiştir.</p></div></div><div class="goal-field"><label>Kategori adı</label><input id="editCatName" value="'+esc(oldName)+'" autocomplete="off"></div><div class="goal-field"><label>İkon</label><div class="icon-picker-grid" id="editIconGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="editCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="editCatSave">Kaydet</button></div></div></div>';
+  document.getElementById('editCatModal')?.remove();
+  document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('editCatModal');
+  const grid=document.getElementById('editIconGrid');
+  grid.querySelectorAll('.icon-pick-btn').forEach(btn=>{
+    btn.onclick=()=>{selectedIcon=btn.dataset.icon;grid.querySelectorAll('.icon-pick-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');};
+  });
+  document.getElementById('editCatCancel').onclick=()=>modal.remove();
+  document.getElementById('editCatSave').onclick=()=>{
+    const n=(document.getElementById('editCatName').value||'').trim();
+    if(!n){showAlertCard('Kategori adı girin.','Eksik bilgi','error');return;}
+    const list=data.categories[type]||[];
+    if(n!==oldName&&list.includes(n)){showAlertCard('Bu isimde bir kategori zaten var.','Kayıt başarısız','error');return;}
+    const idx=list.indexOf(oldName);
+    if(idx>=0) list[idx]=n;
+    data.categoryIcons=data.categoryIcons||{};
+    if(n!==oldName){
+      if(data.categoryIcons[oldName]){data.categoryIcons[n]=selectedIcon;delete data.categoryIcons[oldName];}
+      else data.categoryIcons[n]=selectedIcon;
+      (data.transactions||[]).forEach(t=>{if(t.category===oldName)t.category=n;});
+      if(data.budgets&&data.budgets[oldName]!==undefined){data.budgets[n]=data.budgets[oldName];delete data.budgets[oldName];}
+    } else {
+      data.categoryIcons[n]=selectedIcon;
+    }
+    save();modal.remove();render();
+  };
+  modal.onclick=e=>{if(e.target===modal)modal.remove();};
+  setTimeout(()=>{const inp=document.getElementById('editCatName');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}},50);
+}
+
+function moveCategory(type, fromIndex, toIndex){
+  const list=data.categories[type]||[];
+  if(fromIndex<0||toIndex<0||fromIndex>=list.length||toIndex>=list.length||fromIndex===toIndex) return;
+  const item=list.splice(fromIndex,1)[0];
+  list.splice(toIndex,0,item);
+  data.categories[type]=list;
+  save();
+  render();
+}
+function bindCategoryReorder(){
+  const type=window.catType||'expense';
+  document.querySelectorAll('[data-cat-up]').forEach(b=>{
+    b.onclick=e=>{e.stopPropagation();const i=Number(b.dataset.catUp);if(!Number.isNaN(i))moveCategory(type,i,i-1)};
+  });
+  document.querySelectorAll('[data-cat-down]').forEach(b=>{
+    b.onclick=e=>{e.stopPropagation();const i=Number(b.dataset.catDown);if(!Number.isNaN(i))moveCategory(type,i,i+1)};
+  });
+  // Drag & drop reorder
+  const listEl=document.getElementById('catList');
+  if(!listEl) return;
+  let dragIndex=null;
+  listEl.querySelectorAll('.cat-row').forEach(row=>{
+    row.draggable=true;
+    row.ondragstart=e=>{
+      dragIndex=Number(row.dataset.catIndex);
+      row.classList.add('dragging');
+      try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(dragIndex))}catch(_){}
+    };
+    row.ondragend=()=>{row.classList.remove('dragging');listEl.querySelectorAll('.cat-row').forEach(r=>r.classList.remove('drag-over'))};
+    row.ondragover=e=>{e.preventDefault();row.classList.add('drag-over')};
+    row.ondragleave=()=>row.classList.remove('drag-over');
+    row.ondrop=e=>{
+      e.preventDefault();
+      row.classList.remove('drag-over');
+      const to=Number(row.dataset.catIndex);
+      const from=dragIndex!=null?dragIndex:Number(e.dataTransfer.getData('text/plain'));
+      if(!Number.isNaN(from)&&!Number.isNaN(to)) moveCategory(type,from,to);
+      dragIndex=null;
+    };
+    // Touch long-press drag alternative: use up/down primarily on mobile
+  });
+}
+function confirmDeleteCategory(type,name){
+  if(name==='Diğer'){showAlertCard('"Diğer" kategorisi silinemez.','Silinemedi','error');return;}
+  const used=(data.transactions||[]).filter(t=>t.category===name).length;
+  const html='<div class="settings-modal" id="delCatModal"><div class="settings-modal-card confirm-card"><div class="confirm-icon">'+sicon('trash')+'</div><h3>Kategoriyi sil</h3><p><b>'+esc(name)+'</b> kategorisi silinecek.'+(used?' Bu kategoriye bağlı <b>'+used+'</b> işlem "Diğer" olarak güncellenecek.':'')+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="delCatCancel">Vazgeç</button><button type="button" class="confirm-danger" id="delCatConfirm">Sil</button></div></div></div>';
+  document.getElementById('delCatModal')?.remove();
+  document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('delCatModal');
+  document.getElementById('delCatCancel').onclick=()=>modal.remove();
+  document.getElementById('delCatConfirm').onclick=()=>{
+    data.categories[type]=(data.categories[type]||[]).filter(x=>x!==name);
+    if(data.categoryIcons) delete data.categoryIcons[name];
+    if(data.budgets&&data.budgets[name]!==undefined) delete data.budgets[name];
+    (data.transactions||[]).forEach(t=>{if(t.category===name)t.category='Diğer';});
+    save();modal.remove();render();
+  };
+  modal.onclick=e=>{if(e.target===modal)modal.remove();};
+}
+function openAddCategoryModal(type){
+  const iconKeys=CATEGORY_ICON_KEYS;
+  let selectedIcon='tag';
+  const html='<div class="settings-modal" id="addCatModal"><div class="settings-modal-card add-cat-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3>'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field"><label>Kategori adı</label><input id="newCatName" placeholder="Örn: Kira" autocomplete="off"></div><div class="goal-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></div>';
+  document.getElementById('addCatModal')?.remove();
+  document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('addCatModal');
+  const grid=document.getElementById('iconPickerGrid');
+  grid.querySelectorAll('.icon-pick-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      selectedIcon=btn.dataset.icon;
+      grid.querySelectorAll('.icon-pick-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    };
+  });
+  document.getElementById('addCatCancel').onclick=()=>modal.remove();
+  document.getElementById('addCatSave').onclick=()=>{
+    const n=(document.getElementById('newCatName').value||'').trim();
+    if(!n){showAlertCard('Kategori adı girin.','Eksik bilgi','error');return;}
+    if(data.categories[type].includes(n)){showAlertCard('Bu kategori zaten var.','Kategori eklenemedi','error');return;}
+    data.categories[type].unshift(n);
+    data.categoryIcons=data.categoryIcons||{};
+    data.categoryIcons[n]=selectedIcon;
+    save();
+    modal.remove();
+    render();
+  };
+  modal.onclick=e=>{if(e.target===modal)modal.remove();};
+  setTimeout(()=>{const inp=document.getElementById('newCatName');if(inp)inp.focus();},50);
+}
+function localDateISO(date=new Date()){
+  const y=date.getFullYear();
+  const m=String(date.getMonth()+1).padStart(2,'0');
+  const d=String(date.getDate()).padStart(2,'0');
+  return y+'-'+m+'-'+d;
+}
+function formatDateTR(iso){
+  if(!iso) return '';
+  const d=new Date(iso+'T00:00:00');
+  if(isNaN(d)) return iso;
+  const months=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const days=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+  return d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear()+' · '+days[d.getDay()];
+}
+function styledSelectMarkup(id,values,selectedValue,title,iconKey='account',placeholder='Seç'){
+ const options=(Array.isArray(values)?values:[]).map(item=>typeof item==='object'&&item!==null?{value:String(item.value??''),label:String(item.label??item.value??'')}:{value:String(item??''),label:String(item??'')}).filter(item=>item.value!=='');
+ const selected=String(selectedValue??'');
+ const current=options.find(item=>item.value===selected)||options[0]||null;
+ const optionHtml=(current&&selected!==''?'<option value="">'+esc(placeholder)+'</option>':'<option value="" '+(!current?'selected':'')+'>'+esc(placeholder)+'</option>')+options.map(item=>'<option value="'+esc(item.value)+'" '+(current&&item.value===current.value?'selected':'')+'>'+esc(item.label)+'</option>').join('');
+ return '<div class="select-wrap picker-wrap themed-picker-wrap"><select id="'+esc(id)+'" class="field picker-hidden">'+optionHtml+'</select><button type="button" class="field picker-trigger themed-picker-trigger" data-styled-select="'+esc(id)+'" data-select-title="'+esc(title)+'" data-select-icon="'+esc(iconKey)+'"><span class="picker-value">'+esc(current?current.label:placeholder)+'</span><span class="chevron">›</span></button></div>';
+}
+function syncStyledSelectLabel(id){
+ const select=document.getElementById(id),trigger=document.querySelector('[data-styled-select="'+id+'"]');
+ if(!select||!trigger)return;
+ const option=select.options[select.selectedIndex],value=trigger.querySelector('.picker-value');
+ if(value)value.textContent=option?option.textContent:(trigger.dataset.selectTitle||'Seç');
+ trigger.disabled=!!select.disabled;
+ trigger.setAttribute('aria-disabled',String(!!select.disabled));
+}
+function bindStyledSelects(root=document){
+ if(!root)return;
+ const triggers=[];
+ if(root.matches&&root.matches('[data-styled-select]'))triggers.push(root);
+ if(root.querySelectorAll)triggers.push(...root.querySelectorAll('[data-styled-select]'));
+ triggers.forEach(trigger=>{
+  if(trigger.dataset.styledSelectBound==='1')return;
+  trigger.dataset.styledSelectBound='1';
+  const source=document.getElementById(trigger.dataset.styledSelect);
+  if(source&&!source.dataset.styledChangeBound){source.dataset.styledChangeBound='1';source.addEventListener('change',()=>syncStyledSelectLabel(source.id))}
+  syncStyledSelectLabel(trigger.dataset.styledSelect);
+  trigger.onclick=()=>{
+   const select=document.getElementById(trigger.dataset.styledSelect);
+   if(!select||select.disabled)return;
+   const options=Array.from(select.options).filter(option=>option.value!=='');
+   const title=trigger.dataset.selectTitle||'Seçim yap',iconKey=trigger.dataset.selectIcon||'account';
+   const html='<div class="settings-modal picker-modal" id="styledSelectModal"><div class="settings-modal-card picker-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon(iconKey)+'</span><div><h3>'+esc(title)+'</h3><p>Bir seçim yap.</p></div></div><div class="picker-list">'+(options.length?options.map(option=>'<button type="button" class="picker-item '+(option.value===select.value?'active':'')+'" data-styled-value="'+esc(option.value)+'"><span>'+esc(option.textContent)+'</span><span class="picker-check">'+(option.value===select.value?'✓':'')+'</span></button>').join(''):'<div class="picker-empty">Seçilebilecek kayıt bulunamadı.</div>')+'</div><button type="button" class="modal-close" id="styledSelectClose">Kapat</button></div></div>';
+   document.getElementById('styledSelectModal')?.remove();
+   document.body.insertAdjacentHTML('beforeend',html);
+   const modal=document.getElementById('styledSelectModal');
+   modal.querySelectorAll('[data-styled-value]').forEach(button=>button.onclick=()=>{
+    select.value=button.dataset.styledValue;
+    syncStyledSelectLabel(select.id);
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+    modal.remove();
+   });
+   document.getElementById('styledSelectClose').onclick=()=>modal.remove();
+   modal.onclick=event=>{if(event.target===modal)modal.remove()};
+  };
+ });
+}
+function nativeSelectTitle(select){
+ const labels=[];
+ if(select.labels&&select.labels.length)labels.push(...Array.from(select.labels).map(label=>label.textContent));
+ const field=select.closest('.goal-field,.goal-field-row,.setting-field,.form-field');
+ const nested=field&&field.querySelector('label');
+ if(nested)labels.push(nested.textContent);
+ const prev=select.previousElementSibling;
+ if(prev&&prev.tagName==='LABEL')labels.push(prev.textContent);
+ const text=labels.map(x=>String(x||'').trim()).find(Boolean);
+ return text?text.replace(/[:：]$/,'')+' seç':'Seçim yap';
+}
+function nativeSelectIcon(select){
+ const id=String(select.id||'').toLowerCase();
+ if(/cat|kategori/.test(id))return 'category';
+ if(/account|hesap/.test(id))return 'account';
+ if(/remind|bildir|day/.test(id))return 'calendar';
+ if(/direction|type|kind/.test(id))return 'dots';
+ return 'category';
+}
+function enhanceNativeSelect(select){
+ if(!select||select.tagName!=='SELECT'||select.dataset.dengePickerEnhanced==='1'||select.classList.contains('picker-hidden'))return;
+ if(!select.id)select.id='denge-select-'+(++window.__dengeNativePickerId|| (window.__dengeNativePickerId=1));
+ const id=select.id,title=nativeSelectTitle(select),icon=nativeSelectIcon(select),parent=select.parentNode;
+ if(!parent)return;
+ const wrapper=document.createElement('div');wrapper.className='select-wrap picker-wrap themed-picker-wrap native-select-control';
+ const button=document.createElement('button');button.type='button';button.className='field picker-trigger themed-picker-trigger';
+ button.dataset.styledSelect=id;button.dataset.selectTitle=title;button.dataset.selectIcon=icon;
+ const value=document.createElement('span');value.className='picker-value';
+ const selected=select.options[select.selectedIndex];value.textContent=selected?selected.textContent:title;
+ const chevron=document.createElement('span');chevron.className='chevron';chevron.textContent='›';
+ button.append(value,chevron);parent.insertBefore(wrapper,select);wrapper.append(select,button);
+ select.classList.add('picker-hidden');select.dataset.dengePickerEnhanced='1';
+ if(!select.dataset.styledChangeBound){select.dataset.styledChangeBound='1';select.addEventListener('change',()=>syncStyledSelectLabel(id))}
+ syncStyledSelectLabel(id);
+}
+function nativeDateTitle(input){
+ const labels=[];
+ if(input.labels&&input.labels.length)labels.push(...Array.from(input.labels).map(label=>label.textContent));
+ const field=input.closest('.goal-field,.goal-field-row,.setting-field,.form-field');
+ const nested=field&&field.querySelector('label');
+ if(nested)labels.push(nested.textContent);
+ const prev=input.previousElementSibling;
+ if(prev&&prev.tagName==='LABEL')labels.push(prev.textContent);
+ return labels.map(x=>String(x||'').trim()).find(Boolean)||'Tarih seçin';
+}
+function enhanceNativeDate(input){
+ if(!input||input.tagName!=='INPUT'||input.type!=='date'||input.dataset.dengeDateEnhanced==='1'||input.closest('.styled-date-control'))return;
+ if(!input.id)input.id='denge-date-'+(++window.__dengeNativeDateId|| (window.__dengeNativeDateId=1));
+ const title=nativeDateTitle(input),id=input.id,parent=input.parentNode;
+ if(!parent)return;
+ const wrapper=document.createElement('div');wrapper.className='styled-date-control native-date-control';
+ const button=document.createElement('button');button.type='button';button.className='field picker-trigger date-trigger styled-date-trigger';
+ button.dataset.styledDate=id;button.dataset.datePlaceholder=title;
+ button.dataset.dateAllowEmpty=String(['goalDate','transactionDateFrom','transactionDateTo'].includes(id));
+ const icon=document.createElement('span');icon.className='date-icon';icon.innerHTML=sicon('calendar');
+ const label=document.createElement('span');label.className='date-label';label.textContent=input.value?formatDateTR(input.value):title;
+ const chevron=document.createElement('span');chevron.className='chevron';chevron.textContent='›';
+ button.append(icon,label,chevron);parent.insertBefore(wrapper,input);wrapper.append(input,button);
+ input.classList.add('picker-hidden');input.dataset.dengeDateEnhanced='1';input.tabIndex=-1;input.setAttribute('aria-hidden','true');
+ if(!input.dataset.styledDateChangeBound){input.dataset.styledDateChangeBound='1';input.addEventListener('change',()=>{label.textContent=input.value?formatDateTR(input.value):title})}
+}
+function enhanceNativePickers(root=document){
+ if(!root)return;
+ const selects=[],dates=[];
+ if(root.matches&&root.matches('select'))selects.push(root);
+ if(root.matches&&root.matches('input[type="date"]'))dates.push(root);
+ if(root.querySelectorAll){selects.push(...root.querySelectorAll('select'));dates.push(...root.querySelectorAll('input[type="date"]'))}
+ selects.forEach(enhanceNativeSelect);dates.forEach(enhanceNativeDate);
+ bindStyledSelects(root);bindStyledDatePickers(root);
+}
+function installPickerObserver(){
+ if(window.__dengePickerObserver)return;
+ if(typeof MutationObserver==='undefined')return;
+ const observer=new MutationObserver(mutations=>{
+  mutations.forEach(m=>{
+   if(m.type==='attributes'&&m.target&&m.target.tagName==='SELECT')syncStyledSelectLabel(m.target.id);
+   if(m.type==='childList'){
+    if(m.target&&m.target.tagName==='SELECT')syncStyledSelectLabel(m.target.id);
+    m.addedNodes.forEach(node=>{if(node&&node.nodeType===1)enhanceNativePickers(node)});
+   }
+  });
+ });
+ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+ window.__dengePickerObserver=observer;
+}
+function styledDatePickerMarkup(id,value,placeholder='Tarih seç',allowEmpty=false){
+ const iso=String(value||'');
+ return '<div class="styled-date-control"><input type="hidden" id="'+esc(id)+'" value="'+esc(iso)+'"><button type="button" class="field picker-trigger date-trigger styled-date-trigger" data-styled-date="'+esc(id)+'" data-date-placeholder="'+esc(placeholder)+'" data-date-allow-empty="'+(allowEmpty?'true':'false')+'"><span class="date-icon">'+sicon('calendar')+'</span><span class="date-label">'+esc(iso?formatDateTR(iso):placeholder)+'</span><span class="chevron">›</span></button></div>';
+}
+function bindStyledDatePickers(root=document){
+ if(!root)return;
+ const triggers=[];
+ if(root.matches&&root.matches('[data-styled-date]'))triggers.push(root);
+ if(root.querySelectorAll)triggers.push(...root.querySelectorAll('[data-styled-date]'));
+ triggers.forEach(trigger=>{
+  if(trigger.dataset.styledDateBound==='1')return;
+  trigger.dataset.styledDateBound='1';
+  trigger.onclick=()=>{
+   const input=document.getElementById(trigger.dataset.styledDate);
+   if(input)openDateCalendar(input,trigger.querySelector('.date-label'),{allowEmpty:trigger.dataset.dateAllowEmpty==='true',placeholder:trigger.dataset.datePlaceholder||'Tarih seç'});
+  };
+ });
+}
+function openDateCalendar(inputEl,labelEl,options){
+  if(!inputEl)return;
+  const config=options||{};
+  const cur=inputEl.value||localDateISO();
+  const parts=cur.split('-').map(Number);
+  let view=new Date(parts[0],parts[1]-1,1,12);
+  let selected=cur;
+  const monthsTR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const daysTR=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  const daysShort=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+  const monthStart=()=>new Date(view.getFullYear(),view.getMonth(),1,12);
+  const dateParts=iso=>{const p=String(iso||'').split('-').map(Number);return p.length===3&&p.every(Number.isFinite)?p:null};
+  const buildGrid=()=>{
+    const y=view.getFullYear(),m=view.getMonth();
+    const first=new Date(y,m,1,12);
+    const start=(first.getDay()+6)%7;
+    const daysIn=new Date(y,m+1,0,12).getDate();
+    const prevDays=new Date(y,m,0,12).getDate();
+    let cells='';
+    const todayIso=localDateISO();
+    for(let i=0;i<42;i++){
+      let day,cls='cal-day',iso;
+      if(i<start){
+        day=prevDays-start+i+1;
+        cls+=' muted';
+        iso=localDateISO(new Date(y,m-1,day,12));
+      }else if(i>=start+daysIn){
+        day=i-start-daysIn+1;
+        cls+=' muted';
+        iso=localDateISO(new Date(y,m+1,day,12));
+      }else{
+        day=i-start+1;
+        iso=localDateISO(new Date(y,m,day,12));
+      }
+      if(iso===selected)cls+=' selected';
+      if(iso===todayIso)cls+=' today';
+      cells+='<button type="button" class="'+cls+'" data-iso="'+iso+'" aria-pressed="'+(iso===selected?'true':'false')+'">'+day+'</button>';
+    }
+    return cells;
+  };
+  const html='<div class="cal-modal" id="calModal" role="dialog" aria-modal="true" aria-label="Tarih seç">'+
+    '<div class="cal-card"><div class="cal-header"><div class="cal-year" id="calYear"></div><div class="cal-big" id="calSelectedLabel"></div></div>'+
+    '<div class="cal-nav"><button type="button" class="cal-nav-btn" id="calPrev" aria-label="Önceki ay">‹</button><span class="cal-month-label" id="calMonthLabel"></span><button type="button" class="cal-nav-btn" id="calNext" aria-label="Sonraki ay">›</button></div>'+
+    '<div class="cal-weekdays">'+daysTR.map(d=>'<span>'+d+'</span>').join('')+'</div>'+
+    '<div class="cal-grid" id="calGrid"></div>'+
+    '<div class="cal-actions"><button type="button" class="cal-clear" id="calClear">Temizle</button><button type="button" class="cal-cancel" id="calCancel">İptal</button><button type="button" class="cal-ok" id="calOk">Ayarla</button></div></div></div>';
+  document.getElementById('calModal')?.remove();
+  document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('calModal');
+  const grid=document.getElementById('calGrid');
+  const yearLabel=document.getElementById('calYear');
+  const selectedLabel=document.getElementById('calSelectedLabel');
+  const monthLabel=document.getElementById('calMonthLabel');
+  const previousOverflow=document.body.style.overflow;
+  let closed=false;
+  const dateLabel=iso=>{
+    const p=dateParts(iso);
+    if(!p)return '';
+    const d=new Date(p[0],p[1]-1,p[2],12);
+    return d.getDate()+' '+monthsTR[d.getMonth()].slice(0,3)+' '+daysShort[d.getDay()];
+  };
+  const refreshHeader=()=>{
+    const p=dateParts(selected);
+    const d=p?new Date(p[0],p[1]-1,p[2],12):new Date();
+    yearLabel.textContent=String(view.getFullYear());
+    selectedLabel.textContent=dateLabel(selected);
+    monthLabel.textContent=monthsTR[view.getMonth()]+' '+view.getFullYear();
+  };
+  const refreshGrid=()=>{grid.innerHTML=buildGrid();};
+  const refresh=()=>{refreshHeader();refreshGrid();};
+  const close=()=>{
+    if(closed)return;
+    closed=true;
+    modal.remove();
+    document.body.style.overflow=previousOverflow;
+  };
+  const apply=()=>{
+    if(closed)return;
+    inputEl.value=selected;
+    inputEl.setAttribute('value',selected);
+    if(labelEl)labelEl.textContent=selected?formatDateTR(selected):(config.placeholder||'Tarih seç');
+    try{
+      inputEl.dispatchEvent(new Event('input',{bubbles:true}));
+      inputEl.dispatchEvent(new Event('change',{bubbles:true}));
+    }catch(_){}
+    close();
+  };
+  document.body.style.overflow='hidden';
+  refresh();
+  const handleAction=e=>{
+    const button=e.target&&e.target.closest?e.target.closest('button'):null;
+    if(!button){
+      if(e.target===modal){e.preventDefault();e.stopPropagation();close();}
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if(button.dataset.iso){
+      selected=button.dataset.iso;
+      const p=dateParts(selected);
+      if(p&&(button.classList.contains('muted')||p[0]!==view.getFullYear()||p[1]-1!==view.getMonth())){
+        view=new Date(p[0],p[1]-1,1,12);
+        refresh();
+      }else{
+        grid.querySelectorAll('.cal-day.selected').forEach(x=>{x.classList.remove('selected');x.setAttribute('aria-pressed','false')});
+        button.classList.add('selected');
+        button.setAttribute('aria-pressed','true');
+        refreshHeader();
+      }
+      return;
+    }
+    if(button.id==='calPrev'){view=new Date(view.getFullYear(),view.getMonth()-1,1,12);refresh();return;}
+    if(button.id==='calNext'){view=new Date(view.getFullYear(),view.getMonth()+1,1,12);refresh();return;}
+    if(button.id==='calClear'){
+      selected=config.allowEmpty?'':localDateISO();
+      view=monthStart();
+      apply();
+      return;
+    }
+    if(button.id==='calCancel'){close();return;}
+    if(button.id==='calOk'){apply();return;}
+  };
+  modal.addEventListener('click',e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    handleAction(e);
+  });
+  modal.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function sicon(name){const a={'export':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 6.5 20V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5V8h4M12 11v6m-2.5-2.5L12 17l2.5-2.5M9 18.5h6"/></svg>',
+'game':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 8h9A5.5 5.5 0 0 1 22 13.5v2.2a3.3 3.3 0 0 1-6.1 1.8L14.8 16H9.2l-1.1 1.5A3.3 3.3 0 0 1 2 15.7v-2.2A5.5 5.5 0 0 1 7.5 8Z"/><path d="M7 11v4M5 13h4M17 12h.01M19 14h.01"/></svg>',
+'shopping':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
+'invoice':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+'fuel':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v15"/><path d="M5 20h13M8 7h6v4H8zM18 8l2 2v7a2 2 0 0 1-4 0v-2"/></svg>',
+'food':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c2 2 3 4.5 3 7h-3"/></svg>',
+'market':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1 11H5L4 9Z"/><path d="M7 9V7a5 5 0 0 1 10 0v2M8 13h.01M12 13h.01M16 13h.01"/></svg>',
+'health':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15.5 4 9a4 4 0 0 1 7-2.6A4 4 0 0 1 20 9c0 6.5-8 11-8 11Z"/><path d="M9 11h6M12 8v6"/></svg>',
+'pharmacy':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>',
+'home':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Z"/><path d="M9 20v-6h6v6"/></svg>',
+'coffee':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h12v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 4c0 1 1 1 1 2M12 4c0 1 1 1 1 2"/></svg>',
+'carwash':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17v-5l2-5h10l2 5v5"/><path d="M3 17h18M6 12h12M7 17v3M17 17v3M8 9h8"/></svg>',
+'card':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M7 14h4"/></svg>',
+'bank':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18L12 4 3 9Z"/><path d="M5 10v7M9 10v7M15 10v7M19 10v7M3 19h18"/></svg>',
+'transport':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8"/><path d="M4 16h16M7 19h2M15 19h2M7 10h10"/></svg>',
+'tool':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M5 19l6-6M15 5a4 4 0 0 0 4 4l-7 7-4-4 7-7Z"/></svg>',
+'ticket':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6Z"/><path d="M12 8v2M12 14v2"/></svg>',
+'dots':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>',
+sun:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+moon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/></svg>',
+monitor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+card:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 14h3"/></svg>',
+tag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.6 13.4-7.2 7.2a2 2 0 0 1-2.8 0L3.4 13.4a2 2 0 0 1-.6-1.4V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.4.6l7.4 7.4a2 2 0 0 1 0 2.4Z"/><circle cx="8" cy="8" r="1.4"/></svg>',
+cloud:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 8.7 4.6 4.6 0 0 0 7 18Z"/><path d="M12 11v7M9.5 13.5 12 11l2.5 2.5"/></svg>',
+currency:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.7 8.5c-.7-.7-1.7-1-2.8-1-1.7 0-2.8.8-2.8 2s1.1 1.7 2.8 2c1.7.3 2.8 1 2.8 2s-1.1 2-2.8 2c-1.1 0-2.1-.3-2.8-1M12 6v12"/></svg>',
+shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6l7-3Z"/><path d="M12 9v5M12 17h.01"/></svg>',
+bell:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>',
+edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5a2.2 2.2 0 0 0-3.1-3.1L4 16.5Z"/><path d="m14.5 6.5 3 3"/></svg>',
+wallet:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14a3 3 0 0 1 3 3v8H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h13"/><path d="M17 12h4v4h-4a2 2 0 0 1 0-4Z"/></svg>',
+settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.7-.1-.03a1.7 1.7 0 0 0-1.8.3l-.1.03h-3.2l-.05-.08a1.7 1.7 0 0 0-1.7-.55l-.08.02-1.6-2.7.06-.07a1.7 1.7 0 0 0-.3-1.9l-.08-.03v-2.9l.08-.03a1.7 1.7 0 0 0 .3-1.9l-.06-.07 1.6-2.7.08.02a1.7 1.7 0 0 0 1.7-.55l.05-.08h3.2l.1.03a1.7 1.7 0 0 0 1.8.3l.1-.03 1.6 2.7-.1.1a1.7 1.7 0 0 0-.3 1.9l.08.03v2.9z"/></svg>',
+globe:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
+info:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/></svg>',rocket:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5c2.4-1.2 4.6-1.1 5.2-.5.6.6.7 2.8-.5 5.2-1.1 2.2-3.3 4.8-6.5 6.8l-3.1-3.1c2-3.2 4.6-5.4 6.8-6.5Z"/><path d="M8.5 15.5 5 19M7 12l-3 1 3 3M12 17l-1 3 3-1"/><circle cx="16.5" cy="7.5" r="1.3"/></svg>',heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.3-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/></svg>',trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"/></svg>',
+plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>',target:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>',chart:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="3" height="7" rx="1"/><rect x="10.5" y="8" width="3" height="11" rx="1"/><rect x="17" y="5" width="3" height="14" rx="1"/></svg>',eye:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>',eyeOff:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17.2 17.2 0 0 1-3 3.5M6.2 6.2C3.7 7.8 2.5 12 2.5 12s3.5 6 9.5 6c1.4 0 2.6-.3 3.7-.8"/></svg>',trendUp:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l6-6 4 4 6-7"/><path d="M15 7h5v5"/></svg>',plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',minus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>',arrowDown:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>',
+'trendDown':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l6 6 4-4 6 6"/><path d="M16 15h4v-4"/></svg>',
+'trendFlat':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="M16 8l4 4-4 4"/></svg>',
+'income':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m7 10 5-5 5 5"/><path d="M5 19h14"/></svg>',
+'expense':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m7 14 5 5 5-5"/><path d="M5 5h14"/></svg>',
+'transfer':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h12"/><path d="m15 4 4 4-4 4"/><path d="M17 16H5"/><path d="m9 12-4 4 4 4"/></svg>',
+'debt':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.6-.7-1.5-1.1-2.5-1.1-1.5 0-2.5.7-2.5 1.8s1 1.5 2.5 1.8c1.5.3 2.5.9 2.5 1.9s-1 1.8-2.5 1.8c-1 0-1.9-.4-2.5-1.1"/><path d="M12 7v1.2M12 15.8V17"/></svg>',
+'calendar':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>',
+'category':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/><path d="M4 7V5a2 2 0 0 1 2-2h3.5L12 5"/></svg>',
+'account':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M8 15h4"/></svg>'
+};
+a.wallet=a.account;a.chart=a.trendDown;a.coffee=a.food;a.heart=a.health;a.currency=a.debt;a.edit=a.tool;a.bell=a.calendar;a.monitor=a.account;a.pharmacy=a.health;a.carwash=a.tool;a.trendUp=a.income;
+return a[name]||a.info}
+function debtDirectionOf(debt){return debt&&debt.direction==='payable'?'payable':'receivable'}
+function showDebtRecordModal(debtId){
+ const editing=debtId!=null,debt=editing?(data.debts||[]).find(d=>String(d.id)===String(debtId)):null;
+ if(editing&&!debt)return;
+ const source=debt||{},direction=debtDirectionOf(source),accounts=(data.accounts||[]).map(a=>a.name);
+ const title=editing?'Borç / alacak kaydını düzenle':'Yeni borç / alacak kaydı';
+ const html='<div class="settings-modal" id="debtRecordModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('debt')+'</span><div><h3>'+title+'</h3><p>Paranın kimden kime geçtiğini seç.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Durum</label><select id="debtDirection" class="account-type-field"><option value="receivable" '+(direction==='receivable'?'selected':'')+'>Alacağım var · Ben borç verdim</option><option value="payable" '+(direction==='payable'?'selected':'')+'>Borçluyum · Ben borç aldım</option></select></div><div class="goal-field"><label>Kişi</label><input id="debtRecordPerson" maxlength="70" placeholder="Kişi adı" value="'+esc(source.person||'')+'"></div><div class="goal-field"><label>Başlangıç anaparası</label><input id="debtRecordAmount" inputmode="decimal" value="'+(editing?esc(String(source.principalAmount!==undefined?source.principalAmount:source.amount||0)):'')+'" placeholder="0"></div><div class="goal-field"><label>Aylık basit faiz (%) · isteğe bağlı</label><input id="debtRecordRate" inputmode="decimal" value="'+(Number(source.interestRateMonthly)||'')+'" placeholder="0"></div><div class="goal-field"><label>Vade tarihi · isteğe bağlı</label>'+styledDatePickerMarkup('debtRecordDue',source.dueDate||'','Vade tarihi seç',true)+'</div><div class="goal-field"><label>Para hareketinin hesabı</label>'+styledSelectMarkup('debtRecordAccount',accounts,source.account||accounts[0]||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><label>Vade hatırlatması</label><select id="debtRecordReminder" class="account-type-field">'+[0,1,3,7].map(n=>'<option value="'+n+'" '+(Number(source.reminderDays??3)===n?'selected':'')+'>'+(n===0?'Vade günü':n+' gün önce')+'</option>').join('')+'</select></div></div><div class="goal-actions"><button class="goal-cancel" id="debtRecordCancel">Vazgeç</button><button class="goal-primary" id="debtRecordSave">'+(editing?'Değişiklikleri kaydet':'Borç kaydını oluştur')+'</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtRecordModal');
+ bindStyledSelects(m);bindStyledDatePickers(m);
+ document.getElementById('debtRecordCancel').onclick=()=>m.remove();
+ document.getElementById('debtRecordSave').onclick=()=>{
+  const person=document.getElementById('debtRecordPerson').value.trim(),amount=Number(String(document.getElementById('debtRecordAmount').value||'').replace(',','.'));
+  const rate=Number(String(document.getElementById('debtRecordRate').value||'0').replace(',','.')),newDirection=document.getElementById('debtDirection').value;
+  const dueDate=document.getElementById('debtRecordDue').value,account=document.getElementById('debtRecordAccount').value,reminderDays=Number(document.getElementById('debtRecordReminder').value||0);
+  if(!person||!Number.isFinite(amount)||amount<=0||!Number.isFinite(rate)||rate<0||rate>100){showAlertCard('Kişi, geçerli anapara ve %0–100 arası aylık faiz girin.','Kayıt oluşturulamadı','error');return}
+  let record=debt,origin;
+  if(editing){
+   const snapshot=JSON.parse(JSON.stringify(debt));
+   origin=findDebtOriginTransaction(debt);
+   debt.person=person;debt.direction=newDirection;debt.amount=amount;debt.principalAmount=amount;
+   debt.interestRateMonthly=rate;debt.dueDate=dueDate;debt.account=account;debt.reminderDays=reminderDays;
+   const ledger=recalculateDebtLedger(debt);
+   if(!ledger.ok){Object.keys(debt).forEach(k=>delete debt[k]);Object.assign(debt,snapshot);showAlertCard('Yeni anapara, mevcut ödemelerle uyuşmuyor. Ödeme geçmişini aşan daha düşük bir anapara giremezsin.','Borç bakiyesi korunuyor','error');return}
+   if(!origin){
+    origin={id:debt.openingTransactionId||'tx-'+debt.id,type:'debt',category:'Borç / Alacak',date:String(debt.createdAt||localDateISO()).slice(0,10),time:'00:00',debtId:String(debt.id)};
+    data.transactions.unshift(origin);debt.openingTransactionId=String(origin.id);
+   }
+   origin.name=newDirection==='receivable'?'Borç verildi':'Borç alındı';
+   origin.category='Borç / Alacak';origin.amount=newDirection==='receivable'?-amount:amount;
+   origin.account=account;origin.person=person;origin.debtId=String(debt.id);origin.debtDirection=newDirection;
+   origin.debtTypeLabel=newDirection==='receivable'?'Borç Verildi':'Borç Alındı';
+   (debt.payments||[]).forEach(payment=>{
+    const tx=data.transactions.find(t=>String(t.debtPaymentId||'')===String(payment.id)||String(t.debtId||'')===String(debt.id)&&isDebtPaymentTransaction(t)&&String(t.date||'')===String(payment.date||'')&&Math.abs(Number(t.amount)||0)===Number(payment.amount||0));
+    if(tx){tx.account=account;tx.person=person;tx.debtDirection=newDirection;tx.amount=newDirection==='receivable'?Math.abs(Number(payment.amount)||0):-Math.abs(Number(payment.amount)||0);tx.name=newDirection==='receivable'?'Borç tahsilatı':'Borç geri ödemesi';tx.debtTypeLabel=newDirection==='receivable'?'Tahsilat':'Geri Ödeme'}
+   });
+  }else{
+   const id='debt-'+Date.now(),createdAt=new Date().toISOString(),originId='tx-'+id;
+   record={id,person,direction:newDirection,amount,principalAmount:amount,principalRemaining:amount,remaining:amount,status:'open',account,dueDate,interestRateMonthly:rate,interestBalance:0,interestLastCalculatedAt:createdAt,createdAt,reminderDays,payments:[],openingTransactionId:originId};
+   data.debts=Array.isArray(data.debts)?data.debts:[];data.debts.push(record);
+   origin={id:originId,type:'debt',name:newDirection==='receivable'?'Borç verildi':'Borç alındı',category:'Borç / Alacak',amount:newDirection==='receivable'?-amount:amount,date:localDateISO(),time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account,person,debtId:String(record.id),debtDirection:newDirection,debtTypeLabel:newDirection==='receivable'?'Borç Verildi':'Borç Alındı'};
+   data.transactions.unshift(origin);
+  }
+  syncDebtReminder(record);save();m.remove();render();toast(editing?'Borç / alacak kaydı güncellendi.':'Borç / alacak kaydı oluşturuldu.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showDebtPaymentModal(debtId){
+ const debt=(data.debts||[]).find(d=>String(d.id)===String(debtId));if(!debt)return;
+ const outstanding=debtOutstanding(debt),interest=debtAccruedInterest(debt),direction=debtDirectionOf(debt);
+ const verb=direction==='receivable'?'Tahsilat al':'Geri ödeme yap';
+ const html='<div class="settings-modal" id="debtPaymentModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('currency')+'</span><div><h3>'+verb+'</h3><p>'+esc(debt.person||'Kişi')+' · Kalan '+money(outstanding)+'</p></div></div><div class="goal-fields"><div class="goal-field"><label>'+(direction==='receivable'?'Tahsilat tutarı':'Geri ödeme tutarı')+'</label><input id="debtPaymentAmount" inputmode="decimal" placeholder="'+String(outstanding)+'"></div><div class="goal-field"><label>İşlem tarihi</label>'+styledDatePickerMarkup('debtPaymentDate',localDateISO(),'İşlem tarihi seç')+'</div><div class="goal-field"><label>Paranın hareket edeceği hesap</label>'+styledSelectMarkup('debtPaymentAccount',(data.accounts||[]).map(a=>a.name),debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><small>Bugünkü tahmini birikmiş faiz: '+money(interest)+'. Ödeme önce faizi, sonra anaparayı azaltır.</small></div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentSave">Kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentModal');
+ bindStyledSelects(m);bindStyledDatePickers(m);
+ document.getElementById('debtPaymentCancel').onclick=()=>m.remove();
+ document.getElementById('debtPaymentSave').onclick=()=>{
+  const amount=Number(String(document.getElementById('debtPaymentAmount').value||'').replace(',','.')),date=document.getElementById('debtPaymentDate').value,account=document.getElementById('debtPaymentAccount').value;
+  if(!Number.isFinite(amount)||amount<=0||amount>outstanding+0.01||!date){showAlertCard('Geçerli tarih ve kalan tutarı aşmayan ödeme girin.','Ödeme kaydedilemedi','error');return}
+  const paymentId='payment-'+Date.now();
+  debt.payments=Array.isArray(debt.payments)?debt.payments:[];
+  debt.payments.push({id:paymentId,amount,date,account});
+  const ledger=recalculateDebtLedger(debt);
+  if(!ledger.ok){debt.payments.pop();showAlertCard('Ödeme borç bakiyesine uygulanamadı.','Ödeme kaydedilemedi','error');return}
+  const txId='tx-'+paymentId;
+  const transaction={id:txId,type:'debt',name:direction==='receivable'?'Borç tahsilatı':'Borç geri ödemesi',category:'Borç / Alacak',amount:direction==='receivable'?amount:-amount,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account,person:debt.person,debtId:String(debt.id),debtPaymentId:paymentId,debtAction:'payment',debtDirection:direction,debtTypeLabel:direction==='receivable'?'Tahsilat':'Geri Ödeme'};
+  data.transactions.unshift(transaction);syncDebtReminder(debt);save();m.remove();render();toast(debt.status==='closed'?'Borç / alacak kapatıldı.':'Kısmi ödeme kaydedildi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showDebtPaymentEditModal(debtId,paymentId){
+ const debt=(data.debts||[]).find(d=>String(d.id)===String(debtId));if(!debt)return;
+ const payment=(debt.payments||[]).find(p=>String(p.id)===String(paymentId));if(!payment)return;
+ const tx=(data.transactions||[]).find(t=>String(t.debtPaymentId||'')===String(payment.id));
+ const direction=debtDirectionOf(debt);
+ const html='<div class="settings-modal" id="debtPaymentEditModal"><div class="settings-modal-card goal-modal-card"><h3>Ödeme hareketini düzenle</h3><div class="goal-fields"><div class="goal-field"><label>Tutar</label><input id="debtPaymentEditAmount" inputmode="decimal" value="'+esc(String(payment.amount||0))+'"></div><div class="goal-field"><label>Tarih</label>'+styledDatePickerMarkup('debtPaymentEditDate',payment.date||localDateISO(),'Ödeme tarihi seç')+'</div><div class="goal-field"><label>Hesap</label>'+styledSelectMarkup('debtPaymentEditAccount',(data.accounts||[]).map(a=>a.name),(tx&&tx.account)||payment.account||debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentEditCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentEditSave">Değişiklikleri kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentEditModal');
+ bindStyledSelects(m);bindStyledDatePickers(m);
+ document.getElementById('debtPaymentEditCancel').onclick=()=>m.remove();
+ document.getElementById('debtPaymentEditSave').onclick=()=>{
+  const amount=Number(String(document.getElementById('debtPaymentEditAmount').value||'').replace(',','.')),date=document.getElementById('debtPaymentEditDate').value,account=document.getElementById('debtPaymentEditAccount').value;
+  if(!Number.isFinite(amount)||amount<=0||!date){showAlertCard('Geçerli ödeme tutarı ve tarihi girin.','Ödeme güncellenemedi','error');return}
+  const snapshot=JSON.parse(JSON.stringify(debt)),oldAmount=payment.amount,oldDate=payment.date;
+  payment.amount=amount;payment.date=date;payment.account=account;
+  const ledger=recalculateDebtLedger(debt);
+  if(!ledger.ok){Object.keys(debt).forEach(k=>delete debt[k]);Object.assign(debt,snapshot);showAlertCard('Bu değişiklik kalan borçtan fazla ödeme oluşturuyor.','Ödeme güncellenemedi','error');return}
+  let linked=tx;
+  if(!linked){
+   linked=(data.transactions||[]).find(t=>isDebtPaymentTransaction(t)&&String(t.person||'').trim().toLocaleLowerCase('tr-TR')===String(debt.person||'').trim().toLocaleLowerCase('tr-TR')&&String(t.date||'')===String(oldDate||'')&&Math.abs(Number(t.amount)||0)===Math.abs(Number(oldAmount)||0));
+  }
+  if(linked){linked.debtPaymentId=String(payment.id);linked.debtAction='payment';linked.date=date;linked.account=account;linked.person=debt.person;linked.debtDirection=direction;linked.amount=direction==='receivable'?amount:-amount;linked.name=direction==='receivable'?'Borç tahsilatı':'Borç geri ödemesi';linked.debtTypeLabel=direction==='receivable'?'Tahsilat':'Geri Ödeme'}
+  syncDebtReminder(debt);save();m.remove();render();toast('Ödeme hareketi güncellendi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showDebtDeleteConfirm(debtId){
+ const debt=(data.debts||[]).find(d=>String(d.id)===String(debtId));if(!debt)return;
+ const wrap=document.createElement('div');wrap.className='alert-card-wrap';wrap.innerHTML='<div class="alert-card"><div class="alert-icon">'+sicon('trash')+'</div><h3>Borç / alacak kaydını sil</h3><p><b>'+esc(debt.person||'Kişi')+'</b> kaydı, bu kayda bağlı başlangıç ve ödeme hareketleriyle birlikte silinecek. Hesap bakiyeleri de bu hareketler çıkarılarak yeniden hesaplanır.</p><div class="alert-actions"><button class="alert-cancel" id="debtDeleteCancel">Vazgeç</button><button class="alert-danger" id="debtDeleteConfirm">Kaydı sil</button></div></div>';
+ document.body.appendChild(wrap);wrap.querySelector('#debtDeleteCancel').onclick=()=>wrap.remove();
+ wrap.querySelector('#debtDeleteConfirm').onclick=async()=>{
+  wrap.remove();
+  const origin=findDebtOriginTransaction(debt),personKey=String(debt.person||'').trim().toLocaleLowerCase('tr-TR');
+  const linked=(data.transactions||[]).filter(t=>String(t.debtId||'')===String(debt.id)||origin&&String(t.id)===String(origin.id)||!t.debtId&&t.type==='debt'&&String(t.person||'').trim().toLocaleLowerCase('tr-TR')===personKey&&isDebtPaymentTransaction(t));
+  linked.forEach(t=>markTransactionDeleted(t.id));
+  debtOriginIds(debt).forEach(markTransactionDeleted);
+  data.transactions=(data.transactions||[]).filter(t=>!linked.some(x=>String(x.id)===String(t.id)));
+  data.debts=(data.debts||[]).filter(d=>String(d.id)!==String(debt.id));
+  data.reminders=(data.reminders||[]).filter(r=>String(r.id)!=='debt-due-'+String(debt.id));
+  save();render();
+  const cloud=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+  if(cloud&&cloud.userId&&navigator.onLine){try{await window.DengeCloud.syncNow();updateCloudPanel();toast('Borç / alacak kaydı ve hareketleri silindi.')}catch(error){showAlertCard('Kayıt cihazdan silindi ancak Cloud eşitlemesi tamamlanamadı.','Denge Cloud','error')}}else toast('Borç / alacak kaydı ve bağlı hareketleri silindi.');
+ };
+ wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};
+}
+function debtOverview(){
+ const all=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtOutstanding(d)>0.009);
+ const receivables=all.filter(d=>debtDirectionOf(d)==='receivable'),payables=all.filter(d=>debtDirectionOf(d)==='payable');
+ const totalReceivable=receivables.reduce((s,d)=>s+debtOutstanding(d),0),totalPayable=payables.reduce((s,d)=>s+debtOutstanding(d),0);
+ const renderRows=list=>list.map(d=>{
+  const principal=debtPrincipalRemaining(d),interest=debtAccruedInterest(d),total=debtOutstanding(d);
+  const due=d.dueDate?new Date(d.dueDate+'T00:00:00').toLocaleDateString('tr-TR'):'Vade yok',late=d.dueDate&&d.dueDate<localDateISO();
+  return '<div class="debt-overview-row"><span class="debt-overview-avatar">'+esc(String(d.person||'?').trim().slice(0,1).toLocaleUpperCase('tr-TR'))+'</span><div class="debt-overview-main"><b>'+esc(d.person||'Kişi')+'</b><div class="debt-meta"><span class="debt-direction '+(debtDirectionOf(d)==='payable'?'payable':'')+'">'+(debtDirectionOf(d)==='payable'?'Borç aldın · Geri ödeyeceksin':'Borç verdin · Tahsil edeceksin')+'</span><span class="'+(late?'expense':'')+'">'+esc(due)+(late?' · Vadesi geçti':'')+'</span></div><small>Anapara: '+money(principal)+(interest>0?' · Faiz: '+money(interest):'')+(Number(d.interestRateMonthly)>0?' · Aylık %'+Number(d.interestRateMonthly):'')+'</small><div class="debt-row-actions"><button type="button" data-debt-payment="'+esc(String(d.id))+'">'+(debtDirectionOf(d)==='payable'?'Geri ödeme yap':'Tahsilat al')+'</button><button type="button" class="secondary" data-debt-history="'+esc(String(d.id))+'">Ödeme geçmişi ('+(Array.isArray(d.payments)?d.payments.length:0)+')</button><button type="button" class="secondary" data-debt-edit="'+esc(String(d.id))+'">Düzenle</button><button type="button" class="secondary danger" data-debt-delete="'+esc(String(d.id))+'">Sil</button></div></div><strong class="'+(debtDirectionOf(d)==='payable'?'expense':'')+'">'+money(total)+'</strong></div>';
+ }).join('');
+ return '<div class="debt-overview-page"><div class="header"><button class="iconbtn" data-nav="profile">‹</button><h1>Borç / Alacak</h1><span></span></div>'
+ +'<section class="debt-overview-hero"><span>Net borç / alacak bakiyesi</span><strong>'+(hide?'••••••':money(totalReceivable-totalPayable))+'</strong><small>'+receivables.length+' alacak · '+payables.length+' borç kaydı</small></section>'
+ +'<div class="account-summary-grid"><div><small>Tahsil edilecek</small><b>'+money(totalReceivable)+'</b></div><div class="liability"><small>Ödenecek</small><b>'+money(totalPayable)+'</b></div><div class="net"><small>Net fark</small><b>'+money(totalReceivable-totalPayable)+'</b></div></div>'
+ +'<div class="debt-overview-actions"><button type="button" class="primary" id="addDetailedDebt">＋ Detaylı kayıt ekle</button><button type="button" class="secondary" id="debtOverviewAdd">Hızlı kayıt</button></div>'
+ +'<div class="section-title"><h2>Açık alacaklar</h2></div>'+(receivables.length?'<section class="debt-overview-list">'+renderRows(receivables)+'</section>':emptyState('wallet','Açık alacak yok','Birine borç verdiğinde burada takip edebilirsin.'))
+ +'<div class="section-title"><h2>Ödenecek borçlar</h2></div>'+(payables.length?'<section class="debt-overview-list">'+renderRows(payables)+'</section>':emptyState('wallet','Ödenecek borç yok','Birinden borç aldığında burada takip edebilirsin.'))
+ +'<p class="budget-footnote">Borç verdiğinde para hesabından çıkar ve alacak oluşur. Borç aldığında hesabına para girer ve geri ödeme borcun oluşur. Tahsilat ve geri ödemeler ilgili kaydın içinden yapılır.</p></div>';
+}
+function profile(){
+ const catCount=(data.categories?.income?.length||0)+(data.categories?.expense?.length||0);
+ const pName=(data.settings.profileName||'').trim();
+ const pInitials=pName?pName.split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase():'İS';
+ const openDebtCount=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&Number(d.remaining||0)>0).length;
+ return '<div class="profile-head"><div><h1>Profil</h1><p>Hesabını ve Denge tercihlerini yönet</p></div><button class="profile-settings" data-nav="settings" aria-label="Ayarlar">'+navSvg('settings')+'</button></div>'
+ +'<section class="profile-hero"><div class="profile-identity"><button class="profile-avatar-wrap" id="profilePhotoBtn" type="button" aria-label="Profil fotoğrafını ayarla"><span class="profile-avatar">'+(data.settings.profilePhoto?'<img src="'+esc(data.settings.profilePhoto)+'" alt="Profil fotoğrafı">':esc(pInitials))+'</span><span class="profile-avatar-edit">'+sicon('edit')+'</span></button><div><b>'+esc(data.settings.profileName||'Denge Kullanıcısı')+'</b><span>Kişisel finans hesabın</span></div></div></section>'
+ +'<div class="profile-section-title">Hesap yönetimi</div><div class="profile-menu"><div class="setting-group">'
+ +'<button class="setting" data-nav="accounts"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Hesaplar</b></span></span><span class="setright">'+data.accounts.length+' hesap ›</span></button>'
+ +'<button class="setting" data-nav="categories"><span class="setleft"><span class="seticon">'+sicon('tag')+'</span><span><b>Kategoriler</b></span></span><span class="setright">'+catCount+' kategori ›</span></button>'
+ +'<button class="setting" data-nav="budget"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Bütçe & Hedefler</b></span></span><span class="setright">›</span></button>'
+ +'</div></div>'
+ +'<div class="profile-section-title">Finans araçları</div><div class="profile-menu"><div class="setting-group">'
+ +'<button class="setting" data-nav="networth"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Net Varlık Geçmişi</b><small class="setting-sub">Varlık ve borç durumundaki değişimi geçmişten izle.</small></span></span><span class="setright">›</span></button>'
+ +'<button class="setting" data-nav="debtOverview"><span class="setleft"><span class="seticon">'+sicon('debt')+'</span><span><b>Borç / Alacak</b><small class="setting-sub">Verdiğin ve aldığın borçları, tahsilat ve ödemeleri takip et.</small></span></span><span class="setright">'+openDebtCount+' açık kayıt ›</span></button>'
+ +'<button class="setting" data-nav="creditCenter"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Kredi ve Borç Yönetim Merkezi</b><small class="setting-sub">Kredi anaparası, kart taksitleri ve ödeme planlarını yönet.</small></span></span><span class="setright">'+(data.creditPlans||[]).filter(p=>p&&p.status==='active').length+' plan ›</span></button>'
+ +'<button class="setting" data-nav="reminders"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Hatırlatmalar</b></span></span><span class="setright">'+(data.reminders||[]).length+' kayıt ›</span></button>'
+ +'<button class="setting" data-nav="recurring"><span class="setleft"><span class="seticon">'+sicon('calendar')+'</span><span><b>Tekrarlayan İşlemler</b></span></span><span class="setright">'+(data.recurring||[]).length+' kayıt ›</span></button>'
+ +'</div></div>'
+ +'<div class="profile-section-title">Uygulama</div><div class="profile-menu"><div class="setting-group">'
+ +'<button class="setting" data-nav="settings"><span class="setleft"><span class="seticon">'+sicon('moon')+'</span><span><b>Ayarlar</b><small class="setting-sub">Görünüm, bildirimler, güvenlik ve veri yönetimi</small></span></span><span class="setright">›</span></button>'
+ +'</div><button class="profile-about-card" data-nav="about"><img class="profile-about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge"><div><b>Denge hakkında</b><span>Sürüm ve uygulama bilgileri</span></div><span class="chev">›</span></button></div><div style="height:8px"></div>';
+}
+function about(){
+ const webVersion='1.1.4';
+ const nativeVersion=isNativeAndroidBridge()&&typeof AndroidBridge.getAppVersionName==='function'?AndroidBridge.getAppVersionName():'';
+ const appVersion=nativeVersion||webVersion;
+ const platformLabel=isNativeAndroidBridge()?'Android APK · WebView':(/Android/i.test(navigator.userAgent)?'Android · Chrome / PWA':(/Windows|Macintosh|Linux/i.test(navigator.userAgent)?'PC · Web / Chrome':'Web · Chrome / PWA'));
+ return '<div class="header"><button class="iconbtn" data-nav="profile">‹</button><h1>Hakkında</h1><span></span></div>'
+ +'<section class="about-hero"><img class="about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge logo"><h2>Denge</h2><p>Kolay Finans, Güzel Yaşam</p><div class="about-quote">“Finansal denge, daha özgür bir yaşam.”</div></section>'
+ +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('info')+'</span><h3>Denge nedir?</h3></div><p>Denge; gelirlerini, giderlerini, hesaplarını, transferlerini, borçlarını ve finansal hedeflerini tek bir yerde yönetmek için tasarlanan kişisel finans uygulamasıdır.</p></section>'
+ +'<section class="about-card"><div class="about-owner"><div class="about-owner-mark">İS</div><div><b>İbrahim Soylu</b><span>Kurucu · Proje Sahibi · Tasarım & Geliştirme</span></div></div></section>'
+ +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('chart')+'</span><h3>Proje Kimliği</h3></div><div class="about-table"><div class="about-line"><span>Proje</span><b>Denge</b></div><div class="about-line"><span>Proje sahibi</span><b>İbrahim Soylu</b></div><div class="about-line"><span>Ürün</span><b>Kişisel Finans Yönetimi</b></div><div class="about-line"><span>Sürüm</span><b>'+esc(appVersion)+'</b></div><div class="about-line"><span>Platform</span><b>'+esc(platformLabel)+'</b></div></div></section>'
+ +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('rocket')+'</span><h3>Vizyon</h3></div><p><b>Finansı karmaşıklaştırmadan yönetilebilir hale getirmek.</b></p></section>'
+ +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('shield')+'</span><h3>Veri & Gizlilik</h3></div><p>Finansal verilerin kontrolünün kullanıcıda kalması ve uygulamanın sade, güvenilir bir deneyim sunması hedeflenmektedir.</p></section>'
+ +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('heart')+'</span><h3>Denge’nin Hikâyesi</h3></div><p>Bir fikirle başladı. Günlük gelir-gider takibini daha kolay, anlaşılır ve kişisel hale getirmek için geliştiriliyor.</p></section>'
+ +'<div class="about-footer"><img src="./assets/brand/denge-lotus-32.png" alt=""><br><b>Denge</b><br>Kolay Finans, Güzel Yaşam<br><br>© 2026 İbrahim Soylu<br>Denge projesi. Tüm hakları saklıdır.</div>';
+}
+function showProfilePhotoModal(){
+ const current=data.settings.profilePhoto||'';
+ const name=data.settings.profileName||'';
+ const initials=(name.trim()?name.trim().split(/\s+/).map(p=>p[0]).slice(0,2).join(''):'İS').toUpperCase();
+ const preview=current?'<img src="'+esc(current)+'" alt="Profil fotoğrafı">':esc(initials);
+ const html='<div class="profile-photo-modal" id="profilePhotoModal"><div class="profile-photo-card"><div class="photo-preview" id="photoPreviewBox">'+preview+'</div><h3>Profili ayarla</h3><p>Fotoğraf seç, kırp ve kaydet.</p><div class="profile-name-field"><label>Görünen ad</label><input id="profileNameInput" value="'+esc(name)+'" placeholder="Örn: Adın" autocomplete="off" maxlength="40"></div><div class="photo-actions"><button class="photo-action primary" id="chooseProfilePhoto" type="button">Fotoğraf seç</button><button class="photo-action remove" id="removeProfilePhoto" type="button"'+(current?'':' disabled style="opacity:.45"')+'>Fotoğrafı kaldır</button><button class="photo-action close" id="closeProfilePhoto" type="button">Kaydet & Kapat</button></div><input id="profilePhotoInput" type="file" accept="image/*" hidden></div></div>';
+ document.getElementById('profilePhotoModal')?.remove();
+ document.getElementById('photoCropModal')?.remove();
+ document.body.insertAdjacentHTML('beforeend',html);
+ const m=document.getElementById('profilePhotoModal'), input=document.getElementById('profilePhotoInput');
+ const nameInput=document.getElementById('profileNameInput');
+ const saveName=()=>{const n=(nameInput.value||'').trim();data.settings.profileName=n;save();};
+ document.getElementById('chooseProfilePhoto').onclick=()=>{input.value='';input.click()};
+ document.getElementById('removeProfilePhoto').onclick=()=>{data.settings.profilePhoto='';save();const box=document.getElementById('photoPreviewBox');const n=(nameInput.value||'').trim();const ini=(n?n.split(/\s+/).map(p=>p[0]).slice(0,2).join(''):'İS').toUpperCase();if(box)box.innerHTML=esc(ini);const rm=document.getElementById('removeProfilePhoto');if(rm){rm.disabled=true;rm.style.opacity='.45'}};
+ document.getElementById('closeProfilePhoto').onclick=()=>{saveName();m.remove();render()};
+ m.onclick=e=>{if(e.target===m){saveName();m.remove();render()}};
+ input.onchange=()=>{const file=input.files&&input.files[0];if(!file)return;if(file.size>12*1024*1024){showAlertCard('Dosya çok büyük (max 12 MB).','Fotoğraf eklenemedi','error');return}const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>openPhotoCropEditor(img,()=>{saveName();const box=document.getElementById('photoPreviewBox');if(box&&data.settings.profilePhoto)box.innerHTML='<img src="'+data.settings.profilePhoto+'" alt="Profil fotoğrafı">';const rm=document.getElementById('removeProfilePhoto');if(rm){rm.disabled=false;rm.style.opacity='1'}}) ;img.onerror=()=>showAlertCard('Fotoğraf okunamadı.','Hata','error');img.src=String(r.result||'')};r.onerror=()=>showAlertCard('Dosya okunamadı.','Hata','error');r.readAsDataURL(file)};
+}
+function openPhotoCropEditor(sourceImg,onDone){
+ document.getElementById('photoCropModal')?.remove();
+ const html='<div class="photo-crop-modal" id="photoCropModal"><div class="photo-crop-card"><div class="crop-head"><h3>Fotoğrafı ayarla</h3><p>Sürükle ve yakınlaştır, ardından uygula.</p></div><div class="crop-stage" id="cropStage"><canvas id="cropCanvas"></canvas><div class="crop-ring" aria-hidden="true"></div></div><div class="crop-zoom-row"><span class="crop-zoom-ico">−</span><input type="range" id="cropZoom" min="100" max="300" value="100" step="1" aria-label="Yakınlaştır"><span class="crop-zoom-ico">+</span></div><div class="crop-actions"><button type="button" class="crop-btn ghost" id="cropCancel">Vazgeç</button><button type="button" class="crop-btn primary" id="cropApply">Uygula</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('photoCropModal');
+ const stage=document.getElementById('cropStage');
+ const canvas=document.getElementById('cropCanvas');
+ const zoomEl=document.getElementById('cropZoom');
+ const ctx=canvas.getContext('2d');
+ const size=Math.min(280, Math.floor((Math.min(window.innerWidth||360,400)-48)));
+ canvas.width=size; canvas.height=size;
+ stage.style.width=size+'px'; stage.style.height=size+'px';
+ const iw=sourceImg.naturalWidth||sourceImg.width, ih=sourceImg.naturalHeight||sourceImg.height;
+ // cover scale at zoom=1
+ const baseCover=Math.max(size/iw, size/ih);
+ let zoom=1, ox=0, oy=0;
+ let dragging=false, lastX=0, lastY=0;
+ const draw=()=>{
+   const s=baseCover*zoom;
+   const dw=iw*s, dh=ih*s;
+   // clamp offsets so image always covers circle area
+   const maxOx=Math.max(0,(dw-size)/2), maxOy=Math.max(0,(dh-size)/2);
+   ox=Math.max(-maxOx, Math.min(maxOx, ox));
+   oy=Math.max(-maxOy, Math.min(maxOy, oy));
+   ctx.clearRect(0,0,size,size);
+   ctx.save();
+   ctx.beginPath();
+   ctx.arc(size/2,size/2,size/2,0,Math.PI*2);
+   ctx.closePath();
+   ctx.clip();
+   ctx.fillStyle='#1a1c28';
+   ctx.fillRect(0,0,size,size);
+   ctx.drawImage(sourceImg, size/2-dw/2+ox, size/2-dh/2+oy, dw, dh);
+   ctx.restore();
+ };
+ draw();
+ zoomEl.oninput=()=>{zoom=Number(zoomEl.value)/100;draw()};
+ const onDown=(x,y)=>{dragging=true;lastX=x;lastY=y};
+ const onMove=(x,y)=>{if(!dragging)return;ox+=x-lastX;oy+=y-lastY;lastX=x;lastY=y;draw()};
+ const onUp=()=>{dragging=false};
+ canvas.addEventListener('mousedown',e=>{e.preventDefault();onDown(e.clientX,e.clientY)});
+ window.addEventListener('mousemove',e=>{if(dragging)onMove(e.clientX,e.clientY)});
+ window.addEventListener('mouseup',onUp);
+ canvas.addEventListener('touchstart',e=>{if(!e.touches[0])return;e.preventDefault();onDown(e.touches[0].clientX,e.touches[0].clientY)},{passive:false});
+ canvas.addEventListener('touchmove',e=>{if(!e.touches[0])return;e.preventDefault();onMove(e.touches[0].clientX,e.touches[0].clientY)},{passive:false});
+ canvas.addEventListener('touchend',onUp);
+ canvas.addEventListener('touchcancel',onUp);
+ // pinch zoom
+ let pinchDist=0;
+ stage.addEventListener('touchstart',e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];pinchDist=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}},{passive:true});
+ stage.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDist){const a=e.touches[0],b=e.touches[1];const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);const factor=d/pinchDist;pinchDist=d;zoom=Math.max(1,Math.min(3,zoom*factor));zoomEl.value=String(Math.round(zoom*100));draw()}},{passive:true});
+ document.getElementById('cropCancel').onclick=()=>modal.remove();
+ document.getElementById('cropApply').onclick=()=>{
+   // export high-res circle crop to square jpeg
+   const out=document.createElement('canvas');
+   const OUT=512; out.width=OUT; out.height=OUT;
+   const octx=out.getContext('2d');
+   const s=baseCover*zoom*(OUT/size);
+   const dw=iw*s, dh=ih*s;
+   const ox2=ox*(OUT/size), oy2=oy*(OUT/size);
+   octx.fillStyle='#1a1c28';
+   octx.fillRect(0,0,OUT,OUT);
+   octx.drawImage(sourceImg, OUT/2-dw/2+ox2, OUT/2-dh/2+oy2, dw, dh);
+   const dataUrl=out.toDataURL('image/jpeg',0.9);
+   data.settings.profilePhoto=dataUrl;
+   save();
+   modal.remove();
+   if(typeof onDone==='function') onDone(dataUrl);
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+
+function recurringNextPaymentInfo(record){
+ const now=new Date();
+ const day=normalizeRecurringDay(record&&record.dayOfMonth,1);
+ const monthKey=String(now.getFullYear())+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const createdThisMonth=(data.transactions||[]).some(t=>String(t.recurringId)===String(record.id)&&String(t.date||'').slice(0,7)===monthKey);
+ let due=recurringDateForMonth(now.getFullYear(),now.getMonth(),day);
+ if(createdThisMonth||now.getDate()>due.getDate()) due=recurringDateForMonth(now.getFullYear(),now.getMonth()+1,day);
+ const todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+ const dueUtc=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate());
+ const days=Math.max(0,Math.round((dueUtc-todayUtc)/86400000));
+ const countdown=days===0?'Bugün':days===1?'Yarın':days+' gün kaldı';
+ const dateLabel=due.toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
+ return {dateLabel,countdown,days};
+}
+let expectedIncomeFilter='pending';
+function expectedIncomeDateInfo(record){
+ const date=String(record&&record.date||'').slice(0,10),parts=date.split('-').map(Number);
+ if(parts.length!==3||!parts[0]||!parts[1]||!parts[2])return {days:null,label:'Tarih gerekli'};
+ const due=new Date(parts[0],parts[1]-1,parts[2],12),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+ const days=Math.round((Date.UTC(due.getFullYear(),due.getMonth(),due.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
+ return {days,label:days<0?Math.abs(days)+' gün gecikti':days===0?'Bugün':days===1?'Yarın':days+' gün kaldı'};
+}
+function expectedIncomeStatusLabel(record){
+ if(record.status==='paid')return 'Ödendi';
+ if(record.status==='received')return 'Gerçekleşti';
+ if(record.status==='cancelled')return 'İptal edildi';
+ const info=expectedIncomeDateInfo(record);
+ return info.days!==null&&info.days<0?(record.kind==='expense'?'Gider gecikti':'Gelir gecikti'):'Bekleniyor';
+}
+function expectedIncomePendingTotals(){
+ const records=(data.expectedIncomes||[]).filter(x=>x&&x.status==='pending');
+ const income=records.filter(x=>x.kind!=='expense').reduce((sum,x)=>sum+Math.max(0,Number(x.amount)||0),0);
+ const expense=records.filter(x=>x.kind==='expense').reduce((sum,x)=>sum+Math.max(0,Number(x.amount)||0),0);
+ return {amount:income,expense,count:records.length,incomeCount:records.filter(x=>x.kind!=='expense').length,expenseCount:records.filter(x=>x.kind==='expense').length,overdue:records.filter(x=>expectedIncomeDateInfo(x).days<0).length};
+}
+function expectedIncomePage(embedded=false){
+ data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ const records=data.expectedIncomes.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),totals=expectedIncomePendingTotals();
+ const tabs=[['pending','Bekleyen'],['received','Tamamlanan'],['cancelled','İptal'],['all','Tümü']];
+ const visible=records.filter(x=>expectedIncomeFilter==='all'||(expectedIncomeFilter==='pending'?x.status==='pending':expectedIncomeFilter==='received'?(x.status==='received'||x.status==='paid'):x.status==='cancelled'));
+ const cards=visible.map(x=>{
+  const isExpense=x.kind==='expense',isCompleted=x.status==='received'||x.status==='paid';
+  const info=expectedIncomeDateInfo(x),status=expectedIncomeStatusLabel(x),overdue=x.status==='pending'&&info.days<0;
+  const actions=x.status==='pending'
+   ?'<div class="expected-income-actions">'+(isExpense
+     ?'<button type="button" class="receive" data-expected-income-pay="'+esc(String(x.id))+'">Ödendi</button><button type="button" data-expected-income-edit="'+esc(String(x.id))+'">Düzenle</button>'+(x.recurringId!=null?'<button type="button" data-recurring-edit="'+esc(String(x.recurringId))+'">Planı düzenle</button>':'')
+     :'<button type="button" class="receive" data-expected-income-receive="'+esc(String(x.id))+'">Geldi</button><button type="button" data-expected-income-edit="'+esc(String(x.id))+'">Düzenle</button>')+
+     '<button type="button" data-expected-income-defer="'+esc(String(x.id))+'">Ertele</button><button type="button" class="cancel" data-expected-income-cancel="'+esc(String(x.id))+'">İptal</button></div>'
+   :isCompleted?'<div class="expected-income-actions"><button type="button" data-detail="'+esc(String(x.realizedTransactionId||''))+'">İşlemi gör</button></div>'
+   :'<div class="expected-income-actions"><button type="button" data-expected-income-edit="'+esc(String(x.id))+'">Düzenle</button></div>';
+  const shownAmount=isCompleted?(isExpense?(x.paidAmount??x.amount):(x.receivedAmount??x.amount)):(x.amount||0);
+  return '<article class="expected-income-card"><span class="expected-income-icon">'+sicon(isExpense?'expense':'wallet')+'</span><div class="expected-income-main"><b>'+esc(x.name||(isExpense?'Beklenen gider':'Beklenen gelir'))+'</b><small>'+esc(x.date||'—')+' · '+esc(x.category||'Diğer')+' · '+esc(x.account||'Hesap seçilmedi')+'</small><span class="expected-income-state '+(overdue?'overdue':isCompleted?'received':'')+'">'+esc(status)+(x.status==='pending'?' · '+esc(info.label):'')+'</span></div><strong class="expected-income-amount '+(isExpense?'expense':'income')+'">'+(isExpense?'−':'+')+money(shownAmount)+'</strong>'+actions+'</article>';
+ }).join('');
+ const tabsHtml=tabs.map(([key,label])=>'<button type="button" class="expected-income-filter '+(expectedIncomeFilter===key?'active':'')+'" data-expected-income-filter="'+key+'">'+label+(key==='pending'?' '+totals.count:'')+'</button>').join('');
+ return (embedded?'':'<div class="header"><button class="iconbtn" data-nav="home">‹</button><h1>Bekleyen İşlemler</h1><span></span></div>')
+ +'<section class="expected-income-summary"><div><small>Beklenen gelir</small><b>'+money(totals.amount)+'</b></div><div><small>Planlanan gider</small><b>'+money(totals.expense)+'</b></div><div class="'+(totals.overdue?'overdue':'')+'"><small>Bekleyen / geciken</small><b>'+totals.count+' / '+totals.overdue+'</b></div></section>'
+ +'<div class="expected-income-note">Bekleyen gelir ve giderler nakit, banka ve net bakiyeye dahil edilmez. Gelir hesabına geçtiğinde “Geldi”, gideri gerçekten ödediğinde “Ödendi” seç. Onay verilmeden gerçek işlem oluşturulmaz.</div>'
+ +'<div class="expected-income-toolbar"><div class="expected-income-filters">'+tabsHtml+'</div><button type="button" class="primary expected-income-add" id="addExpectedIncome">+ Ekle</button></div>'
+ +(cards||emptyState('wallet','Bekleyen işlem bulunamadı',expectedIncomeFilter==='pending'?'Yaklaşan gelir veya ödeme planı ekleyebilirsin.':'Bu filtrede gösterilecek kayıt bulunmuyor.','Bekleyen işlem ekle','id="addExpectedIncomeEmpty"'));
+}
+function showExpectedIncomeEditor(existing){
+ const editing=!!existing,record=existing||{},accounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)),today=localDateISO(),initialKind=record.kind==='expense'?'expense':'income';
+ const getCategories=kind=>data.categories&&Array.isArray(data.categories[kind])&&data.categories[kind].length?data.categories[kind]:['Diğer'];
+ const categoryOptions=kind=>getCategories(kind).map(c=>'<option value="'+esc(c)+'" '+(c===(record.category||getCategories(kind)[0])?'selected':'')+'>'+esc(c)+'</option>').join('');
+ const html='<div class="settings-modal expected-income-modal" id="expectedIncomeEditor"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('calendar')+'</span><div><h3 id="expectedEditorTitle">'+(editing?'Beklenen işlemi düzenle':'Beklenen işlem ekle')+'</h3><p>Gerçekleşene kadar hesap bakiyesine yansımaz.</p></div></div><label>İşlem türü</label><select id="expectedKind" class="field"><option value="income" '+(initialKind==='income'?'selected':'')+'>Beklenen gelir</option><option value="expense" '+(initialKind==='expense'?'selected':'')+'>Beklenen gider</option></select><label id="expectedNameLabel">'+(initialKind==='expense'?'Gider adı':'Gelir adı')+'</label><input id="expectedName" class="field" maxlength="70" placeholder="'+(initialKind==='expense'?'Örn. Fatura, yakıt, abonelik':'Örn. Maaş, prim, kurye ödemesi')+'" value="'+esc(record.name||'')+'"><label>Tutar</label><small class="amount-expression-hint">Örn: 766,55+115+115</small><input id="expectedAmount" class="field" inputmode="decimal" placeholder="0" value="'+(record.amount!=null?esc(String(record.amount)):'')+'"><label>Kategori</label><select id="expectedCategory" class="field">'+categoryOptions(initialKind)+'</select><label id="expectedAccountLabel">'+(initialKind==='expense'?'Ödeme yapılacak hesap':'Hesaba yatacağı hesap')+'</label><select id="expectedAccount" class="field">'+accounts.map(a=>'<option value="'+esc(a.name)+'" '+(a.name===record.account?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select><label>Beklenen tarih</label><input id="expectedDate" class="field" type="date" value="'+esc(record.date||today)+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedEditorCancel">Vazgeç</button><button type="button" class="primary" id="expectedEditorSave">'+(editing?'Kaydet':'Beklenen işlemi kaydet')+'</button></div></div></div>';
+ document.getElementById('expectedIncomeEditor')?.remove();document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('expectedIncomeEditor'),kindSelect=document.getElementById('expectedKind'),categorySelect=document.getElementById('expectedCategory');
+ const updateKindFields=kind=>{const expense=kind==='expense';document.getElementById('expectedEditorTitle').textContent=editing?(expense?'Beklenen gideri düzenle':'Beklenen geliri düzenle'):(expense?'Beklenen gider ekle':'Beklenen gelir ekle');document.getElementById('expectedNameLabel').textContent=expense?'Gider adı':'Gelir adı';document.getElementById('expectedName').placeholder=expense?'Örn. Fatura, yakıt, abonelik':'Örn. Maaş, prim, kurye ödemesi';document.getElementById('expectedAccountLabel').textContent=expense?'Ödeme yapılacak hesap':'Hesaba yatacağı hesap';categorySelect.innerHTML=getCategories(kind).map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');if(getCategories(kind).includes(record.category))categorySelect.value=record.category};
+ kindSelect.onchange=()=>updateKindFields(kindSelect.value);
+ document.getElementById('expectedEditorCancel').onclick=()=>modal.remove();
+ document.getElementById('expectedEditorSave').onclick=()=>{
+  const kind=kindSelect.value,name=document.getElementById('expectedName').value.trim(),amount=parseMoneyExpression(document.getElementById('expectedAmount').value),category=categorySelect.value,account=document.getElementById('expectedAccount').value,expense=kind==='expense';
+  const dateInput=document.getElementById('expectedDate');
+  let date=String(dateInput?.value||'').trim();
+  if(!date&&dateInput?.valueAsDate){const picked=dateInput.valueAsDate;date=localDateISO(new Date(picked.getUTCFullYear(),picked.getUTCMonth(),picked.getUTCDate()));}
+  if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard((expense?'Gider':'Gelir')+' adı ve sıfırdan büyük tutar gir.','Eksik bilgi','error');return}
+  const dateMatch=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  let validExpectedDate=false;
+  if(dateMatch){const year=Number(dateMatch[1]),month=Number(dateMatch[2]),day=Number(dateMatch[3]),check=new Date(year,month-1,day);validExpectedDate=check.getFullYear()===year&&check.getMonth()===month-1&&check.getDate()===day;}
+  if(!validExpectedDate){showAlertCard('Geçerli bir beklenen ödeme tarihi seç.','Tarih gerekli','error');return}
+  if(!accounts.some(a=>String(a.name)===String(account))){showAlertCard((expense?'Beklenen giderin ödeneceği':'Beklenen gelirin yatacağı')+' hesabı seç.','Hesap seçilmedi','error');return}
+  data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+  if(editing){
+   const latest=data.expectedIncomes.find(x=>String(x.id)===String(record.id));
+   if(!latest||latest.status!=='pending'){showAlertCard('Bu beklenen işlem artık düzenlenebilir durumda değil.','Kayıt değişti','error');return}
+   Object.assign(latest,{kind,name,amount:Math.round(amount*100)/100,category,account,date,updatedAt:new Date().toISOString()});
+  }else createExpectedIncomeRecord({kind,name,amount,category,account,date,status:'pending',source:'manual'});
+  save();modal.remove();expectedIncomeFilter='pending';transactionsView='expected';page='transactions';render(true);toast(editing?'Beklenen işlem güncellendi.':'Beklenen işlem kaydedildi. Bakiye değişmedi.');
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function receiveExpectedIncome(id){
+ const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending')return;
+ const today=localDateISO();
+ if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(record.account))){showAlertCard('Bu gelir için seçilen hesap artık mevcut değil. Önce hesabı güncelle.','Hesap bulunamadı','error');return}
+ const transactionId='expected-income-realized-'+encodeURIComponent(String(record.id));
+ const existing=(data.transactions||[]).find(t=>String(t.expectedIncomeId||'')===String(record.id)||String(t.id)===transactionId);
+ if(existing){record.status='received';record.realizedTransactionId=existing.id;record.receivedAt=record.receivedAt||new Date().toISOString();save();render(true);toast('Bu gelir daha önce gerçekleşmiş olarak kaydedilmiş.');return}
+ const html='<div class="settings-modal expected-income-modal" id="expectedIncomeReceive"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('income')+'</span><div><h3>Gelir hesabına geçti mi?</h3><p>'+esc(record.name||'Beklenen gelir')+' · Beklenen '+money(record.amount)+'</p></div></div><label>Gerçekleşen tutar</label><small class="amount-expression-hint">Örn: 766,55+115+115</small><input id="expectedReceivedAmount" class="field" inputmode="decimal" value="'+esc(String(record.amount))+'"><label>Hesaba geçtiği tarih</label><input id="expectedReceivedDate" type="date" class="field" value="'+today+'" max="'+today+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedReceiveCancel">Vazgeç</button><button type="button" class="primary" id="expectedReceiveConfirm">Geliri kaydet</button></div></div></div>';
+ document.getElementById('expectedIncomeReceive')?.remove();document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('expectedIncomeReceive');
+ document.getElementById('expectedReceiveCancel').onclick=()=>modal.remove();
+ document.getElementById('expectedReceiveConfirm').onclick=()=>{
+  const amount=parseMoneyExpression(document.getElementById('expectedReceivedAmount').value),date=document.getElementById('expectedReceivedDate').value;
+  if(!Number.isFinite(amount)||amount<=0){showAlertCard('Gerçekleşen tutar sıfırdan büyük olmalı.','Geçersiz tutar','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today){showAlertCard('Gerçekleşen gelir için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
+  if((data.transactions||[]).some(t=>String(t.expectedIncomeId||'')===String(record.id)||String(t.id)===transactionId)){showAlertCard('Bu beklenen gelir zaten gerçek bir işleme dönüştürülmüş.','Çift kayıt engellendi','error');return}
+  data.transactions.unshift({id:transactionId,expectedIncomeId:String(record.id),type:'income',name:record.name||'Beklenen gelir',category:record.category||'Diğer',amount:Math.round(amount*100)/100,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:record.account});
+  record.status='received';record.realizedTransactionId=transactionId;record.receivedAmount=Math.round(amount*100)/100;record.receivedDate=date;record.receivedAt=new Date().toISOString();
+  if(record.recurringId!=null){const recurring=(data.recurring||[]).find(r=>String(r.id)===String(record.recurringId));if(recurring){recurring.generatedMonths=Array.isArray(recurring.generatedMonths)?recurring.generatedMonths:[];const month=String(record.recurringMonth||record.date||'').slice(0,7);if(month&&!recurring.generatedMonths.includes(month))recurring.generatedMonths.push(month)}}
+  save();modal.remove();transactionsView='history';filter='income';page='transactions';render(true);toast(money(amount)+' gerçekleşen gelire eklendi.');
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function payExpectedExpense(id){
+ const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending'||record.kind!=='expense')return;
+ if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(record.account))){showAlertCard('Bu gider için seçilen hesap artık mevcut değil. Önce tekrarlayan işlemi veya bekleyen kaydı güncelle.','Hesap bulunamadı','error');return}
+ const transactionId='expected-expense-paid-'+encodeURIComponent(String(record.id));
+ const existing=(data.transactions||[]).find(t=>String(t.expectedExpenseId||'')===String(record.id)||String(t.id)===transactionId);
+ if(existing){record.status='paid';record.realizedTransactionId=existing.id;record.paidAt=record.paidAt||new Date().toISOString();save();render(true);toast('Bu gider daha önce ödenmiş olarak kaydedilmiş.');return}
+ const today=localDateISO();
+ const html='<div class="settings-modal expected-income-modal" id="expectedExpensePay"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('expense')+'</span><div><h3>Ödeme yapıldı mı?</h3><p>'+esc(record.name||'Beklenen gider')+' · Planlanan '+money(record.amount)+'</p></div></div><label>Ödenen tutar</label><small class="amount-expression-hint">Örn: 766,55+115+115</small><input id="expectedPaidAmount" class="field" inputmode="decimal" value="'+esc(String(record.amount))+'"><label>Ödeme tarihi</label><input id="expectedPaidDate" type="date" class="field" value="'+today+'" max="'+today+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedPaidCancel">Vazgeç</button><button type="button" class="primary" id="expectedPaidConfirm">Ödemeyi kaydet</button></div></div></div>';
+ document.getElementById('expectedExpensePay')?.remove();document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('expectedExpensePay');
+ document.getElementById('expectedPaidCancel').onclick=()=>modal.remove();
+ document.getElementById('expectedPaidConfirm').onclick=()=>{
+  const amount=parseMoneyExpression(document.getElementById('expectedPaidAmount').value),date=document.getElementById('expectedPaidDate').value;
+  if(!Number.isFinite(amount)||amount<=0){showAlertCard('Ödenen tutar sıfırdan büyük olmalı.','Geçersiz tutar','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today){showAlertCard('Ödeme için bugün veya daha eski bir tarih seç.','Geçersiz tarih','error');return}
+  if((data.transactions||[]).some(t=>String(t.expectedExpenseId||'')===String(record.id)||String(t.id)===transactionId)){showAlertCard('Bu bekleyen gider zaten gerçek bir işleme dönüştürülmüş.','Çift kayıt engellendi','error');return}
+  const amountRounded=Math.round(amount*100)/100;
+  data.transactions.unshift({id:transactionId,expectedExpenseId:String(record.id),type:'expense',name:record.name||'Gider',category:record.category||'Diğer',amount:-amountRounded,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:record.account,recurringId:record.recurringId});
+  record.status='paid';record.realizedTransactionId=transactionId;record.paidAmount=amountRounded;record.paidDate=date;record.paidAt=new Date().toISOString();
+  if(record.recurringId!=null){const recurring=(data.recurring||[]).find(r=>String(r.id)===String(record.recurringId));if(recurring){recurring.generatedMonths=Array.isArray(recurring.generatedMonths)?recurring.generatedMonths:[];const month=String(record.recurringMonth||record.date||'').slice(0,7);if(month&&!recurring.generatedMonths.includes(month))recurring.generatedMonths.push(month)}}
+  save();modal.remove();transactionsView='history';filter='expense';page='transactions';render(true);toast(money(amountRounded)+' gerçekleşen gider olarak kaydedildi.');
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function deferExpectedIncome(id){
+ const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending')return;
+ const modal=document.createElement('div');modal.className='settings-modal expected-income-modal';
+ modal.innerHTML='<div class="settings-modal-card goal-modal-card"><h3>'+(record.kind==='expense'?'Beklenen gideri ertele':'Beklenen geliri ertele')+'</h3><p>'+esc(record.name||(record.kind==='expense'?'Gider':'Gelir'))+' için yeni ödeme tarihi belirle.</p><label>Yeni tarih</label><input id="expectedDeferDate" type="date" class="field" value="'+esc(record.date||localDateISO())+'" min="'+localDateISO()+'"><div class="expected-income-modal-actions"><button type="button" class="secondary" id="expectedDeferCancel">Vazgeç</button><button type="button" class="primary" id="expectedDeferSave">Ertele</button></div></div>';
+ document.body.appendChild(modal);
+ modal.querySelector('#expectedDeferCancel').onclick=()=>modal.remove();
+ modal.querySelector('#expectedDeferSave').onclick=()=>{const date=modal.querySelector('#expectedDeferDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<localDateISO()){showAlertCard('Bugün veya ileri bir tarih seç.','Geçersiz tarih','error');return}record.date=date;record.deferCount=Number(record.deferCount||0)+1;record.updatedAt=new Date().toISOString();save();modal.remove();render(true);toast(record.kind==='expense'?'Beklenen gider ertelendi.':'Beklenen gelir ertelendi.')};
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function cancelExpectedIncome(id){
+ const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending')return;
+ const modal=document.createElement('div');modal.className='settings-modal';
+ modal.innerHTML='<div class="confirm-card"><div class="confirm-icon">'+sicon('alert')+'</div><h3>Beklenen işlemi iptal et</h3><p>'+esc(record.name||'Beklenen gelir')+' · '+money(record.amount)+' kaydı iptal edilecek. Hesap bakiyen değişmeyecek.</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="expectedCancelNo">Vazgeç</button><button type="button" class="confirm-danger" id="expectedCancelYes">İptal et</button></div></div>';
+ document.body.appendChild(modal);modal.querySelector('#expectedCancelNo').onclick=()=>modal.remove();
+ modal.querySelector('#expectedCancelYes').onclick=()=>{record.status='cancelled';record.cancelledAt=new Date().toISOString();save();modal.remove();render(true);toast(record.kind==='expense'?'Beklenen gider iptal edildi.':'Beklenen gelir iptal edildi.')};
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function recurring(embedded=false){
+ data.recurring=Array.isArray(data.recurring)?data.recurring:[];
+ const records=data.recurring;
+ const activeExpenses=records.filter(r=>r&&r.active!==false&&r.type!=='income');
+ const monthlyTotal=activeExpenses.reduce((sum,r)=>sum+(Number(r.amount)||0),0);
+ const subscriptionCount=activeExpenses.filter(r=>r.recurringKind==='subscription').length;
+ const fixedCount=activeExpenses.filter(r=>r.recurringKind==='fixed').length;
+ const subscriptionRecordsCount=records.filter(r=>r.recurringKind==='subscription').length;
+ const fixedRecordsCount=records.filter(r=>r.recurringKind==='fixed').length;
+ const activeCount=records.filter(r=>r&&r.active!==false).length;
+ const tabs=[['all','Tümü'],['subscription','Abonelikler'],['fixed','Sabit giderler'],['other','Diğer']];
+ const counts={all:records.length,subscription:subscriptionRecordsCount,fixed:fixedRecordsCount,other:records.filter(r=>!['subscription','fixed'].includes(r.recurringKind)).length};
+ const visible=records.filter(r=>recurringView==='all'||(recurringView==='other'?!['subscription','fixed'].includes(r.recurringKind):r.recurringKind===recurringView));
+ const list=visible.length?visible.map(r=>{
+   const amt=Number(r.amount)||0;
+   const cls=r.type==='income'?'income':'expense';
+   const isActive=r.active!==false;
+   const nextPayment=isActive?recurringNextPaymentInfo(r):null;
+   const kind=r.recurringKind==='subscription'?'Abonelik':r.recurringKind==='fixed'?'Sabit gider':'Diğer';
+   const billingDates=[r.statementDay?'Fatura kesim: '+r.statementDay+'. gün':'',r.paymentDueDay?'Son ödeme: '+r.paymentDueDay+'. gün':''].filter(Boolean).join(' · ');
+   return '<div class="recurring-card '+(isActive?'':'recurring-paused')+'" data-recurring-id="'+esc(String(r.id))+'"><span class="rc-icon" aria-hidden="true">'+getCategoryIcon(r.category)+'</span><div class="rc-main"><b>'+esc(r.name||'İşlem')+' <span class="recurring-badge">'+esc(kind)+'</span></b><small>'+esc(r.category||'')+' · Her ayın '+esc(String(r.dayOfMonth||1))+'. günü · '+esc(r.account||'')+'</small>'+(billingDates?'<small class="rc-billing-dates">'+esc(billingDates)+'</small>':'')+'<span class="rc-status '+(isActive?'active':'paused')+'">'+(isActive?'Aktif':'Duraklatıldı')+'</span>'+(isActive?'<span class="rc-next"><b>Sonraki ödeme:</b> '+esc(nextPayment.dateLabel)+' <em>'+esc(nextPayment.countdown)+'</em></span>':'<span class="rc-next paused">Ödeme takvimi duraklatıldı</span>')+'</div><span class="rc-amt '+cls+'">'+(r.type==='income'?'+':'-')+money(Math.abs(amt))+'</span><div class="rc-actions"><button type="button" class="rc-action toggle" data-recurring-toggle="'+esc(String(r.id))+'" aria-label="'+(isActive?'Duraklat':'Etkinleştir')+'" title="'+(isActive?'Duraklat':'Etkinleştir')+'">'+(isActive?sicon('pause'):sicon('play'))+'</button><button type="button" class="rc-action edit" data-recurring-edit="'+esc(String(r.id))+'" aria-label="Düzenle" title="Düzenle">'+sicon('edit')+'</button><button type="button" class="rc-action delete" data-recurring-del="'+esc(String(r.id))+'" aria-label="Sil" title="Sil">'+sicon('trash')+'</button></div></div>';
+ }).join(''):emptyState('calendar',records.length?'Bu grupta kayıt yok':'Tekrarlayan işlem yok',records.length?'Başka bir görünüm seçebilir veya yeni kayıt ekleyebilirsin.':'Maaş, kira ve abonelik gibi düzenli işlemlerini ekle; ödeme günü geldiğinde mevcut sistem otomatik kaydeder.',records.length?null:'Ekle',records.length?null:'id="addRecurringEmpty"');
+ const tabsHtml=tabs.map(([key,label])=>'<button type="button" class="recurring-filter '+(recurringView===key?'active':'')+'" data-recurring-view="'+key+'">'+label+' <span>'+counts[key]+'</span></button>').join('');
+ return (embedded?'':header('Düzenli Ödemeler','profile'))
+  +'<div class="recurring-overview"><div class="recurring-overview-main"><small>Aylık tekrarlayan gider</small><strong>'+money(monthlyTotal)+'</strong><span>Yıllık tahmini: '+money(monthlyTotal*12)+'</span></div><div class="recurring-overview-stats"><div><b>'+activeCount+'</b><small>Aktif kayıt</small></div><div><b>'+subscriptionCount+'</b><small>Abonelik</small></div><div><b>'+fixedCount+'</b><small>Sabit gider</small></div></div></div>'
+  +'<div class="recurring-toolbar"><div class="recurring-filters">'+tabsHtml+'</div><button type="button" class="primary" id="addRecurring">+ Ekle</button></div>'
+  +(records.some(r=>!r.recurringKind)?'<div class="recurring-classify-note">Önceden eklediğin tekrarlayan kayıtlar korunuyor. Abonelik veya sabit gider olarak sınıflandırmak için kaydı düzenleyebilirsin.</div>':'')
+  +list;
+}
+function reminderNextInfo(r){
+ const now=new Date(),base=String(r.date||'').split('-').map(Number);
+ if(base.length!==3||!base[0]||!base[1]||!base[2])return {date:'Tarih seçilmedi',days:0,label:'Tarih gerekli'};
+ let due=new Date(base[0],base[1]-1,base[2],12,0,0);
+ if(r.repeatMonthly){const day=base[2];due=new Date(now.getFullYear(),now.getMonth(),Math.min(day,new Date(now.getFullYear(),now.getMonth()+1,0).getDate()),12);if(due<new Date(now.getFullYear(),now.getMonth(),now.getDate(),0,0,0))due=new Date(now.getFullYear(),now.getMonth()+1,Math.min(day,new Date(now.getFullYear(),now.getMonth()+2,0).getDate()),12)}
+ const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),dueDay=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate()),days=Math.max(0,Math.round((dueDay-today)/86400000));
+ return {date:due.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}),days,label:days===0?'Bugün':days===1?'Yarın':days+' gün kaldı'};
+}
+function reminders(){
+ data.reminders=Array.isArray(data.reminders)?data.reminders:[];
+ const list=data.reminders.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(r=>{
+  const active=r.active!==false,info=reminderNextInfo(r);
+  return '<div class="reminder-card '+(active?'':'paused')+'"><span class="reminder-icon">'+sicon('bell')+'</span><div class="reminder-main"><b>'+esc(r.title||'Ödeme hatırlatması')+'</b><small>'+esc(r.repeatMonthly?'Her ay':'Tek sefer')+' · '+esc(r.time||'09:00')+' · '+(Number(r.daysBefore)===0?'Aynı gün':Number(r.daysBefore)+' gün önce')+'</small><span class="reminder-due">'+(active?'Sonraki tarih: '+esc(info.date)+' · '+esc(info.label):'Duraklatıldı')+(Number(r.amount)>0?' · '+money(r.amount):'')+'</span></div><div class="reminder-actions"><button type="button" class="reminder-action toggle" data-reminder-toggle="'+esc(String(r.id))+'" title="'+(active?'Duraklat':'Etkinleştir')+'">'+(active?sicon('pause'):sicon('play'))+'</button><button type="button" class="reminder-action" data-reminder-edit="'+esc(String(r.id))+'" title="Düzenle">'+sicon('edit')+'</button><button type="button" class="reminder-action delete" data-reminder-del="'+esc(String(r.id))+'" title="Sil">'+sicon('trash')+'</button></div></div>';
+ }).join('');
+ return header('Hatırlatmalar','profile')+'<div class="reminders-intro"><b>Ödeme ve özel günlerini unutma.</b><span>Android APK içinde yerel zamanlayıcı hatırlatmaları uygulama kapalıyken de kontrol eder. Web/PWA sürümünde arka plan bildirimi için ayrıca Push servisi gerekir.</span></div><button type="button" class="primary reminders-add" id="addReminder">+ Hatırlatma Ekle</button>'+(list||emptyState('bell','Henüz hatırlatma yok','Fatura, kira veya önemli ödeme tarihlerini ekleyebilirsin.','Hatırlatma Ekle','id="addReminderEmpty"'));
+}
+function showReminderEditor(existing){
+ const editing=!!(existing&&existing.id!==undefined&&existing.id!==null),r=editing?existing:{};
+ const today=localDateISO(),html='<div class="settings-modal" id="reminderEditor"><div class="settings-modal-card reminder-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('bell')+'</span><div><h3>'+(editing?'Hatırlatmayı düzenle':'Hatırlatma ekle')+'</h3><p>Ödeme tarihini ve bildirim zamanını belirle.</p></div></div><label>Hatırlatma adı</label><input id="reminderTitle" class="field" maxlength="70" placeholder="Örn. Elektrik faturası" value="'+esc(r.title||'')+'"><label>Ödeme tarihi</label><input id="reminderDate" type="date" class="field" value="'+esc(r.date||today)+'"><label>Tutar (isteğe bağlı)</label><input id="reminderAmount" inputmode="decimal" class="field" placeholder="0" value="'+(Number(r.amount)>0?esc(String(r.amount)):'')+'"><label>Kaç gün önce bildirilsin?</label><select id="reminderDays" class="field"><option value="0" '+(Number(r.daysBefore)===0?'selected':'')+'>Aynı gün</option><option value="1" '+(Number(r.daysBefore??1)===1?'selected':'')+'>1 gün önce</option><option value="3" '+(Number(r.daysBefore)===3?'selected':'')+'>3 gün önce</option><option value="7" '+(Number(r.daysBefore)===7?'selected':'')+'>7 gün önce</option></select><label>Bildirim saati</label><input id="reminderTime" type="time" class="field" value="'+esc(r.time||'09:00')+'"><label class="reminder-check"><input type="checkbox" id="reminderMonthly" '+(r.repeatMonthly?'checked':'')+'> Her ay tekrarla</label><label>Açıklama (isteğe bağlı)</label><input id="reminderNote" class="field" maxlength="120" placeholder="Not ekle" value="'+esc(r.note||'')+'"><div class="pin-actions"><button type="button" class="pin-cancel" id="reminderCancel">Vazgeç</button><button type="button" class="pin-primary" id="reminderSave">Kaydet</button></div></div></div>';
+ document.getElementById('reminderEditor')?.remove();document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('reminderEditor');
+ document.getElementById('reminderCancel').onclick=()=>modal.remove();
+ document.getElementById('reminderSave').onclick=()=>{
+  const title=document.getElementById('reminderTitle').value.trim(),date=document.getElementById('reminderDate').value,amountRaw=document.getElementById('reminderAmount').value.trim(),amount=amountRaw?Number(amountRaw.replace(',','.')):0;
+  if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(date)){showAlertCard('Hatırlatma adı ve geçerli tarih gir.','Bilgi eksik','error');return}
+  if(amountRaw&&(!Number.isFinite(amount)||amount<0)){showAlertCard('Geçerli tutar gir.','Tutar geçersiz','error');return}
+  const item={id:editing?r.id:'rem-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title,date,amount,daysBefore:Number(document.getElementById('reminderDays').value),time:document.getElementById('reminderTime').value||'09:00',repeatMonthly:document.getElementById('reminderMonthly').checked,note:document.getElementById('reminderNote').value.trim(),active:editing?r.active!==false:true};
+  data.reminders=Array.isArray(data.reminders)?data.reminders:[];
+  if(editing){const i=data.reminders.findIndex(x=>String(x.id)===String(r.id));if(i>=0)data.reminders[i]=item;else data.reminders.push(item)}else data.reminders.push(item);
+  save();modal.remove();page='reminders';render(true);toast(editing?'Hatırlatma güncellendi.':'Hatırlatma eklendi.');
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+
+function cloudStatusInfo(s){const en=data.settings.language==='en';const map=en?{notConfigured:['Configuration required','warn'],signedOut:['Signed out','warn'],offline:['Offline','warn'],syncing:['Syncing…','warn'],synced:['Synced','ok'],queued:['Queued','warn'],confirmation:['Email confirmation required','warn'],error:['Connection issue','err']}:{notConfigured:['Yapılandırma bekleniyor','warn'],signedOut:['Oturum kapalı','warn'],offline:['Çevrimdışı','warn'],syncing:['Eşitleniyor…','warn'],synced:['Eşitlendi','ok'],queued:['Sırada bekliyor','warn'],confirmation:['E-posta doğrulaması gerekli','warn'],error:['Bağlantı sorunu','err']};return map[s&&s.state]||[en?'Checking status':'Durum kontrol ediliyor','warn']}
+function cloudSettings(){const s=window.DengeCloud?window.DengeCloud.getStatus():{state:'notConfigured',message:data.settings.language==='en'?'Cloud module could not be loaded.':'Bulut modülü yüklenemedi.',configured:false};const [label,cls]=cloudStatusInfo(s);const signed=!!s.userId;return '<section class="cloud-panel" id="cloudPanel"><div class="cloud-panel-head"><div class="cloud-panel-title"><span>'+sicon('cloud')+'</span><b>Denge Cloud</b></div><span class="cloud-state '+cls+'" id="cloudStatePill">'+esc(label)+'</span></div><p id="cloudMessage">'+esc(s.message||'Telefon ve bilgisayarındaki kayıtları ortak hesapta eşitle.')+'</p><div class="cloud-user" id="cloudUserEmail"'+(signed?'':' hidden')+'>'+esc(s.userEmail||'')+'</div><div class="cloud-actions"><button type="button" class="primary-cloud" id="cloudAuthOpen"'+(signed?' hidden':'')+'>E-posta ile giriş / kayıt</button><button type="button" id="cloudSyncNow"'+(signed?'':' hidden')+'>Şimdi eşitle</button><button type="button" class="danger-cloud" id="cloudSignOut"'+(signed?'':' hidden')+'>Oturumu kapat</button></div><p style="margin-top:10px;font-size:10px" id="cloudLastSync">'+(s.lastSyncAt?'Son eşitleme: '+esc(new Date(s.lastSyncAt).toLocaleString(data.settings.language==='en'?'en-US':'tr-TR')):'')+'</p></section>'}
+function isNativeAndroidBridge(){return !!(window.AndroidBridge&&typeof AndroidBridge.isNativeAndroid==='function'&&AndroidBridge.isNativeAndroid())}
+function isNativeBiometricAvailable(){
+ if(!isNativeAndroidBridge()||typeof AndroidBridge.isBiometricAvailable!=='function')return false;
+ try{return AndroidBridge.isBiometricAvailable()}catch(e){return false}
+}
+window.__dengeAndroidBiometricResult=function(success,message){
+ const modal=document.getElementById('pinLockModal');
+ if(!modal)return;
+ if(success){
+   appLocked=false;setPinGateVisible(false);modal.remove();
+   if(window.__dengeMaybeShowCloudAuth)setTimeout(window.__dengeMaybeShowCloudAuth,120);
+ }else if(message){
+   const err=document.getElementById('unlockErr');if(err)err.textContent=message;
+ }
+};
+function sendFinanceNotification(title,body,tag){
+ if(!data.settings.notifications)return false;
+ try{
+  if(isNativeAndroidBridge()&&typeof AndroidBridge.showTaggedLocalNotification==='function'){AndroidBridge.showTaggedLocalNotification(String(tag||'denge-finance'),String(title||'Denge'),String(body||''));return true}
+  if(isNativeAndroidBridge()&&typeof AndroidBridge.showLocalNotification==='function'){AndroidBridge.showLocalNotification(String(title||'Denge'),String(body||''));return true}
+  if(typeof Notification!=='undefined'&&Notification.permission==='granted'){
+   if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:tag||'denge-finance'})).catch(()=>new Notification(title,{body,tag:tag||'denge-finance'}));
+   else new Notification(title,{body,tag:tag||'denge-finance'});
+   return true;
+  }
+ }catch(e){console.warn('Denge bildirimi gösterilemedi:',e)}
+ return false;
+}
+function clearExpectedIncomeAlertState(id){
+ try{
+  const key='denge-expected-income-alerts-v1',sent=JSON.parse(localStorage.getItem(key)||'{}')||{};
+  Object.keys(sent).forEach(item=>{if(item.startsWith(String(id)+'|'))delete sent[item]});
+  localStorage.setItem(key,JSON.stringify(sent));
+ }catch(_){}
+}
+function checkExpectedIncomeAlerts(){
+ if(!data||!data.settings||!data.settings.notifications||!notificationPermissionGranted())return;
+ const today=localDateISO(),todayDate=new Date(today+'T00:00:00');
+ let sent={};try{sent=JSON.parse(localStorage.getItem('denge-expected-income-alerts-v1')||'{}')||{}}catch(_){}
+ let changed=false;
+ (data.expectedIncomes||[]).filter(x=>x&&x.status==='pending').forEach(record=>{
+  const date=String(record.date||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+  const due=new Date(date+'T00:00:00'),days=Math.round((due-todayDate)/86400000);
+  const state=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
+  if(!state)return;
+  const key=String(record.id)+'|'+date+'|'+state;if(sent[key])return;
+  const amount=new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(record.amount)||0);
+  const title=state==='overdue'?'Beklenen gelir gecikti':state==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın';
+  const body=(record.name||'Beklenen gelir')+' · '+amount+' · '+(state==='overdue'?'Ödeme tarihini kontrol et.':(record.account||'Hesabını kontrol et.'));
+  if(sendFinanceNotification(title,body,'expected-income-'+encodeURIComponent(key))){sent[key]=true;changed=true}
+ });
+ if(changed){try{localStorage.setItem('denge-expected-income-alerts-v1',JSON.stringify(sent))}catch(_){}}
+}
+function syncNativeFinanceSchedule(){
+ if(!isNativeAndroidBridge()||typeof AndroidBridge.syncFinanceReminderSchedule!=='function')return;
+ const enabled=!!(data.settings.notifications&&notificationPermissionGranted());
+ const dateNow=new Date(),budgetMonthKey=dateNow.getFullYear()+'-'+String(dateNow.getMonth()+1).padStart(2,'0'),spentByCategory={},fmtMoney=value=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(value)||0);
+ (data.transactions||[]).forEach(t=>{if(String(t.date||'').slice(0,7)!==budgetMonthKey||t.type==='transfer'||t.type==='debt')return;const amount=Number(t.amount)||0;if(amount<0){const category=String(t.category||'Diğer');spentByCategory[category]=(spentByCategory[category]||0)+Math.abs(amount)}});
+ const payload={
+  enabled,
+  recurringReminders:data.settings.recurringReminders!==false,
+  recurringReminderDays:Number(data.settings.recurringReminderDays??1),
+  recurringReminderTime:data.settings.recurringReminderTime||'09:00',
+  debtDueReminders:data.settings.debtDueReminders!==false,
+  debtReminderDays:Number(data.settings.debtReminderDays??3),
+  noSpendReminder:!!data.settings.noSpendReminder,
+  noSpendReminderTime:data.settings.noSpendReminderTime||'20:00',
+  budgetMonth:budgetMonthKey,
+  budgetAlert80:data.settings.budgetAlert80!==false,
+  budgetAlert100:data.settings.budgetAlert100!==false,
+  budgets:Object.entries(data.budgets||{}).map(([category,limit])=>({category,limit:Number(limit)||0,spent:Number(spentByCategory[category]||0),spentLabel:fmtMoney(spentByCategory[category]||0),limitLabel:fmtMoney(limit)})),
+  reminders:(data.reminders||[]).filter(r=>r&&r.active!==false).map(r=>({id:String(r.id),title:String(r.title||'Ödeme hatırlatması'),date:String(r.date||''),amount:Number(r.amount)||0,amountLabel:Number(r.amount)>0?fmtMoney(r.amount):'',daysBefore:Number(r.daysBefore)||0,time:String(r.time||'09:00'),repeatMonthly:!!r.repeatMonthly,note:String(r.note||'')})),
+  recurring:(data.recurring||[]).filter(r=>r&&r.active!==false).map(r=>({id:String(r.id),title:String(r.name||'Tekrarlayan ödeme'),amount:Number(r.amount)||0,amountLabel:fmtMoney(r.amount),type:String(r.type||'expense'),dayOfMonth:normalizeRecurringDay(r.dayOfMonth,1),statementDay:optionalRecurringDayValue(r.statementDay),paymentDueDay:optionalRecurringDayValue(r.paymentDueDay)}))
+ };
+ try{AndroidBridge.syncFinanceReminderSchedule(JSON.stringify(payload))}catch(e){console.warn('Android hatırlatma takvimi aktarılamadı:',e)}
+}
+function checkBudgetThresholdAlerts(){
+ if(!data.settings.notifications||!notificationPermissionGranted())return;
+ // Native APK uses its persistent scheduler; debt reminders are included in its payload.
+ if(isNativeAndroidBridge()&&typeof AndroidBridge.syncFinanceReminderSchedule==='function')return;
+ const now=new Date(),today=localDateISO(),month=today.slice(0,7),spent={},format=value=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(value)||0);
+ (data.transactions||[]).forEach(t=>{
+  if(String(t.date||'').slice(0,7)!==month||t.type==='transfer'||t.type==='debt')return;
+  const amount=Number(t.amount)||0;if(amount<0){const category=String(t.category||'Diğer');spent[category]=(spent[category]||0)+Math.abs(amount)}
+ });
+ let budgetSent={};try{budgetSent=JSON.parse(localStorage.getItem('denge-budget-alert-state-v1')||'{}')||{}}catch(_){}
+ let budgetChanged=false;
+ Object.entries(data.budgets||{}).forEach(([category,limitValue])=>{
+  const limit=Number(limitValue)||0;if(limit<=0)return;
+  const pct=(spent[category]||0)/limit*100,keyBase=month+'|'+category+'|';
+  if(pct>=100&&data.settings.budgetAlert100!==false){
+   if(data.settings.budgetAlert80!==false)budgetSent[keyBase+'80']=true;
+   if(!budgetSent[keyBase+'100']){
+    const sent=sendFinanceNotification('Bütçe aşıldı: '+category,format(spent[category]||0)+' / '+format(limit)+' harcandı.','budget-'+month+'-'+category+'-100');
+    if(sent)budgetSent[keyBase+'100']=true;budgetChanged=budgetChanged||sent;
+   }
+  }else if(pct>=80&&data.settings.budgetAlert80!==false&&!budgetSent[keyBase+'80']){
+   const sent=sendFinanceNotification('Bütçe limitine yaklaşıyor: '+category,format(spent[category]||0)+' / '+format(limit)+' harcandı.','budget-'+month+'-'+category+'-80');
+   if(sent)budgetSent[keyBase+'80']=true;budgetChanged=budgetChanged||sent;
+  }
+ });
+ if(budgetChanged){try{localStorage.setItem('denge-budget-alert-state-v1',JSON.stringify(budgetSent))}catch(_){}}
+ if(data.settings.debtDueReminders!==false){
+  let dueSent={};try{dueSent=JSON.parse(localStorage.getItem('denge-debt-due-alert-state-v1')||'{}')||{}}catch(_){}
+  let dueChanged=false;const todayDate=new Date(today+'T00:00:00');
+  (data.debts||[]).filter(d=>d&&d.status!=='closed'&&d.dueDate&&debtOutstanding(d)>0).forEach(debt=>{
+   const dueDate=new Date(String(debt.dueDate).slice(0,10)+'T00:00:00');if(Number.isNaN(dueDate.getTime()))return;
+   const daysUntil=Math.round((dueDate-todayDate)/86400000),lead=Math.max(0,Number(debt.reminderDays??data.settings.debtReminderDays??3));
+   if(daysUntil>lead)return;
+   const phase=daysUntil<0?'overdue':'due',key=String(debt.id)+'|'+String(debt.dueDate)+'|'+phase;
+   if(dueSent[key])return;
+   const title=phase==='overdue'?'Borç / alacak vadesi geçti':'Borç / alacak vadesi yaklaşıyor';
+   const body=(debt.person||'Kişi')+' · '+(debtDirectionOf(debt)==='payable'?'Ödenecek ':'Tahsil edilecek ')+format(debtOutstanding(debt))+(phase==='overdue'?' · Vade '+Math.abs(daysUntil)+' gün geçti':' · Vade '+(daysUntil===0?'bugün':daysUntil+' gün sonra'));
+   const sent=sendFinanceNotification(title,body,'debt-due-'+debt.id+'-'+phase);
+   if(sent){dueSent[key]=true;dueChanged=true}
+  });
+  if(dueChanged){try{localStorage.setItem('denge-debt-due-alert-state-v1',JSON.stringify(dueSent))}catch(_){}}
+ }
+ if(data.settings.noSpendReminder){
+  const raw=String(data.settings.noSpendReminderTime||'20:00'),parts=/^(\d{2}):(\d{2})$/.exec(raw);
+  const reached=parts&& (now.getHours()*60+now.getMinutes()>=Number(parts[1])*60+Number(parts[2]));
+  const spentToday=(data.transactions||[]).some(t=>String(t.date||'').slice(0,10)===today&&t.type==='expense'&&Number(t.amount||0)<0);
+  if(reached&&!spentToday){
+   let last='';try{last=localStorage.getItem('denge-soft-nospend-v1')||''}catch(_){}
+   if(last!==today){
+    const sent=sendFinanceNotification('Bugün harcama kaydı yok','Bugün için gider kaydı görünmüyor. Bu yalnızca nazik bir hatırlatmadır.','no-spend-'+today);
+    if(sent){try{localStorage.setItem('denge-soft-nospend-v1',today)}catch(_){}}
+   }
+  }
+ }
+}
+function notificationPermissionGranted(){
+ if(isNativeAndroidBridge()&&typeof AndroidBridge.hasNotificationPermission==='function'){try{return AndroidBridge.hasNotificationPermission()}catch(e){return false}}
+ return typeof Notification!=='undefined'&&Notification.permission==='granted';
+}
+function notificationStatusLabel(){
+ if(isNativeAndroidBridge()){
+   if(!notificationPermissionGranted())return 'Android cihaz bildirim izni gerekli';
+   return data.settings.notifications?'Android bildirimi etkin':'İzin verildi, kapalı';
+ }
+ if(typeof Notification==='undefined')return 'Bu uygulama ortamında desteklenmiyor';
+ if(Notification.permission==='granted')return data.settings.notifications?'İzin verildi':'İzin var, kapalı';
+ if(Notification.permission==='denied')return 'Tarayıcı ayarlarından izin ver';
+ return 'Açmak için cihaz izni gerekir';
+}
+window.__dengeAndroidNotificationPermissionResult=function(granted){
+ if(granted){
+   data.settings.notifications=true;save();render();toast('Android bildirim izni etkinleştirildi.');
+   try{if(window.AndroidBridge&&AndroidBridge.showLocalNotification)AndroidBridge.showLocalNotification('Denge bildirimleri etkin','Bildirim izni başarıyla açıldı.')}
+   catch(e){console.warn('Denge test bildirimi gösterilemedi:',e)}
+ }else{
+   data.settings.notifications=false;save();render();
+   showAlertCard('Android bildirim izni verilmedi. Telefon Ayarları > Uygulamalar > Denge > Bildirimler bölümünden izni açabilirsin.','Bildirim izni gerekli','error');
+ }
+};
+async function setNotificationsEnabled(enabled){
+ if(!enabled){data.settings.notifications=false;save();render();toast('Bildirimler kapatıldı.');return}
+ if(isNativeAndroidBridge()&&typeof AndroidBridge.requestNotificationPermission==='function'){
+   if(notificationPermissionGranted()){data.settings.notifications=true;save();render();toast('Android bildirimleri zaten etkin.');return}
+   try{AndroidBridge.requestNotificationPermission();toast('Android bildirim izni isteniyor…')}
+   catch(e){showAlertCard('Android bildirim izni istenemedi. Uygulama ayarlarından bildirim iznini kontrol et.','Bildirimler açılamadı','error')}
+   return;
+ }
+ if(typeof Notification==='undefined'){
+   data.settings.notifications=false;save();render();
+   showAlertCard('Bu uygulama ortamı bildirim iznini desteklemiyor.','Bildirim desteklenmiyor','error');return;
+ }
+ let permission=Notification.permission;
+ if(permission==='default'){try{permission=await Notification.requestPermission()}catch(e){permission='denied'}}
+ if(permission==='granted'){data.settings.notifications=true;save();render();toast('Bildirim izni etkinleştirildi.')}
+ else{data.settings.notifications=false;save();render();showAlertCard(permission==='denied'?'Bildirim izni reddedildi. Cihaz veya tarayıcı ayarlarından Denge için bildirimlere izin ver.':'Bildirim izni alınamadı.','Bildirimler açılamadı','error')}
+}
+function settings(){
+ return header('Ayarlar','profile')+cloudSettings()
+ +'<div class="settings-section-label">Görünüm</div><div class="setting-group">'
+ +'<button class="setting" id="theme"><span class="setleft"><span class="seticon">'+sicon('moon')+'</span><b>Tema</b></span><span class="setright">'+esc(data.settings.theme||'Açık')+' ›</span></button>'
+ +'<button class="setting" id="appLanguage"><span class="setleft"><span class="seticon">'+sicon('globe')+'</span><b>Dil</b></span><span class="setright">'+(data.settings.language==='en'?'English':'Türkçe')+' ›</span></button></div>'
+ +'<div class="settings-section-label">Bildirimler</div><div class="setting-group">'
+ +'<button class="setting" id="notify"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Bildirimler</b><small class="setting-sub" id="notificationStatus">'+notificationStatusLabel()+'</small></span></span><span class="switch '+(data.settings.notifications&&notificationPermissionGranted()?'on':'')+'"><i></i></span></button></div>'
+ +'<div class="setting-group budget-notifications-group"><button type="button" class="budget-notifications-toggle" id="budgetNotificationsToggle" aria-expanded="false" aria-controls="budgetNotificationsPanel"><b>Bütçe ve ödeme uyarıları</b><svg class="budget-notifications-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="budget-notifications-panel" id="budgetNotificationsPanel" hidden>'
+ +'<button class="setting" id="budgetAlert80"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span class="budget-setting-copy"><b>%80 uyarısı</b><small class="setting-sub">Bütçe limitine yaklaşınca</small></span></span><span class="switch '+(data.settings.budgetAlert80!==false?'on':'')+'"><i></i></span></button>'
+ +'<button class="setting" id="budgetAlert100"><span class="setleft"><span class="seticon">'+sicon('alert')+'</span><span class="budget-setting-copy"><b>%100 bütçe aşımı</b><small class="setting-sub">Kategori bütçesi aşıldığında</small></span></span><span class="switch '+(data.settings.budgetAlert100!==false?'on':'')+'"><i></i></span></button>'
+ +'<button class="setting" id="recurringReminders"><span class="setleft"><span class="seticon">'+sicon('calendar')+'</span><span class="budget-setting-copy"><b>Tekrarlayan ödeme hatırlatmaları</b><small class="setting-sub">Ödeme gününden önce bildirim</small></span></span><span class="switch '+(data.settings.recurringReminders!==false?'on':'')+'"><i></i></span></button>'
+ +'<div class="reminder-preferences"><label for="recurringReminderDays">Ödeme öncesi (tekrarlayan işlemler)</label><select id="recurringReminderDays" class="field"><option value="0" '+(Number(data.settings.recurringReminderDays)===0?'selected':'')+'>Ödeme günü</option><option value="1" '+(Number(data.settings.recurringReminderDays??1)===1?'selected':'')+'>1 gün önce</option><option value="3" '+(Number(data.settings.recurringReminderDays)===3?'selected':'')+'>3 gün önce</option><option value="7" '+(Number(data.settings.recurringReminderDays)===7?'selected':'')+'>7 gün önce</option></select><label for="recurringReminderTime">Tekrarlayan ödeme bildirimi saati</label><input id="recurringReminderTime" type="time" class="field" value="'+esc(data.settings.recurringReminderTime||'09:00')+'"><button type="button" class="setting" id="debtDueReminders"><span class="setleft"><span class="seticon">'+sicon('debt')+'</span><span><b>Borç / alacak vade uyarıları</b><small class="setting-sub">Kişi bazlı vade tarihinden önce</small></span></span><span class="switch '+(data.settings.debtDueReminders!==false?'on':'')+'"><i></i></span></button><label for="debtReminderDays">Vade öncesi hatırlatma</label><select id="debtReminderDays" class="field"><option value="0" '+(Number(data.settings.debtReminderDays??3)===0?'selected':'')+'>Vade günü</option><option value="1" '+(Number(data.settings.debtReminderDays??3)===1?'selected':'')+'>1 gün önce</option><option value="3" '+(Number(data.settings.debtReminderDays??3)===3?'selected':'')+'>3 gün önce</option><option value="7" '+(Number(data.settings.debtReminderDays??3)===7?'selected':'')+'>7 gün önce</option></select><button type="button" class="setting" id="noSpendReminder"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Günlük nazik harcama hatırlatması</b><small class="setting-sub">O gün gider kaydı yoksa</small></span></span><span class="switch '+(data.settings.noSpendReminder?'on':'')+'"><i></i></span></button><label for="noSpendReminderTime">Nazik hatırlatma saati</label><input id="noSpendReminderTime" type="time" class="field" value="'+esc(data.settings.noSpendReminderTime||'20:00')+'"></div></div></div>'
+ +'<div class="settings-section-label">Finans tercihleri</div><div class="setting-group"><button class="setting" id="currency"><span class="setleft"><span class="seticon">'+sicon('currency')+'</span><b>Para birimi</b></span><span class="setright">'+esc(data.settings.currency||'TRY')+' ›</span></button></div>'
+ +'<div class="settings-section-label">Güvenlik</div><div class="setting-group"><button class="setting" id="security"><span class="setleft"><span class="seticon">'+sicon('shield')+'</span><b>Güvenlik kilidi</b></span><span class="switch '+(data.settings.security?'on':'')+'"><i></i></span></button></div>'
+ +'<div class="settings-section-label">Veri yönetimi</div><div class="setting-group"><button class="setting" id="exportData"><span class="setleft"><span class="seticon">'+sicon('export')+'</span><span><b>CSV / Excel dışa aktar</b><small class="setting-sub">İşlemler, hesaplar, bütçeler ve diğer tablolar</small></span></span><span class="setright">›</span></button></div>'
+ +'<div class="setting-group"><div class="backup-row"><button class="setting" id="backup"><span class="setleft"><span class="seticon">'+sicon('cloud')+'</span><b>Yedekle</b></span></button><button class="setting" id="restore"><span class="setleft"><span class="seticon">'+sicon('cloud')+'</span><b>Yedek yükle</b></span></button></div><div class="settings-note">Yedek dosyası JSON olarak dışa/içe aktarılır.</div></div>'
+ +'<div class="setting-group"><button class="setting danger-setting" id="clearData"><span class="setleft"><span class="seticon">'+sicon('trash')+'</span><b>Veri temizle</b></span><span class="setright">›</span></button></div>'
+ +'<div class="settings-section-label">Uygulama bilgisi</div><div class="setting-group"><button class="setting" data-nav="about"><span class="setleft"><span class="seticon">'+sicon('info')+'</span><b>Denge hakkında</b></span><span class="setright">›</span></button></div><input id="restoreFile" type="file" accept="application/json,.json" hidden>';
+}
+
+function updateCloudPanel(supplied){const s=supplied||(window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null);if(!s)return;const pill=document.getElementById('cloudStatePill'),msg=document.getElementById('cloudMessage'),email=document.getElementById('cloudUserEmail'),auth=document.getElementById('cloudAuthOpen'),sync=document.getElementById('cloudSyncNow'),out=document.getElementById('cloudSignOut'),last=document.getElementById('cloudLastSync');const [label,cls]=cloudStatusInfo(s);if(pill){pill.textContent=label;pill.className='cloud-state '+cls}if(msg)msg.textContent=s.message||'';if(email){email.textContent=s.userEmail||'';email.hidden=!s.userId}if(auth)auth.hidden=!!s.userId;if(sync)sync.hidden=!s.userId;if(out)out.hidden=!s.userId;if(last)last.textContent=s.lastSyncAt?appText('Son eşitleme:')+' '+new Date(s.lastSyncAt).toLocaleString(data.settings.language==='en'?'en-US':'tr-TR'):(s.pending?appText('Bekleyen değişiklikler cihazda saklanıyor.'):'')}
+function showCloudAuthModal(initialMode='login'){
+ const status=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+ if(!status||!status.configured){showAlertCard('Supabase bağlantı ayarı yüklenemedi. Lütfen sayfayı yenile.','Denge Cloud','error');return}
+ let mandatoryAuth=false;
+ try{mandatoryAuth=localStorage.getItem('denge-cloud-logout-lock-v1')==='1'}catch(_){}
+ const setAppGate=locked=>{
+  const appRoot=document.getElementById('app');
+  if(appRoot){appRoot.inert=!!locked;appRoot.setAttribute('aria-hidden',locked?'true':'false');appRoot.style.pointerEvents=locked?'none':''}
+ };
+ setAppGate(mandatoryAuth);
+ if(document.getElementById('cloudAuthModal'))return;
+ const overlay=document.createElement('div');
+ overlay.id='cloudAuthModal';
+ overlay.className='settings-modal cloud-auth-overlay';
+ overlay.innerHTML=`
+  <section class="cloud-modal-card cloud-auth-card" role="dialog" aria-modal="true" aria-labelledby="cloudAuthTitle">
+   <button type="button" class="cloud-auth-close" id="cloudAuthClose" aria-label="Kapat" ${mandatoryAuth?'hidden':''}>×</button>
+   <div class="cloud-auth-emblem"><img src="./assets/brand/denge-lotus-192.png" alt="Denge"><span class="cloud-auth-lock"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span></div>
+   <div class="cloud-auth-brand">DENGE CLOUD</div>
+   <h2 id="cloudAuthTitle">${mandatoryAuth?'Yeniden giriş yap':'Tekrar hoş geldin'}</h2>
+   <p class="cloud-auth-intro" id="cloudAuthIntro">${mandatoryAuth?'Oturum kapatıldı. Finansal verilerine devam etmek için yeniden giriş yap.':'Telefonunda ve bilgisayarında aynı finans hesabını kullan.'}</p>
+   <form class="cloud-auth-form" id="cloudAuthForm" novalidate>
+    <div class="cloud-field" id="cloudNameWrap" hidden><label for="cloudName">Adın / kullanıcı adın</label><input id="cloudName" type="text" autocomplete="name" placeholder="Adını yaz"></div>
+    <div class="cloud-field"><label for="cloudEmail">E-posta adresi</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="ornek@eposta.com" required></div>
+    <div class="cloud-field"><label for="cloudPassword">Şifre</label><div class="cloud-password-wrap"><input id="cloudPassword" type="password" autocomplete="current-password" minlength="8" placeholder="En az 8 karakter" required><button type="button" class="cloud-eye-toggle" data-password-toggle="cloudPassword" aria-label="Şifreyi göster" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+    <div class="cloud-field" id="cloudConfirmWrap" hidden><label for="cloudPasswordConfirm">Şifreyi tekrar gir</label><div class="cloud-password-wrap"><input id="cloudPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Şifreni yeniden yaz"><button type="button" class="cloud-eye-toggle" data-password-toggle="cloudPasswordConfirm" aria-label="Şifreyi göster" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+    <div class="cloud-auth-remember" id="cloudRememberWrap"><label><input id="cloudRemember" type="checkbox" checked> Beni hatırla</label><button type="button" class="cloud-auth-link" id="cloudForgot">Şifremi unuttum?</button></div>
+    <div class="cloud-auth-error" id="cloudAuthError" role="alert" aria-live="polite"></div>
+    <button type="submit" class="cloud-auth-submit" id="cloudSubmitBtn">GİRİŞ YAP</button>
+   </form>
+   <div class="cloud-auth-success" id="cloudAuthSuccess" hidden></div>
+   <div class="cloud-auth-switch" id="cloudModeSwitch"></div>
+   <button type="button" class="cloud-auth-offline" id="cloudAuthOffline" ${mandatoryAuth?'hidden':''}>Şimdilik çevrimdışı devam et</button>
+  </section>`;
+ document.body.appendChild(overlay);
+ let mode=initialMode==='signup'?'signup':'login';
+ let busy=false;
+ const form=overlay.querySelector('#cloudAuthForm');
+ const nameWrap=overlay.querySelector('#cloudNameWrap');
+ const confirmWrap=overlay.querySelector('#cloudConfirmWrap');
+ const rememberWrap=overlay.querySelector('#cloudRememberWrap');
+ const success=overlay.querySelector('#cloudAuthSuccess');
+ const error=overlay.querySelector('#cloudAuthError');
+ const submit=overlay.querySelector('#cloudSubmitBtn');
+ const switchLine=overlay.querySelector('#cloudModeSwitch');
+ const title=overlay.querySelector('#cloudAuthTitle');
+ const intro=overlay.querySelector('#cloudAuthIntro');
+ const email=overlay.querySelector('#cloudEmail');
+ const password=overlay.querySelector('#cloudPassword');
+ const passwordConfirm=overlay.querySelector('#cloudPasswordConfirm');
+ const name=overlay.querySelector('#cloudName');
+ const remember=overlay.querySelector('#cloudRemember');
+ const eyeOn='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+ const eyeOff='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A11.6 11.6 0 0 1 12 5c6.4 0 10 7 10 7a14.6 14.6 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/></svg>';
+ overlay.querySelectorAll('[data-password-toggle]').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const input=overlay.querySelector('#'+button.dataset.passwordToggle);
+   if(!input)return;
+   const reveal=input.type==='password';
+   input.type=reveal?'text':'password';
+   button.innerHTML=reveal?eyeOff:eyeOn;
+   button.setAttribute('aria-label',reveal?'Şifreyi gizle':'Şifreyi göster');
+   button.setAttribute('aria-pressed',String(reveal));
+   input.focus();
+  });
+ });
+ const close=()=>{
+  const current=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+  if(mandatoryAuth&&!(current&&current.userId))return;
+  window.__dengeCloudAuthDismissed=true;
+  overlay.remove();
+  setAppGate(false);
+ };
+ const closeButton=overlay.querySelector('#cloudAuthClose');
+ const offlineButton=overlay.querySelector('#cloudAuthOffline');
+ if(closeButton)closeButton.onclick=close;
+ if(offlineButton)offlineButton.onclick=close;
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'&&!mandatoryAuth)close()});
+ function setMode(next){
+  mode=next;
+  form.hidden=false;
+  success.hidden=true;
+  nameWrap.hidden=mode!=='signup';
+  confirmWrap.hidden=mode!=='signup';
+  rememberWrap.hidden=mode==='signup';
+  title.textContent=mode==='signup'?'Yeni hesap oluştur':'Tekrar hoş geldin';
+  intro.textContent=mode==='signup'?'Denge hesabını oluştur; telefon ve bilgisayarında aynı kayıtları kullan.':'Telefonunda ve bilgisayarında aynı finans hesabını kullan.';
+  password.autocomplete=mode==='signup'?'new-password':'current-password';
+  submit.textContent=mode==='signup'?'HESAP OLUŞTUR':'GİRİŞ YAP';
+  submit.disabled=false;
+  error.textContent='';
+  error.className='cloud-auth-error';
+  switchLine.innerHTML=mode==='signup'?'Zaten hesabın var mı? <button type="button" id="cloudModeSwitchButton">Giriş yap</button>':'Hesabın yok mu? <button type="button" id="cloudModeSwitchButton">Hesap oluştur</button>';
+  switchLine.querySelector('#cloudModeSwitchButton').onclick=()=>setMode(mode==='login'?'signup':'login');
+  if(mode==='login')email.focus();else name.focus();
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(busy)return;
+  const mail=email.value.trim();
+  const pw=password.value;
+  if(!mail||!/^\S+@\S+\.\S+$/.test(mail)){error.textContent='Geçerli bir e-posta adresi gir.';email.focus();return}
+  if(pw.length<8){error.textContent='Şifre en az 8 karakter olmalı.';password.focus();return}
+  const userName=name.value.trim();
+  if(mode==='signup'){
+   if(!userName){error.textContent='Adını veya kullanıcı adını gir.';name.focus();return}
+   if(passwordConfirm.value!==pw){error.textContent='Şifreler birbiriyle eşleşmiyor.';passwordConfirm.focus();return}
+  }
+  busy=true;submit.disabled=true;submit.textContent=mode==='signup'?'HESAP OLUŞTURULUYOR…':'GİRİŞ YAPILIYOR…';error.textContent='';
+  try{
+   if(mode==='login'){
+    await window.DengeCloud.signIn(mail,pw,remember.checked);
+    try{localStorage.removeItem('denge-cloud-logout-lock-v1')}catch(_){}
+    window.__dengeCloudAuthDismissed=false;
+    close();updateCloudPanel();toast('Denge Cloud hesabına giriş yapıldı.');
+   }else{
+    const result=await window.DengeCloud.signUp(mail,pw,userName,true);
+    if(result.confirmationRequired){
+     form.hidden=true;
+     switchLine.hidden=true;
+     title.textContent='E-postanı doğrula';
+     intro.textContent='Hesabın oluşturuldu. Devam etmek için e-posta adresini doğrula.';
+     success.hidden=false;
+     success.innerHTML='Doğrulama bağlantısını <b>'+esc(mail)+'</b> adresine gönderdik. E-postanı onayladıktan sonra giriş yapabilirsin.<button type="button" id="cloudBackToLogin">Giriş ekranına dön</button>';
+     success.querySelector('#cloudBackToLogin').onclick=()=>{switchLine.hidden=false;email.value=mail;password.value='';passwordConfirm.value='';setMode('login')};
+    }else{
+     try{localStorage.removeItem('denge-cloud-logout-lock-v1')}catch(_){}
+     window.__dengeCloudAuthDismissed=false;
+     close();updateCloudPanel();toast('Denge Cloud hesabı oluşturuldu.');
+    }
+   }
+  }catch(e){error.textContent=e.message||'İşlem tamamlanamadı.'}
+  finally{busy=false;if(overlay.isConnected&&!form.hidden){submit.disabled=false;submit.textContent=mode==='signup'?'HESAP OLUŞTUR':'GİRİŞ YAP'}}
+ });
+ overlay.querySelector('#cloudForgot').onclick=async()=>{
+  const mail=email.value.trim();
+  if(!mail||!/^\S+@\S+\.\S+$/.test(mail)){error.textContent='Şifre sıfırlama bağlantısı için önce e-posta adresini gir.';email.focus();return}
+  const forgot=overlay.querySelector('#cloudForgot');forgot.disabled=true;error.textContent='Sıfırlama bağlantısı gönderiliyor…';
+  try{await window.DengeCloud.resetPassword(mail);error.className='cloud-auth-error success';error.textContent='Şifre sıfırlama bağlantısı e-posta adresine gönderildi.'}
+  catch(e){error.className='cloud-auth-error';error.textContent=e.message||'Şifre sıfırlama bağlantısı gönderilemedi.'}
+  finally{forgot.disabled=false}
+ };
+ setMode(mode);
+}
+function bindCloudUI(){const auth=document.getElementById('cloudAuthOpen'),sync=document.getElementById('cloudSyncNow'),out=document.getElementById('cloudSignOut');if(auth)auth.onclick=showCloudAuthModal;if(sync)sync.onclick=async()=>{sync.disabled=true;try{await window.DengeCloud.syncNow();toast(appText('Denge verileri eşitlendi.'))}catch(e){const msg=window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(e):(e.message||'Eşitleme tamamlanamadı.');showAlertCard(msg,'Denge Cloud','error')}finally{sync.disabled=false;updateCloudPanel()}};if(out)out.onclick=async()=>{if(out.disabled)return;out.disabled=true;try{await window.DengeCloud.signOut();updateCloudPanel();window.__dengeCloudAuthDismissed=false;if(window.__dengeMaybeShowCloudAuth)window.__dengeMaybeShowCloudAuth();else showCloudAuthModal('login')}catch(e){showAlertCard(window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(e):e.message||'Oturum kapatılamadı.','Denge Cloud','error')}finally{out.disabled=false}}}
+function effectiveTheme(){const t=data.settings.theme||'Açık';if(t==='Sistem'){if(window.AndroidBridge&&typeof AndroidBridge.isSystemDark==='function')return AndroidBridge.isSystemDark()?'Koyu':'Açık';return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'Koyu':'Açık'}return t==='Koyu'?'Koyu':'Açık'}
+function applyTheme(){const dark=effectiveTheme()==='Koyu';document.body.className=dark?'dark':'';const meta=document.querySelector('meta[name=theme-color]');if(meta)meta.content=dark?'#10111a':'#f5f3ff';if(window.AndroidBridge&&AndroidBridge.setTheme)AndroidBridge.setTheme(dark?'dark':'light')}
+const APP_EN={"Ana Sayfa":"Home","İşlemler":"Transactions","Analiz":"Analysis","Profil":"Profile","Kolay Finans, Güzel Yaşam":"Easy Finance, Better Life","Finansını dengede tut 👋":"Keep your finances balanced 👋","Toplam bakiye":"Total balance","Gelir":"Income","Gider":"Expense","Bu ay":"This month","Net durum":"Net position","Gelirin harcanan kısmı":"Share of income spent","Pozitif":"Positive","Negatif":"Negative","Henüz işlem yok":"No transactions yet","Gelir veya gider ekleyerek finans takibine başla.":"Start tracking by adding income or expenses.","Gelir Ekle":"Add income","Gider Ekle":"Add expense","Hesabını ve Denge tercihlerini yönet":"Manage your account and Denge preferences","Denge Kullanıcısı":"Denge user","Denge kullanıcısı · Finansını yönet":"Denge user · Manage your finances","Toplam işlem":"Total transactions","Hesap":"Account","Kategori":"Category","Hesabım":"My account","Hesaplarım":"My accounts","Finansal hedef & bütçe":"Financial goals & budget","Uygulama":"App","Görünüm ve tercihler":"Appearance & preferences","Güvenlik & yedekleme":"Security & backup","Denge hakkında":"About Denge","Uygulama bilgisi ve proje kimliği":"App information and project details","Ayarlar":"Settings","Dil":"Language","Bildirimler":"Notifications","Kategoriler":"Categories","Hesaplar":"Accounts","Bütçe":"Budget","Tekrarlayan İşlemler":"Recurring transactions","Para birimi":"Currency","Güvenlik":"Security","Yedekle":"Back up","Yedek yükle":"Restore backup","Veri temizle":"Clear data","Denge Cloud":"Denge Cloud","E-posta ile giriş / kayıt":"Sign in / create account","Şimdi eşitle":"Sync now","Oturumu kapat":"Sign out","Eşitlendi":"Synced","Eşitleniyor…":"Syncing…","Çevrimdışı":"Offline","Oturum kapalı":"Signed out","Sırada bekliyor":"Queued","Yapılandırma bekleniyor":"Configuration required","Bağlantı sorunu":"Connection issue","Toplam gelir":"Total income","Toplam gider":"Total expenses","Kapat":"Close","Tamam":"OK","Açık":"Light","Koyu":"Dark","Sistem":"System","İşlem ekle":"Add transaction","Yeni işlem":"New transaction","Tarih":"Date","Tutar":"Amount","Kaydet":"Save","Vazgeç":"Cancel","Şifre":"Password","Hesap oluştur":"Create account","Giriş yap":"Sign in","Son eşitleme:":"Last sync:","E-posta adresi":"Email address","Tekrar hoş geldin":"Welcome back","Yeni hesap oluştur":"Create a new account","Uygulama dili":"App language","Uygulama Türkçe görüntülenir.":"Display the app in Turkish.","Use Denge in English.":"Use Denge in English.","Dil tercihi güncellendi.":"Language preference updated.","Denge verileri eşitlendi.":"Denge data synchronized.","Oturum kapatıldı. Cihazdaki veriler korundu.":"Signed out. Device data has been preserved.","Hedef adı":"Goal name","Hedef tutarı":"Target amount","Ara":"Search","Tüm işlemler":"All transactions","İşlem bulunamadı":"No transactions found","Filtrele":"Filter","Tümünü gör":"See all","Bugün":"Today","Bu hafta":"This week","Bu yıl":"This year","Son işlemler":"Recent transactions","Harcama dağılımı":"Expense breakdown","Gelir dağılımı":"Income breakdown","Ay seç":"Select month","Kategori seç":"Choose category","Hesap seç":"Choose account","Şifreyi tekrar gir":"Confirm password","Adın / kullanıcı adın":"Your name / username","Beni hatırla":"Remember me","Şifremi unuttum?":"Forgot password?","Şimdilik çevrimdışı devam et":"Continue offline for now","Tekrarlayan işlem yok":"No recurring transactions","Finansal hedef ekle":"Add financial goal","Bütçe ekle":"Add budget","Denge nedir?":"What is Denge?","Vizyon":"Vision","Veri & Gizlilik":"Data & Privacy","Bekleyen değişiklikler cihazda saklanıyor.":"Pending changes are saved on this device.","Eşitleme beklemede:":"Sync pending:","İşlem silindi ve Denge Cloud ile eşitlendi.":"Transaction deleted and synchronized with Denge Cloud.","İşlem cihazdan silindi. İnternet gelince Cloud ile eşitlenecek.":"Transaction deleted on this device. It will sync with Denge Cloud when you are back online.","İşlem cihazdan silindi. Cloud eşitlemesi için giriş yapmalısın.":"Transaction deleted on this device. Sign in to Denge Cloud to synchronize it.","İşlem silindi ancak Cloud eşitlemesi tamamlanamadı.":"Transaction deleted, but Cloud synchronization could not be completed."};
+function appLanguage(){return data.settings.language==='en'?'en':'tr'}
+function appText(value){
+ const raw=String(value==null?'':value);if(appLanguage()!=='en')return raw;
+ const trimmed=raw.trim();let translated=APP_EN[trimmed]||trimmed;
+ let match=trimmed.match(/^(\\d+)\\s+hesap\\s+›$/);if(match)translated=match[1]+' accounts ›';
+ match=trimmed.match(/^(\\d+)\\s+kategori\\s+›$/);if(match)translated=match[1]+' categories ›';
+ if(trimmed.startsWith('Son eşitleme: '))translated='Last sync: '+trimmed.slice('Son eşitleme: '.length);
+ return raw.replace(trimmed,translated);
+}
+function applyAppLanguage(){
+ const lang=appLanguage();document.documentElement.lang=lang;
+ const root=document.getElementById('app');if(!root||lang!=='en')return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode()))if(node.nodeValue&&node.nodeValue.trim())node.nodeValue=appText(node.nodeValue);
+ root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>['placeholder','aria-label','title'].forEach(attr=>{if(el.hasAttribute(attr))el.setAttribute(attr,appText(el.getAttribute(attr)))}));
+}
+
+
+function creditPlans(){data.creditPlans=Array.isArray(data.creditPlans)?data.creditPlans:[];return data.creditPlans}
+function creditUID(p){return p+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)}
+function creditRound(v){return Math.round((Number(v||0)+Number.EPSILON)*100)/100}
+function creditDate(v){
+ if(v instanceof Date&&!Number.isNaN(v.getTime()))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+ const x=String(v??'').trim();let m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(x);
+ if(m){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''}
+ m=/^(\d{4})-(\d{2})-(\d{2})/.exec(x);if(m){const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?m[1]+'-'+m[2]+'-'+m[3]:''}return '';
+}
+function creditMonth(iso,n){const p=creditDate(iso);if(!p)return '';const y=+p.slice(0,4),m=+p.slice(5,7)-1,d=+p.slice(8,10),x=new Date(y,m+n,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(d,new Date(x.getFullYear(),x.getMonth()+1,0).getDate())).padStart(2,'0')}
+function creditDateText(iso){const p=creditDate(iso);return p?new Date(p+'T12:00:00').toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}):'—'}
+function creditNumber(v){if(typeof v==='number')return Number.isFinite(v)?v:NaN;let x=String(v??'').replace(/₺|TL/gi,'').replace(/\s/g,'').trim();if(!x)return NaN;if(x.includes(','))x=x.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(?:\.\d{3})+$/.test(x))x=x.replace(/\./g,'');const n=Number(x);return Number.isFinite(n)?n:NaN}
+function creditLoan(p){return !!p&&(p.kind==='loan'||p.kind==='restructure')}
+function creditRows(p){return (Array.isArray(p?.schedule)?p.schedule:[]).slice().sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||Number(a.number||0)-Number(b.number||0))}
+function creditPaid(r){return creditRound((r?.payments||[]).reduce((s,p)=>s+Math.max(0,Number(p.amount)||0),0)+Number(r?.importedPaidAmount||0))}
+function creditDue(r){return Math.max(0,creditRound(Number(r?.amount||0)-creditPaid(r)))}
+function creditNext(p){return creditRows(p).find(r=>creditDue(r)>0.009)||null}
+function creditFuture(p){return creditRound(creditRows(p).reduce((s,r)=>s+creditDue(r),0))}
+function creditLoanPrincipalAsOf(p,date){
+ if(!creditLoan(p)||p.status!=='active')return 0;
+ const cutoff=creditDate(date)||localDateISO();if(String(p.createdAt||'').slice(0,10)>cutoff)return 0;
+ let balance=Math.max(0,Number(p.initialPrincipal||0));const history=[];
+ creditRows(p).forEach(r=>{
+  const imported=creditDate(r.importedPaidDate);if(imported&&imported<=cutoff)history.push({date:imported,balance:Number.isFinite(Number(r.balanceAfter))?Math.max(0,Number(r.balanceAfter)):null,principal:Math.max(0,Number(r.principal)||0)});
+  (r.payments||[]).forEach(pay=>{const d=creditDate(pay.date);if(d&&d<=cutoff)history.push({date:d,balance:null,principal:Math.max(0,Number(pay.principalPaid)||0)})});
+ });
+ history.sort((a,b)=>a.date.localeCompare(b.date));history.forEach(x=>{balance=x.balance!==null?x.balance:Math.max(0,balance-x.principal)});return creditRound(balance);
+}
+function creditLoanLiabilityAsOf(date){return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active').reduce((s,p)=>s+creditLoanPrincipalAsOf(p,date),0))}
+function creditPayAccounts(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit').map(a=>a.name)}
+function creditCards(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)==='credit').map(a=>a.name)}
+function creditOptions(list,value){return list.map(x=>'<option value="'+esc(x)+'" '+(String(x)===String(value)?'selected':'')+'>'+esc(x)+'</option>').join('')}
+function creditReminder(p){
+ if(!p||p.id==null)return;data.reminders=Array.isArray(data.reminders)?data.reminders:[];
+ const id='credit-plan-'+String(p.id),next=creditNext(p);let r=data.reminders.find(x=>String(x.id)===id);
+ if(!next||p.status!=='active'){if(r)data.reminders=data.reminders.filter(x=>String(x.id)!==id);return}
+ if(!r){r={id,source:'creditPlan',sourceId:String(p.id)};data.reminders.push(r)}
+ r.title=(creditLoan(p)?'Kredi taksiti: ':'Kart ödemesi: ')+String(p.name||'Finansman planı');r.date=String(next.dueDate||'');r.amount=creditDue(next);r.daysBefore=Number(data.settings.creditReminderDays??3);r.time=String(data.settings.creditReminderTime||'09:00');r.active=true;r.repeatMonthly=false;r.note='Kredi ve Borç Yönetim Merkezi';
+}
+function creditLoanSchedule(principal,payment,count,first,rate,kkdf,bsmv){
+ let bal=creditRound(principal),rows=[];
+ for(let i=0;i<count;i++){if(bal<=0.009)break;const interest=creditRound(bal*rate/100),k=creditRound(interest*kkdf/100),b=creditRound(interest*bsmv/100);let part=rate>0?creditRound(payment-interest-k-b):creditRound(principal/count);if(part<=0&&bal>0)throw new Error('Taksit, faiz ve vergileri karşılamıyor.');part=Math.min(bal,Math.max(0,part));let amount=creditRound(payment);if(i===count-1&&part>=bal-0.009)amount=creditRound(bal+interest+k+b);bal=creditRound(Math.max(0,bal-part));rows.push({id:creditUID('installment'),number:i+1,dueDate:creditMonth(first,i),amount,principal:part,interest,kkdf:k,bsmv:b,balanceAfter:bal,status:'planned',payments:[]})}
+ return rows;
+}
+function creditCenter(){
+ const plans=creditPlans().filter(p=>p&&p.status!=='cancelled'&&p.status!=='restructured'),loans=plans.filter(creditLoan),cards=plans.filter(p=>!creditLoan(p)),bal=computedAccountBalances();
+ const loanDebt=creditLoanLiabilityAsOf(localDateISO()),cardDebt=creditCards().reduce((s,n)=>{const a=(data.accounts||[]).find(x=>x.name===n),v=Number(bal[n]||0),limit=Math.max(0,Number(a?.creditLimit)||0);return s+(limit?Math.max(0,limit-v):Math.max(0,-v))},0),cardFuture=creditRound(cards.reduce((s,p)=>s+creditFuture(p),0));
+ const upcoming=plans.flatMap(p=>creditRows(p).filter(r=>creditDue(r)>0.009).map(row=>({p,row}))).sort((a,b)=>String(a.row.dueDate||'').localeCompare(String(b.row.dueDate||''))).slice(0,6);
+ const dueHtml=upcoming.map(x=>'<div class="credit-upcoming-row"><div><b>'+creditDateText(x.row.dueDate)+'</b><small>'+(creditLoan(x.p)?'Kredi':'Kart')+' · '+Number(x.row.number||1)+'. dönem</small></div><div><b>'+esc(x.p.name||'Ödeme planı')+'</b><small>'+esc(x.p.lender||x.p.cardAccount||'')+'</small></div><strong>'+money(creditDue(x.row))+'</strong><span class="credit-state '+(x.row.dueDate<localDateISO()?'late':'')+'">'+(x.row.dueDate<localDateISO()?'Gecikti':'Planlandı')+'</span></div>').join('');
+ const renderPlan=p=>{
+  const loan=creditLoan(p),rows=creditRows(p),next=creditNext(p);
+  const rowHtml=rows.map(r=>{const left=creditDue(r),paid=left<=0.009,late=!paid&&r.dueDate<localDateISO(),partial=!paid&&left<Number(r.amount||0)-0.009,label=paid?'Ödendi':partial?'Kısmi ödendi':late?'Gecikti':'Bekliyor',detail=loan?'Anapara '+money(r.principal||0)+' · Faiz '+money(r.interest||0)+' · Vergi '+money((Number(r.kkdf)||0)+(Number(r.bsmv)||0)):(r.statementDate?'Kesim '+creditDateText(r.statementDate):'Planlanan ödeme');return '<div class="credit-installment-row"><div><b>'+Number(r.number||1)+'. taksit</b><small>'+creditDateText(r.dueDate)+'</small></div><div><strong>'+money(paid?r.amount:left)+'</strong><small>'+esc(detail)+'</small></div><span class="credit-state '+(paid?'paid':partial?'partial':late?'late':'')+'">'+label+'</span>'+(paid?'':'<button class="credit-pay-btn" type="button" data-credit-pay="'+esc(String(p.id))+'|'+esc(String(r.id))+'">Öde</button>')+'</div>'}).join('');
+  const value=loan?creditLoanPrincipalAsOf(p,localDateISO()):creditFuture(p);
+  return '<article class="credit-plan-card"><div class="credit-plan-top"><span class="credit-plan-icon '+(loan?'loan':'card')+'">'+sicon(loan?'bank':'card')+'</span><div class="credit-plan-heading"><b>'+esc(p.name||'Ödeme planı')+'</b><small>'+esc(p.lender||'')+' · '+(loan?'Banka kredisi':'Kart taksitleri')+'</small></div><span class="credit-plan-badge">'+(p.status==='completed'?'Tamamlandı':'Aktif')+'</span></div><div class="credit-plan-metrics"><div><small>'+(loan?'Kalan anapara':'Gelecek taksit yükü')+'</small><b>'+money(value)+'</b></div><div><small>Sonraki vade</small><b>'+(next?creditDateText(next.dueDate):'—')+'</b></div><div><small>Sonraki taksit</small><b>'+(next?money(creditDue(next)):'—')+'</b></div></div><div class="credit-plan-foot"><span>'+esc(loan?p.paymentAccount||'Ödeme hesabı yok':p.cardAccount||'Kart hesabı yok')+'</span><span>'+rows.filter(r=>creditDue(r)<=0.009).length+'/'+rows.length+' ödendi</span></div><details class="credit-schedule-details"><summary>Ödeme çizelgesi · '+rows.length+' dönem <span>Görüntüle</span></summary><div class="credit-schedule-list">'+rowHtml+'</div></details>'+(loan&&p.status==='active'?'<button class="credit-plan-action" type="button" data-credit-restructure="'+esc(String(p.id))+'">Yapılandırma oluştur</button>':'')+(p.status==='active'&&!rows.some(r=>(r.payments||[]).length||r.importedPaidDate)?'<button class="credit-plan-delete" type="button" data-credit-delete="'+esc(String(p.id))+'">Kaydı sil</button>':'')+'</article>';
+ };
+ return '<div class="credit-center-page"><div class="credit-center-head"><button class="iconbtn" data-nav="profile">‹</button><div><h1>Kredi ve Borç Yönetim Merkezi</h1><p>Krediler, kart taksitleri ve yapılandırma</p></div></div><section class="credit-center-hero"><div><span>Aktif kredilerin kalan anaparası</span><strong>'+money(loanDebt)+'</strong><small>Banka kredisi yükümlülüğü</small></div><div class="credit-center-orbit">'+sicon('bank')+'</div></section><div class="credit-center-summary"><div><small>Kredi kartı mevcut borcu</small><b>'+money(cardDebt)+'</b></div><div><small>Gelecek kart taksit yükü</small><b>'+money(cardFuture)+'</b></div><div><small>Aktif plan</small><b>'+plans.filter(p=>p.status==='active').length+'</b></div></div><div class="credit-center-actions"><button id="creditAddLoan" type="button"><span>'+sicon('bank')+'</span><b>Kredi ekle</b></button><button id="creditAddCard" type="button"><span>'+sicon('card')+'</span><b>Kart taksiti</b></button><button id="creditAddStatement" type="button"><span>'+sicon('invoice')+'</span><b>Ekstre borcu</b></button><button id="creditImport" type="button"><span>'+sicon('cloud')+'</span><b>PDF / Excel aktar</b></button></div><section class="credit-upcoming-section"><div class="section-title"><h2>Yaklaşan ödemeler</h2><span>En yakın 6 vade</span></div>'+(dueHtml||'<div class="credit-empty">Yaklaşan ödeme bulunmuyor.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Banka kredileri</h2><span>'+loans.length+' plan</span></div>'+(loans.length?loans.map(renderPlan).join(''):'<div class="credit-empty">Henüz banka kredisi yok. Manuel kayıt veya PDF/Excel aktarımıyla başlayabilirsin.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Kredi kartı çizelgeleri</h2><span>'+cards.length+' plan</span></div>'+(cards.length?cards.map(renderPlan).join(''):'<div class="credit-empty">Henüz kart taksit veya ekstre çizelgesi yok.</div>')+'</section><p class="credit-center-note">Planlanan taksitler hesabı değiştirmez. Kredi ödemesi gider, kart ödemesi banka hesabından karta transfer olarak kaydedilir. Kart taksit çizelgesi mevcut kart borcuna ikinci kez eklenmez.</p></div>';
+}
+function showCreditLoanModal(oldId){
+ const accounts=creditPayAccounts();if(!accounts.length){showAlertCard('Ödeme için Nakit veya Banka hesabı oluştur.','Hesap gerekli','error');return}
+ const old=oldId?creditPlans().find(p=>String(p.id)===String(oldId)):null,today=localDateISO();
+ const html='<div class="settings-modal" id="creditLoanModal"><div class="settings-modal-card credit-editor-card"><h3>'+(old?'Krediyi yapılandır':'Banka kredisi ekle')+'</h3><label>Kredi adı</label><input id="creditLoanName" class="field" placeholder="İhtiyaç kredisi" value="'+esc(old?'Yapılandırma · '+old.name:'')+'"><label>Banka</label><input id="creditLoanBank" class="field" placeholder="Banka adı" value="'+esc(old?.lender||'')+'"><div class="credit-form-grid"><div><label>Kalan / başlangıç anapara</label><input id="creditLoanPrincipal" class="field" inputmode="decimal" placeholder="50000" value="'+(old?creditLoanPrincipalAsOf(old,today):'')+'"></div><div><label>Aylık taksit</label><input id="creditLoanInstallment" class="field" inputmode="decimal" placeholder="2882,06"></div><div><label>Taksit sayısı</label><input id="creditLoanCount" type="number" class="field" min="1" max="600" value="12"></div><div><label>Aylık faiz (%)</label><input id="creditLoanRate" class="field" inputmode="decimal" placeholder="Bilinmiyorsa 0"></div><div><label>KKDF (%)</label><input id="creditLoanKKDF" class="field" inputmode="decimal" placeholder="0"></div><div><label>BSMV (%)</label><input id="creditLoanBSMV" class="field" inputmode="decimal" placeholder="0"></div></div><label>İlk taksit vadesi</label><input id="creditLoanFirst" class="field" type="date" value="'+(old&&creditNext(old)?.dueDate||today)+'"><label>Ödeme hesabı</label><select id="creditLoanAccount" class="field">'+creditOptions(accounts,old?.paymentAccount&&accounts.includes(old.paymentAccount)?old.paymentAccount:accounts.includes('Banka')?'Banka':accounts[0])+'</select><p class="credit-form-hint">Faiz/vergi bilinmiyorsa eşit anapara varsayımıyla tahmini çizelge oluşur. Kesin dağılım için banka PDF/Excel planını aktar.</p><div class="expected-income-modal-actions"><button id="creditLoanCancel" type="button" class="secondary">Vazgeç</button><button id="creditLoanSave" type="button" class="primary">Çizelgeyi oluştur</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditLoanModal');m.querySelector('#creditLoanCancel').onclick=()=>m.remove();
+ m.querySelector('#creditLoanSave').onclick=()=>{
+  const name=m.querySelector('#creditLoanName').value.trim(),bank=m.querySelector('#creditLoanBank').value.trim(),principal=parseMoneyExpression(m.querySelector('#creditLoanPrincipal').value),payment=parseMoneyExpression(m.querySelector('#creditLoanInstallment').value),count=Number(m.querySelector('#creditLoanCount').value),rate=parseMoneyExpression(m.querySelector('#creditLoanRate').value||'0'),kkdf=parseMoneyExpression(m.querySelector('#creditLoanKKDF').value||'0'),bsmv=parseMoneyExpression(m.querySelector('#creditLoanBSMV').value||'0'),first=creditDate(m.querySelector('#creditLoanFirst').value),account=m.querySelector('#creditLoanAccount').value;
+  if(!name||!Number.isFinite(principal)||principal<=0||!Number.isFinite(payment)||payment<=0||!Number.isInteger(count)||count<1||count>600||!first||[rate,kkdf,bsmv].some(x=>!Number.isFinite(x)||x<0)){showAlertCard('Kredi bilgilerini kontrol et.','Eksik veya geçersiz bilgi','error');return}
+  let schedule;try{schedule=creditLoanSchedule(principal,payment,count,first,rate,kkdf,bsmv)}catch(e){showAlertCard(e.message,'Çizelge oluşturulamadı','error');return}
+  if(old)old.status='restructured';
+  const p={id:creditUID('credit'),kind:old?'restructure':'loan',name,lender:bank,paymentAccount:account,initialPrincipal:creditRound(principal),installmentAmount:creditRound(payment),installmentCount:count,schedule,source:'manual',status:'active',createdAt:new Date().toISOString(),restructuredFrom:old?String(old.id):null,estimatedBreakdown:!(rate>0)};
+  creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(old?'Yeni yapılandırma planı oluşturuldu.':'Kredi ödeme çizelgesi oluşturuldu.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showCreditCardPlanModal(){
+ const cards=creditCards(),accounts=creditPayAccounts();if(!cards.length||!accounts.length){showAlertCard('Kredi kartı ve Nakit/Banka hesabı oluştur.','Hesap gerekli','error');return}
+ const today=localDateISO(),html='<div class="settings-modal" id="creditCardPlanModal"><div class="settings-modal-card credit-editor-card"><h3>Kart alışveriş taksiti ekle</h3><label>Alışveriş açıklaması</label><input id="creditCardName" class="field" placeholder="Telefon, beyaz eşya"><div class="credit-form-grid"><div><label>Toplam tutar</label><input id="creditCardTotal" class="field" inputmode="decimal" placeholder="12000"></div><div><label>Taksit sayısı</label><input id="creditCardCount" type="number" class="field" min="1" max="120" value="6"></div></div><label>Kredi kartı hesabı</label><select id="creditCardAccount" class="field">'+creditOptions(cards,cards[0])+'</select><label>İlk hesap kesim tarihi</label><input id="creditCardStatement" type="date" class="field" value="'+today+'"><label>İlk son ödeme tarihi</label><input id="creditCardDue" type="date" class="field" value="'+creditMonth(today,1)+'"><label>Ödeme hesabı</label><select id="creditCardPayment" class="field">'+creditOptions(accounts,accounts.includes('Banka')?'Banka':accounts[0])+'</select><label class="credit-checkbox"><input id="creditCardRecord" type="checkbox" checked> Alışverişi karta bir kez gider olarak kaydet</label><p class="credit-form-hint">Kart borcu ilk alışverişte artar. Sonraki taksit ödemeleri bankadan karta transfer edilir; ikinci kez gider yazılmaz.</p><div class="expected-income-modal-actions"><button id="creditCardCancel" type="button" class="secondary">Vazgeç</button><button id="creditCardSave" type="button" class="primary">Planı oluştur</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditCardPlanModal');m.querySelector('#creditCardCancel').onclick=()=>m.remove();
+ m.querySelector('#creditCardSave').onclick=()=>{
+  const name=m.querySelector('#creditCardName').value.trim(),total=parseMoneyExpression(m.querySelector('#creditCardTotal').value),count=Number(m.querySelector('#creditCardCount').value),card=m.querySelector('#creditCardAccount').value,account=m.querySelector('#creditCardPayment').value,statement=creditDate(m.querySelector('#creditCardStatement').value),due=creditDate(m.querySelector('#creditCardDue').value);
+  if(!name||!Number.isFinite(total)||total<=0||!Number.isInteger(count)||count<1||count>120||!statement||!due){showAlertCard('Açıklama, tutar, taksit sayısı ve tarihleri kontrol et.','Eksik bilgi','error');return}
+  const part=creditRound(total/count),schedule=[];for(let i=0;i<count;i++){const amount=i===count-1?creditRound(total-part*(count-1)):part;schedule.push({id:creditUID('installment'),number:i+1,statementDate:creditMonth(statement,i),dueDate:creditMonth(due,i),amount,principal:amount,payments:[],status:'planned'})}
+  const p={id:creditUID('credit'),kind:'cardPurchase',name,lender:'Kart alışverişi',cardAccount:card,paymentAccount:account,totalAmount:total,installmentCount:count,schedule,source:'manual',status:'active',createdAt:new Date().toISOString()};
+  if(m.querySelector('#creditCardRecord').checked){const tx=creditUID('tx');p.purchaseTransactionId=tx;data.transactions.unshift({id:tx,type:'expense',name,category:'Alışveriş',amount:-creditRound(total),date:localDateISO(),time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:card,creditPlanId:String(p.id),creditPurchase:true})}
+  creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast('Kart taksit çizelgesi oluşturuldu.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showCreditStatementModal(){
+ const cards=creditCards(),accounts=creditPayAccounts();if(!cards.length||!accounts.length){showAlertCard('Kredi kartı ve Nakit/Banka hesabı oluştur.','Hesap gerekli','error');return}
+ const today=localDateISO(),html='<div class="settings-modal" id="creditStatementModal"><div class="settings-modal-card credit-editor-card"><h3>Kredi kartı ekstresi ekle</h3><label>Ekstre dönemi</label><input id="creditStatementName" class="field" placeholder="Aralık 2026 ekstresi"><label>Kart</label><select id="creditStatementCard" class="field">'+creditOptions(cards,cards[0])+'</select><label>Ekstre tutarı</label><input id="creditStatementAmount" class="field" inputmode="decimal" placeholder="0"><label>Asgari ödeme</label><input id="creditStatementMinimum" class="field" inputmode="decimal" placeholder="İsteğe bağlı"><label>Hesap kesim tarihi</label><input id="creditStatementDate" class="field" type="date" value="'+today+'"><label>Son ödeme tarihi</label><input id="creditStatementDue" class="field" type="date" value="'+creditMonth(today,1)+'"><label>Ödeme hesabı</label><select id="creditStatementPayment" class="field">'+creditOptions(accounts,accounts.includes('Banka')?'Banka':accounts[0])+'</select><p class="credit-form-hint">Bu çizelge mevcut kart borcunu ikinci kez artırmaz; ödeme bankadan karta transfer olur.</p><div class="expected-income-modal-actions"><button id="creditStatementCancel" type="button" class="secondary">Vazgeç</button><button id="creditStatementSave" type="button" class="primary">Kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditStatementModal');m.querySelector('#creditStatementCancel').onclick=()=>m.remove();
+ m.querySelector('#creditStatementSave').onclick=()=>{
+  const amount=parseMoneyExpression(m.querySelector('#creditStatementAmount').value),min=parseMoneyExpression(m.querySelector('#creditStatementMinimum').value||'0'),statement=creditDate(m.querySelector('#creditStatementDate').value),due=creditDate(m.querySelector('#creditStatementDue').value);
+  if(!Number.isFinite(amount)||amount<=0||!statement||!due||due<statement){showAlertCard('Ekstre tutarı ve tarihleri kontrol et.','Eksik bilgi','error');return}
+  const p={id:creditUID('credit'),kind:'cardStatement',name:m.querySelector('#creditStatementName').value.trim()||'Kart ekstresi',cardAccount:m.querySelector('#creditStatementCard').value,paymentAccount:m.querySelector('#creditStatementPayment').value,schedule:[{id:creditUID('installment'),number:1,statementDate:statement,dueDate:due,amount,minimumAmount:Number.isFinite(min)&&min>0?min:0,payments:[]}],source:'manual',status:'active',createdAt:new Date().toISOString()};
+  creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast('Ekstre çizelgesi kaydedildi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showCreditPaymentModal(planId,rowId){
+ const p=creditPlans().find(x=>String(x.id)===String(planId));if(!p)return;const row=creditRows(p).find(x=>String(x.id)===String(rowId));if(!row)return;
+ const left=creditDue(row),accounts=creditPayAccounts();if(left<=0.009)return;if(!accounts.length){showAlertCard('Ödeme için Nakit/Banka hesabı oluştur.','Hesap gerekli','error');return}
+ const selected=accounts.includes(p.paymentAccount)?p.paymentAccount:accounts.includes('Banka')?'Banka':accounts[0];
+ const html='<div class="settings-modal" id="creditPaymentModal"><div class="settings-modal-card credit-editor-card"><h3>'+(creditLoan(p)?'Kredi taksiti öde':'Kart taksiti / ekstresi öde')+'</h3><p>'+esc(p.name||'Ödeme planı')+' · '+Number(row.number||1)+'. dönem</p><div class="credit-payment-due"><small>Kalan tutar</small><strong>'+money(left)+'</strong><span>Vade: '+creditDateText(row.dueDate)+'</span></div><label>Ödenen tutar</label><input id="creditPaymentAmount" class="field" inputmode="decimal" value="'+String(left).replace('.',',')+'"><label>Gerçek ödeme tarihi</label><input id="creditPaymentDate" type="date" class="field" value="'+localDateISO()+'" max="'+localDateISO()+'"><label>Ödeme hesabı</label><select id="creditPaymentAccount" class="field">'+creditOptions(accounts,selected)+'</select><p class="credit-form-hint">'+(creditLoan(p)?'Ödeme banka hesabından nakit çıkışı olarak kaydedilir; kalan kredi anaparası ayrıca azalır.':'Ödeme bankadan kredi kartına transfer olur ve kart borcunu azaltır; ikinci gider oluşmaz.')+'</p><div class="expected-income-modal-actions"><button id="creditPaymentCancel" type="button" class="secondary">Vazgeç</button><button id="creditPaymentSave" type="button" class="primary">Ödemeyi kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditPaymentModal');m.querySelector('#creditPaymentCancel').onclick=()=>m.remove();
+ m.querySelector('#creditPaymentSave').onclick=()=>{
+  const amount=parseMoneyExpression(m.querySelector('#creditPaymentAmount').value),date=creditDate(m.querySelector('#creditPaymentDate').value),account=m.querySelector('#creditPaymentAccount').value;
+  if(!Number.isFinite(amount)||amount<=0||amount>left+0.01||!date||date>localDateISO()||!accounts.includes(account)){showAlertCard('Ödenen tutar, tarih ve hesabı kontrol et.','Geçersiz ödeme','error');return}
+  if(!creditLoan(p)&&!creditCards().includes(String(p.cardAccount||''))){showAlertCard('Bu planın kart hesabı bulunamadı.','Kart hesabı gerekli','error');return}
+  const ratio=Math.min(1,amount/Math.max(0.01,left)),past=row.payments||[],principalLeft=Math.max(0,Number(row.principal||0)-past.reduce((s,x)=>s+Number(x.principalPaid||0),0)),interestLeft=Math.max(0,Number(row.interest||0)-past.reduce((s,x)=>s+Number(x.interestPaid||0),0)),kkdfLeft=Math.max(0,Number(row.kkdf||0)-past.reduce((s,x)=>s+Number(x.kkdfPaid||0),0)),bsmvLeft=Math.max(0,Number(row.bsmv||0)-past.reduce((s,x)=>s+Number(x.bsmvPaid||0),0));
+  const paymentId=creditUID('payment'),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),transactionIds=[];
+  const principalPaid=creditLoan(p)?creditRound(principalLeft*ratio):0,interestPaid=creditLoan(p)?creditRound(interestLeft*ratio):0,kkdfPaid=creditLoan(p)?creditRound(kkdfLeft*ratio):0,bsmvPaid=creditLoan(p)?creditRound(bsmvLeft*ratio):0;
+  if(creditLoan(p)){
+   // Anapara kredi yükümlülüğünü azaltır; yalnızca faiz/vergi/kalan finansman maliyeti gider olur.
+   if(principalPaid>0.009){const principalTx=creditUID('tx');transactionIds.push(principalTx);data.transactions.unshift({id:principalTx,type:'debt',name:(p.name||'Kredi')+' · '+row.number+'. taksit · Anapara',category:'Kredi Anaparası',amount:-principalPaid,date,time,account,person:p.name||p.lender||'Kredi',debtTypeLabel:'Kredi anapara azaltımı',creditPlanId:String(p.id),creditInstallmentId:String(row.id),creditPaymentKind:'loanPrincipal'});}
+   const financeCost=creditRound(Math.max(0,amount-principalPaid));
+   if(financeCost>0.009){const costTx=creditUID('tx');transactionIds.push(costTx);data.transactions.unshift({id:costTx,type:'expense',name:(p.name||'Kredi')+' · '+row.number+'. taksit · Faiz ve masraflar',category:'Finansman Maliyeti',amount:-financeCost,date,time,account,creditPlanId:String(p.id),creditInstallmentId:String(row.id),creditPaymentKind:'loanCost'});}
+   if(!transactionIds.length){const zeroTx=creditUID('tx');transactionIds.push(zeroTx);data.transactions.unshift({id:zeroTx,type:'expense',name:(p.name||'Kredi')+' · '+row.number+'. taksit',category:'Finansman Maliyeti',amount:-creditRound(amount),date,time,account,creditPlanId:String(p.id),creditInstallmentId:String(row.id),creditPaymentKind:'loanCost'});}
+  }else{
+   const cardTx=creditUID('tx');transactionIds.push(cardTx);data.transactions.unshift({id:cardTx,type:'transfer',name:(p.name||'Kart ödemesi')+' · '+row.number+'. dönem',category:'Transfer',amount:0,transferAmount:creditRound(amount),date,time,account:p.cardAccount,fromAccount:account,toAccount:p.cardAccount,creditPlanId:String(p.id),creditInstallmentId:String(row.id),creditPaymentKind:'card'});
+  }
+  row.payments=Array.isArray(row.payments)?row.payments:[];row.payments.push({id:paymentId,amount:creditRound(amount),date,transactionId:transactionIds[0],transactionIds,account,principalPaid,interestPaid,kkdfPaid,bsmvPaid,estimatedCost:creditLoan(p)?creditRound(Math.max(0,amount-principalPaid-interestPaid-kkdfPaid-bsmvPaid)):0});
+  row.status=creditDue(row)<=0.009?'paid':'partial';if(creditRows(p).every(r=>creditDue(r)<=0.009)&&(!creditLoan(p)||creditLoanPrincipalAsOf(p,date)<=0.009))p.status='completed';
+  creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(creditLoan(p)?'Kredi taksiti kaydedildi.':'Kart ödemesi transfer olarak kaydedildi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function deleteCreditPaymentTransaction(id){
+ const tx=data.transactions.find(x=>String(x.id)===String(id)&&x.creditPlanId!=null);if(!tx)return;
+ const p=creditPlans().find(x=>String(x.id)===String(tx.creditPlanId)),row=p&&creditRows(p).find(x=>String(x.id)===String(tx.creditInstallmentId));
+ let linkedIds=[String(id)];
+ if(row){
+  const payment=(row.payments||[]).find(x=>String(x.transactionId)===String(id)||(Array.isArray(x.transactionIds)&&x.transactionIds.some(txId=>String(txId)===String(id))));
+  if(payment){linkedIds=(Array.isArray(payment.transactionIds)&&payment.transactionIds.length?payment.transactionIds:[payment.transactionId||id]).map(String);row.payments=row.payments.filter(x=>x!==payment);}
+  row.status=creditDue(row)<=0.009?'paid':creditPaid(row)>0.009?'partial':'planned';if(p.status==='completed')p.status='active';creditReminder(p);
+ }
+ if(typeof markTransactionDeleted==='function')linkedIds.forEach(txId=>markTransactionDeleted(txId));
+ data.transactions=data.transactions.filter(x=>!linkedIds.includes(String(x.id)));save();page='creditCenter';render(true);toast('Ödeme hareketleri silindi; taksit yeniden açıldı.');
+}
+function showCreditPaymentDetail(tx){
+ const p=creditPlans().find(x=>String(x.id)===String(tx.creditPlanId)),row=p&&creditRows(p).find(x=>String(x.id)===String(tx.creditInstallmentId));if(!p||!row)return;
+ const payment=(row.payments||[]).find(x=>String(x.transactionId)===String(tx.id)||(Array.isArray(x.transactionIds)&&x.transactionIds.some(id=>String(id)===String(tx.id))));
+ const amount=payment?Number(payment.amount||0):Math.abs(Number(tx.type==='transfer'?tx.transferAmount:tx.amount)||0);
+ const m=document.createElement('div');m.className='tx-detail-modal';m.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('calendar')+'</span><div><h3>'+esc(tx.name||'Finansman ödemesi')+'</h3><p>'+esc(tx.date||'')+' · '+esc(tx.account||'')+'</p></div><button class="tx-close" type="button">×</button></div><div class="tx-detail-amount">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Plan</small><b>'+esc(p.name||'Kredi / kart')+'</b></div><div class="tx-detail-cell"><small>Dönem</small><b>'+Number(row.number||1)+'. taksit</b></div><div class="tx-detail-cell"><small>Anapara payı</small><b>'+money(payment?.principalPaid||0)+'</b></div><div class="tx-detail-cell"><small>Faiz ve vergiler</small><b>'+money((Number(payment?.interestPaid)||0)+(Number(payment?.kkdfPaid)||0)+(Number(payment?.bsmvPaid)||0)+(Number(payment?.estimatedCost)||0))+'</b></div></div><div class="tx-modal-actions"><button class="tx-delete-btn" id="creditDeletePayment">Ödeme hareketini sil</button></div></div>';
+ document.body.appendChild(m);const close=()=>m.remove();m.querySelector('.tx-close').onclick=close;m.onclick=e=>{if(e.target===m)close()};m.querySelector('#creditDeletePayment').onclick=()=>{const w=document.createElement('div');w.className='alert-card-wrap';w.innerHTML='<div class="alert-card"><h3>Ödeme hareketini sil?</h3><p>Taksit yeniden bekleyen duruma döner.</p><div class="alert-actions"><button class="alert-cancel">Vazgeç</button><button class="alert-danger">Sil</button></div></div>';document.body.appendChild(w);w.querySelector('.alert-cancel').onclick=()=>w.remove();w.querySelector('.alert-danger').onclick=()=>{w.remove();close();deleteCreditPaymentTransaction(tx.id)}};
+}
+function showCreditDeletePlan(id){
+ const p=creditPlans().find(x=>String(x.id)===String(id));if(!p)return;if(data.transactions.some(t=>String(t.creditPlanId||'')===String(p.id)&&t.creditPaymentKind)){showAlertCard('Gerçekleşmiş ödemesi olan plan silinemez.','Plan korunuyor','error');return}
+ const w=document.createElement('div');w.className='alert-card-wrap';w.innerHTML='<div class="alert-card"><h3>Planı sil?</h3><p>'+esc(p.name||'Ödeme planı')+' silinecek.</p><div class="alert-actions"><button class="alert-cancel">Vazgeç</button><button class="alert-danger">Sil</button></div></div>';document.body.appendChild(w);w.querySelector('.alert-cancel').onclick=()=>w.remove();w.querySelector('.alert-danger').onclick=()=>{w.remove();if(p.purchaseTransactionId){if(typeof markTransactionDeleted==='function')markTransactionDeleted(p.purchaseTransactionId);data.transactions=data.transactions.filter(t=>String(t.id)!==String(p.purchaseTransactionId))}data.creditPlans=data.creditPlans.filter(x=>String(x.id)!==String(p.id));data.reminders=(data.reminders||[]).filter(x=>String(x.id)!=='credit-plan-'+String(p.id));save();render(true);toast('Plan silindi.')};
+}
+function creditLoadScript(src,name){if(window[name])return Promise.resolve(window[name]);window.__creditScripts=window.__creditScripts||{};if(window.__creditScripts[src])return window.__creditScripts[src];window.__creditScripts[src]=new Promise((resolve,reject)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=()=>window[name]?resolve(window[name]):reject(new Error('Dosya okuma aracı yüklenemedi.'));e.onerror=()=>reject(new Error('Dosya okuma aracı açılamadı. İnternet bağlantısını kontrol et.'));document.head.appendChild(e)});return window.__creditScripts[src]}
+function creditGridRows(rows){
+ let kind='',out=[];(rows||[]).forEach(row=>{if(!Array.isArray(row))return;const a=row.map(v=>v??''),t=a.map(String).join(' ').toLocaleLowerCase('tr-TR');if(!kind&&(t.includes('kalan anapara')||t.includes('taksit no')))kind='loan';if(!kind&&(t.includes('hesap kesim')||t.includes('son ödeme tarihi')))kind='card';
+ const dates=[];a.forEach((v,i)=>{const d=creditDate(v);if(d)dates.push({i,d})});if(!dates.length)return;const nums=[];for(let i=dates[0].i+1;i<a.length;i++){if(creditDate(a[i]))continue;const n=creditNumber(a[i]);if(Number.isFinite(n))nums.push(n)}
+ if((kind==='loan'||(!kind&&nums.length>=5))&&nums.length>=5)out.push({kind:'loan',number:out.length+1,dueDate:dates[0].d,paidDate:dates[1]?.d||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if((kind==='card'||(!kind&&dates.length>=2))&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0].d,dueDate:dates[1].d,amount:nums[0]})});
+ return {kind:kind||out[0]?.kind||'',rows:out};
+}
+function creditTextRows(text){
+ const x=String(text||'').replace(/\r/g,''),low=x.toLocaleLowerCase('tr-TR'),kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',out=[],mr=/(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g,dr=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
+ x.split('\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[0])).filter(Number.isFinite),n=/^\s*(\d{1,3})\s+/.exec(line);
+ if(kind==='loan'&&n&&dates.length&&nums.length>=5)out.push({kind:'loan',number:+n[1],dueDate:dates[0],paidDate:dates[1]||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if(kind==='card'&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0],dueDate:dates[1],amount:nums[0]})});
+ return {kind:kind||out[0]?.kind||'',rows:out};
+}
+function creditDelimited(text){const lines=String(text||'').replace(/\r/g,'').split('\n').filter(x=>x.trim()),sep=lines[0]?.includes('\t')?'\t':lines[0]?.includes(';')?';':',';
+ return lines.map(line=>{const a=[];let v='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){v+='"';i++}else q=!q}else if(ch===sep&&!q){a.push(v.trim());v=''}else v+=ch}a.push(v.trim());return a})}
+function creditImportedPlan(parsed,meta){
+ const rows=parsed.rows.slice().sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
+ if(parsed.kind==='loan'){
+  const schedule=rows.map((r,i)=>{const paid=creditDate(r.paidDate);return {id:creditUID('installment'),number:Number(r.number||i+1),dueDate:r.dueDate,amount:creditRound(r.amount),principal:creditRound(Math.max(0,r.amount-r.interest-r.kkdf-r.bsmv)),interest:creditRound(r.interest),kkdf:creditRound(r.kkdf),bsmv:creditRound(r.bsmv),balanceAfter:creditRound(r.balanceAfter),status:paid&&paid<=localDateISO()?'paid':'planned',importedPaidDate:paid&&paid<=localDateISO()?paid:null,importedPaidAmount:paid&&paid<=localDateISO()?creditRound(r.amount):0,payments:[]}});
+  const first=schedule[0],initial=creditRound(Number(first.balanceAfter||0)+Number(first.principal||0));return {id:creditUID('credit'),kind:'loan',name:meta.name||'Banka kredisi ödeme planı',lender:meta.lender||'Banka',paymentAccount:meta.paymentAccount,initialPrincipal:initial,installmentAmount:first.amount,installmentCount:schedule.length,schedule,source:meta.source,sourceFile:meta.file,sourceFingerprint:meta.fingerprint,status:'active',createdAt:new Date().toISOString()};
+ }
+ const schedule=rows.map((r,i)=>({id:creditUID('installment'),number:Number(r.number||i+1),statementDate:r.statementDate,dueDate:r.dueDate,amount:creditRound(r.amount),status:'planned',payments:[]}));
+ return {id:creditUID('credit'),kind:'cardSchedule',name:meta.name||'Kredi kartı gelecek dönem taksitleri',lender:meta.lender||'Kredi kartı',cardAccount:meta.cardAccount,paymentAccount:meta.paymentAccount,installmentCount:schedule.length,schedule,source:meta.source,sourceFile:meta.file,sourceFingerprint:meta.fingerprint,status:'active',createdAt:new Date().toISOString()};
+}
+function showCreditImportModal(){
+ const cards=creditCards(),accounts=creditPayAccounts(),html='<div class="settings-modal" id="creditImportModal"><div class="settings-modal-card credit-editor-card"><h3>PDF / Excel ödeme planı aktar</h3><label>PDF / Excel / CSV dosyası</label><input id="creditImportFile" type="file" class="field" accept=".pdf,.xlsx,.xls,.csv,.txt"><label>Veya tabloyu yapıştır</label><textarea id="creditImportPaste" class="field" rows="4" placeholder="Taksit no · Vade · Taksit tutarı · Faiz · KKDF · BSMV · Kalan anapara"></textarea><button class="credit-import-read" id="creditImportRead" type="button">Tabloyu oku</button><div id="creditImportStatus" class="credit-form-hint">PDF/Excel dosyaları cihaz üzerinde işlenir; dosyanın kendisi sunucuya gönderilmez. Okuyucu kütüphanesi ilk kullanımda internetten yüklenir.</div><div id="creditImportPreview" hidden></div><div id="creditImportFields" hidden><label>Plan adı</label><input id="creditImportName" class="field" placeholder="Ödeme planı"><label>Banka / kart</label><input id="creditImportLender" class="field"><div id="creditImportLoanFields"><label>Kredi ödeme hesabı</label><select id="creditImportLoanAccount" class="field">'+creditOptions(accounts,accounts.includes('Banka')?'Banka':accounts[0]||'')+'</select></div><div id="creditImportCardFields" hidden><label>Kredi kartı hesabı</label><select id="creditImportCardAccount" class="field">'+creditOptions(cards,cards[0]||'')+'</select><label>Ödeme hesabı</label><select id="creditImportCardPayment" class="field">'+creditOptions(accounts,accounts.includes('Banka')?'Banka':accounts[0]||'')+'</select></div></div><div class="expected-income-modal-actions"><button id="creditImportCancel" class="secondary" type="button">Kapat</button><button id="creditImportConfirm" class="primary" type="button" disabled>Planı aktar</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditImportModal'),status=m.querySelector('#creditImportStatus'),preview=m.querySelector('#creditImportPreview'),fields=m.querySelector('#creditImportFields'),confirm=m.querySelector('#creditImportConfirm');let parsed=null,meta=null;m.querySelector('#creditImportCancel').onclick=()=>m.remove();
+ async function readFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='pdf'){await creditLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjsLib');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
+   for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),content=await page.getTextContent(),groups={};content.items.forEach(item=>{if(!item.str||!item.str.trim())return;const y=Math.round(Number(item.transform?.[5]||0)*2)/2;(groups[y]||(groups[y]=[])).push({x:Number(item.transform?.[4]||0),text:item.str})});Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(t=>t.text).join(' ')))}return creditTextRows(lines.join('\n'))}
+  if(ext==='xlsx'||ext==='xls'){await creditLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','XLSX');const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}),rows=[];wb.SheetNames.forEach(name=>{const sh=wb.Sheets[name];if(sh)rows.push(...window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}))});return creditGridRows(rows)}
+  const text=await file.text(),grid=creditGridRows(creditDelimited(text));return grid.rows.length?grid:creditTextRows(text);
+ }
+ function previewResult(result,file){
+  if(!result?.rows?.length)throw new Error('Taksit satırları tanınamadı. Belge metin tabanlı değilse OCR veya tabloyu yapıştırma gerekebilir.');
+  const seen=new Set();result.rows=result.rows.filter(r=>{const key=r.dueDate+'|'+Number(r.amount).toFixed(2);if(seen.has(key))return false;seen.add(key);return true});parsed=result;
+  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\.xlsx?$/)?'excel':'table'};
+  const total=creditRound(result.rows.reduce((s,r)=>s+Number(r.amount||0),0)),sample=result.rows.slice(0,6).map(r=>'<div class="credit-import-preview-row"><span>'+Number(r.number||1)+'. · '+creditDateText(r.dueDate)+'</span><b>'+money(r.amount)+'</b></div>').join('');
+  preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+result.rows.length+' taksit algılandı</b><span>'+money(total)+' toplam</span></div>'+sample;fields.hidden=false;const loan=result.kind==='loan';m.querySelector('#creditImportLoanFields').hidden=!loan;m.querySelector('#creditImportCardFields').hidden=loan;confirm.disabled=loan?!accounts.length:(!cards.length||!accounts.length);status.textContent=loan?'Banka kredisi ödeme planı algılandı.':'Kredi kartı gelecek dönem çizelgesi algılandı.';
+ }
+ m.querySelector('#creditImportRead').onclick=async()=>{const file=m.querySelector('#creditImportFile').files[0],paste=m.querySelector('#creditImportPaste').value.trim();if(!file&&!paste){status.textContent='Dosya seç veya tabloyu yapıştır.';return}confirm.disabled=true;status.textContent='Dosya okunuyor…';try{previewResult(file?await readFile(file):creditTextRows(paste),file)}catch(e){parsed=null;fields.hidden=true;preview.hidden=true;status.textContent=e.message||'Dosya okunamadı.'}};
+ confirm.onclick=()=>{if(!parsed||!parsed.rows.length)return;const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};if(loan)details.paymentAccount=m.querySelector('#creditImportLoanAccount').value;else{details.cardAccount=m.querySelector('#creditImportCardAccount').value;details.paymentAccount=m.querySelector('#creditImportCardPayment').value}if(!details.paymentAccount||(!loan&&!details.cardAccount)){showAlertCard('Ödeme ve kart hesaplarını seç.','Hesap gerekli','error');return}if(creditPlans().some(p=>p.sourceFingerprint&&p.sourceFingerprint===meta.fingerprint)){showAlertCard('Bu belge daha önce aktarılmış.','Mükerrer belge','error');return}const p=creditImportedPlan(parsed,details);creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(p.schedule.length+' taksit aktarıldı.')};
+ m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function creditBindActions(){
+ const a=document.getElementById('creditAddLoan');if(a)a.onclick=()=>showCreditLoanModal();const b=document.getElementById('creditAddCard');if(b)b.onclick=()=>showCreditCardPlanModal();const c=document.getElementById('creditAddStatement');if(c)c.onclick=()=>showCreditStatementModal();const d=document.getElementById('creditImport');if(d)d.onclick=()=>showCreditImportModal();
+ document.querySelectorAll('[data-credit-pay]').forEach(x=>x.onclick=()=>{const pair=String(x.dataset.creditPay||'').split('|');if(pair.length===2)showCreditPaymentModal(pair[0],pair[1])});
+ document.querySelectorAll('[data-credit-restructure]').forEach(x=>x.onclick=()=>showCreditLoanModal(x.dataset.creditRestructure));
+ document.querySelectorAll('[data-credit-delete]').forEach(x=>x.onclick=()=>showCreditDeletePlan(x.dataset.creditDelete));
+}
+
+function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+(isAddSheet?'<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>':'')+'</div>';applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+// Narrow entry point for native home-widget quick actions. Keep page/render
+// private inside this IIFE while exposing only the validated action selector.
+window.__dengeHandleWidgetAction = function(action) {
+ if(action==='settings') {
+  page='settings';
+ } else if(action==='income' || action==='expense') {
+  window.homeAddType=action;
+  page='add';
+ } else {
+  return false;
+ }
+ render(true);
+ return action==='settings'
+  ? page==='settings' && !!document.querySelector('#app .setting-group')
+  : page==='add' && !!document.querySelector('#app .add-page');
+};
+
+window.__dengeSystemThemeChanged=()=>{if(data.settings.theme==='Sistem'){applyTheme();render()}};if(window.matchMedia){const mq=window.matchMedia('(prefers-color-scheme: dark)');const onSystemThemeChange=()=>{if(data.settings.theme==='Sistem')window.__dengeSystemThemeChanged()};if(mq.addEventListener)mq.addEventListener('change',onSystemThemeChange);else if(mq.addListener)mq.addListener(onSystemThemeChange)}
+function toast(message,type='success'){
+ const prior=document.getElementById('dengeToast');if(prior)prior.remove();
+ const el=document.createElement('div');el.id='dengeToast';el.className='denge-toast'+(type==='error'?' error':'');
+ el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.textContent=appText(message);
+ document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('show'));
+ setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),220)},2600);
+}
+function showBalanceWarning(message,onContinue,title='Bakiye uyarısı'){
+ if(document.activeElement&&typeof document.activeElement.blur==='function')document.activeElement.blur();
+ const html='<div class="settings-modal" id="balanceWarningModal"><div class="confirm-card"><div class="confirm-icon">'+sicon('alert')+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="balanceWarningCancel">Vazgeç</button><button type="button" class="goal-primary" id="balanceWarningContinue">Yine de devam et</button></div></div></div>';
+ document.getElementById('balanceWarningModal')?.remove();
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('balanceWarningModal');
+ document.getElementById('balanceWarningCancel').onclick=()=>modal.remove();
+ document.getElementById('balanceWarningContinue').onclick=()=>{modal.remove();if(typeof onContinue==='function')onContinue()};
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function showAlertCard(message,title='Bilgi',type='info'){message=appText(message);title=appText(title);const icon=type==='error'?'alert':type==='success'?'check':'info';const html='<div class="alert-card-wrap" id="alertCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon(icon)+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="alert-actions"><button class="alert-primary" id="alertOk">'+appText('Tamam')+'</button></div></div></div>';document.body.insertAdjacentHTML('beforeend',html);const w=document.getElementById('alertCardWrap');const close=()=>w&&w.remove();document.getElementById('alertOk').onclick=close;w.onclick=e=>{if(e.target===w)close()};setTimeout(()=>document.getElementById('alertOk')?.focus(),0)}
+function showInputCard(title,description,placeholder,callback){const html='<div class="alert-card-wrap" id="inputCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon('edit')+'</div><h3>'+esc(title)+'</h3><p>'+esc(description||'')+'</p><input id="alertInput" class="alert-input" autocomplete="off" placeholder="'+esc(placeholder||'')+'"><div class="alert-actions"><button class="alert-cancel" id="inputCancel">Vazgeç</button><button class="alert-primary" id="inputOk">Devam</button></div></div></div>';document.body.insertAdjacentHTML('beforeend',html);const w=document.getElementById('inputCardWrap'),i=document.getElementById('alertInput');const close=()=>w&&w.remove();document.getElementById('inputCancel').onclick=close;document.getElementById('inputOk').onclick=()=>{const v=i.value;close();callback(v)};i.onkeydown=e=>{if(e.key==='Enter')document.getElementById('inputOk').click()};i.focus()}
+const appAlert=(message,title='Bilgi')=>showAlertCard(message,title,message.toLowerCase().includes('geçerli')||message.toLowerCase().includes('geçersiz')?'error':'info');
+
+function findTx(id){return data.transactions.find(t=>String(t.id)===String(id))}
+function showDebtTransactionDetail(id,tx,debt){
+ const payment=isDebtPaymentTransaction(tx);
+ const modal=document.createElement('div');modal.className='tx-detail-modal';modal.id='txDetailModal';
+ const person=esc(tx.person||debt&&debt.person||'Kişi');
+ modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('debt')+'</span><div><h3>'+esc(tx.name||'Borç / Alacak hareketi')+'</h3><p>'+person+' · '+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" id="txDetailClose">×</button></div><div class="tx-detail-amount '+(Number(tx.amount)>=0?'income':'expense')+'">'+(Number(tx.amount)>=0?'+':'−')+money(Math.abs(Number(tx.amount)||0))+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Hareket</small><b>'+(payment?(debtDirectionOf(debt)==='receivable'?'Tahsilat':'Geri ödeme'):(debtDirectionOf(debt)==='receivable'?'Borç verdin':'Borç aldın'))+'</b></div><div class="tx-detail-cell"><small>Hesap</small><b>'+esc(tx.account||'—')+'</b></div><div class="tx-detail-cell"><small>Bağlı kayıt</small><b>'+person+'</b></div><div class="tx-detail-cell"><small>Tarih</small><b>'+esc(tx.date||'—')+'</b></div></div><div class="tx-modal-actions"><button class="tx-edit-btn" id="txEditBtn">'+sicon('edit')+' '+(payment?'Ödemeyi düzenle':'Borç kaydını düzenle')+'</button><button class="tx-delete-btn" id="txDeleteBtn">'+sicon('trash')+' '+(payment?'Hareketi sil':'Borç kaydını ve hareketlerini sil')+'</button></div></div>';
+ document.body.appendChild(modal);
+ const close=()=>modal.remove();modal.querySelector('#txDetailClose').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};
+ modal.querySelector('#txEditBtn').onclick=()=>{close();if(payment){const paymentId=tx.debtPaymentId||(debt.payments||[]).find(p=>String(p.date||'')===String(tx.date||'')&&Math.abs(Number(p.amount)||0)===Math.abs(Number(tx.amount)||0))?.id;if(paymentId)showDebtPaymentEditModal(debt.id,paymentId)}else showDebtRecordModal(debt.id)};
+ modal.querySelector('#txDeleteBtn').onclick=()=>{close();showTransactionDelete(id)};
+}
+function showTransactionDetail(id){
+ const t=findTx(id);if(!t)return;
+ if(t.creditPlanId!=null){showCreditPaymentDetail(t);return}
+ if(t.type==='debt'){
+  const debt=findDebtForTransaction(t);
+  if(debt){showDebtTransactionDetail(id,t,debt);return}
+ }
+ const isTransfer=t.type==='transfer';
+ const accounts=isTransfer?transferAccountsOf(t):null;
+ const amount=isTransfer?transferAmountOf(t):Math.abs(Number(t.amount)||0);
+ const amountClass=isTransfer?'transfer':(Number(t.amount)>=0?'income':'expense');
+ const amountPrefix=isTransfer?'':(Number(t.amount)>=0?'+':'−');
+ const headerCategory=isTransfer?'Transfer':(t.category||'');
+ const detailGrid=isTransfer
+  ?'<div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Hedef hesap</small><b>'+esc(accounts.to||'—')+'</b></div><div class="tx-detail-cell"><small>Tarih</small><b>'+esc(t.date||'—')+'</b></div><div class="tx-detail-cell"><small>Saat</small><b>'+esc(t.time||'—')+'</b></div></div>'
+  :'<div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kategori</small><b>'+esc(t.category||'—')+'</b></div><div class="tx-detail-cell"><small>Hesap</small><b>'+esc(t.account||'—')+'</b></div><div class="tx-detail-cell"><small>Tarih</small><b>'+esc(t.date||'—')+'</b></div><div class="tx-detail-cell"><small>Saat</small><b>'+esc(t.time||'—')+'</b></div></div>';
+ const html='<div class="tx-detail-modal" id="txDetailModal"><div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon(isTransfer?'transfer':(t.amount>=0?'wallet':'tag'))+'</span><div><h3>'+esc(t.name||headerCategory)+'</h3><p>'+esc(headerCategory)+' · '+esc(t.date||'')+' · '+esc(t.time||'')+'</p></div><button class="tx-close" id="txDetailClose">×</button></div><div class="tx-detail-amount '+amountClass+'">'+amountPrefix+money(amount)+'</div>'+detailGrid+'<div class="tx-modal-actions"><button class="tx-edit-btn" id="txEditBtn">'+sicon('edit')+' Düzenle</button><button class="tx-delete-btn" id="txDeleteBtn">'+sicon('trash')+' Sil</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('txDetailModal');
+ document.getElementById('txDetailClose').onclick=()=>modal.remove();
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+ document.getElementById('txEditBtn').onclick=()=>{modal.remove();showEditTransaction(id)};
+ document.getElementById('txDeleteBtn').onclick=()=>{modal.remove();showTransactionDelete(id)};
+}
+async function deleteTransactionAndSync(id){
+ const deletedTx=(data.transactions||[]).find(item=>String(item.id)===String(id));
+ if(!deletedTx)return;
+ if(deletedTx.creditPlanId!=null){deleteCreditPaymentTransaction(id);return}
+ const debt=deletedTx.type==='debt'?findDebtForTransaction(deletedTx):null;
+ if(debt){
+  const isOrigin=String(debt.openingTransactionId||'')===String(deletedTx.id)||!isDebtPaymentTransaction(deletedTx);
+  if(isOrigin){
+   const origin=findDebtOriginTransaction(debt);
+   const personKey=String(debt.person||'').trim().toLocaleLowerCase('tr-TR');
+   const linked=(data.transactions||[]).filter(tx=>String(tx.debtId||'')===String(debt.id)||origin&&String(tx.id)===String(origin.id)||!tx.debtId&&tx.type==='debt'&&String(tx.person||'').trim().toLocaleLowerCase('tr-TR')===personKey&&isDebtPaymentTransaction(tx));
+   linked.forEach(t=>markTransactionDeleted(t.id));
+   debtOriginIds(debt).forEach(markTransactionDeleted);
+   data.transactions=(data.transactions||[]).filter(tx=>!linked.some(t=>String(t.id)===String(tx.id)));
+   data.debts=(data.debts||[]).filter(item=>String(item.id)!==String(debt.id));
+   data.reminders=(data.reminders||[]).filter(reminder=>String(reminder.id)!=='debt-due-'+String(debt.id));
+  }else{
+   const paymentId=String(deletedTx.debtPaymentId||'');
+   const payments=Array.isArray(debt.payments)?debt.payments:[];
+   let index=paymentId?payments.findIndex(payment=>String(payment.id)===paymentId):-1;
+   if(index<0){
+    index=payments.findIndex(payment=>String(payment.date||'')===String(deletedTx.date||'')&&Math.abs(Number(payment.amount)||0)===Math.abs(Number(deletedTx.amount)||0));
+   }
+   if(index>=0)payments.splice(index,1);
+   else{
+    // Legacy quick repayments did not store a payment array; reverse their
+    // principal reduction so removing the movement restores the outstanding debt.
+    const amount=Math.abs(Number(deletedTx.amount)||0);
+    const principalBase=Math.max(0,Number(debt.principalAmount!==undefined?debt.principalAmount:debt.amount)||0);
+    const principalNow=debtPrincipalRemaining(debt);
+    debt.principalRemaining=Math.min(principalBase,principalNow+amount);
+    debt.remaining=Math.max(debt.principalRemaining,Number(debt.remaining||0)+amount);
+   }
+   debt.payments=payments;
+   const recalculated=payments.length||Number(debt.interestRateMonthly)>0?recalculateDebtLedger(debt):{ok:true};
+   if(!recalculated.ok){showAlertCard('Ödeme silindi ancak borç bakiyesi yeniden hesaplanamadı. Kayıt korunuyor.','Borç kaydı kontrol edilmeli','error');return}
+   syncDebtReminder(debt);
+   markTransactionDeleted(deletedTx.id);
+   data.transactions=(data.transactions||[]).filter(item=>String(item.id)!==String(id));
+  }
+ }else{
+  if(deletedTx.recurringId!=null){
+   const month=String(deletedTx.date||'').slice(0,7);
+   const recurring=(data.recurring||[]).find(r=>String(r.id)===String(deletedTx.recurringId));
+   if(recurring&&month.length===7&&month[4]==='-'){
+    if(!Array.isArray(recurring.generatedMonths))recurring.generatedMonths=[];
+    if(!recurring.generatedMonths.includes(month))recurring.generatedMonths.push(month);
+   }
+  }
+  if(deletedTx.expectedIncomeId!=null){
+   const expected=(data.expectedIncomes||[]).find(item=>String(item.id)===String(deletedTx.expectedIncomeId));
+   if(expected&&expected.status==='received'){
+    expected.status='pending';delete expected.realizedTransactionId;delete expected.receivedAmount;delete expected.receivedDate;delete expected.receivedAt;
+    expected.updatedAt=new Date().toISOString();clearExpectedIncomeAlertState(expected.id);
+   }
+  }
+  markTransactionDeleted(id);
+  data.transactions=(data.transactions||[]).filter(item=>String(item.id)!==String(id));
+ }
+ save();render();
+ const cloud=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+ if(!cloud||!cloud.userId){toast(appText('İşlem cihazdan silindi. Cloud eşitlemesi için giriş yapmalısın.'));return}
+ if(!navigator.onLine){toast(appText('İşlem cihazdan silindi. İnternet gelince Cloud ile eşitlenecek.'));return}
+ try{
+  await window.DengeCloud.syncNow();updateCloudPanel();
+  toast(appText(debt&&String(deletedTx.id)!==String(debt.openingTransactionId)?'Ödeme silindi, borç bakiyesi güncellendi.':'İşlem silindi ve Denge Cloud ile eşitlendi.'));
+ }catch(error){
+  updateCloudPanel();
+  const detail=window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(error):(error&&error.message?error.message:'');
+  showAlertCard(appText('İşlem silindi ancak Cloud eşitlemesi tamamlanamadı.')+(detail?' '+detail:''),'Denge Cloud','error');
+ }
+}
+function showTransactionDelete(id){
+ const t=findTx(id);if(!t)return;
+ const debt=t.type==='debt'?findDebtForTransaction(t):null;
+ const payment=debt&&isDebtPaymentTransaction(t);
+ const isTransfer=t.type==='transfer';
+ const description=payment?'Bu ödeme hareketi silinecek ve kalan borç yeniden hesaplanacak.':debt?'Bu borç / alacak kaydı ve bağlı tüm ödeme hareketleri silinecek. Hesap bakiyeleri de güncellenecek.':isTransfer?'Bu transfer silinecek. Kaynak ve hedef hesap bakiyeleri işlem kayıtlarından otomatik olarak yeniden hesaplanacak.':(t.name||t.category)+' işlemini silmek istediğine emin misin? Bu işlem geri alınamaz.';
+ const title=payment?'Ödeme hareketini sil':debt?'Borç / alacak kaydını sil':isTransfer?'Transferi sil':'İşlemi sil';
+ const html='<div class="alert-card-wrap" id="txDeleteWrap"><div class="alert-card"><div class="alert-icon">'+sicon('trash')+'</div><h3>'+title+'</h3><p>'+esc(description)+'</p><div class="alert-actions"><button class="alert-cancel" id="txDelCancel">Vazgeç</button><button class="alert-danger" id="txDelOk">Sil</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const modal=document.getElementById('txDeleteWrap');
+ document.getElementById('txDelCancel').onclick=()=>modal.remove();
+ document.getElementById('txDelOk').onclick=()=>{modal.remove();deleteTransactionAndSync(id)};
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function showEditTransaction(id){
+ const t=findTx(id);if(!t)return;
+ if(t.type==='transfer'){
+  const accountNames=[...new Set((data.accounts||[]).map(account=>String(account&&account.name||'').trim()).filter(Boolean))];
+  const current=transferAccountsOf(t);
+  const from=accountNames.includes(current.from)?current.from:(accountNames[0]||'');
+  const to=accountNames.includes(current.to)&&current.to!==from?current.to:(accountNames.find(name=>name!==from)||'');
+  const transferAmount=transferAmountOf(t);
+  const html='<div class="tx-detail-modal" id="txEditModal"><div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('transfer')+'</span><div><h3>Transferi düzenle</h3><p>Kaynak, hedef hesap ve tutarı güncelle.</p></div><button class="tx-close" id="txEditClose">×</button></div><div class="tx-edit-form"><label>Transfer tutarı</label><input id="editTransferAmount" class="edit-field" inputmode="decimal" value="'+esc(String(transferAmount))+'"><label>Açıklama</label><input id="editTransferName" class="edit-field" value="'+esc(t.name||'Transfer')+'"><label>Kaynak hesap</label>'+styledSelectMarkup('editTransferFrom',accountNames,from,'Kaynak hesap seç','account','Hesap seç')+'<label>Hedef hesap</label>'+styledSelectMarkup('editTransferTo',accountNames,to,'Hedef hesap seç','account','Hesap seç')+'<label>Tarih</label>'+styledDatePickerMarkup('editTransferDate',t.date||localDateISO(),'Tarih seç')+'<div class="tx-edit-actions"><button class="tx-cancel" id="txEditCancel">Vazgeç</button><button class="tx-save" id="txEditSave">Kaydet</button></div></div></div></div>';
+  document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('txEditModal');
+  bindStyledSelects(modal);bindStyledDatePickers(modal);
+  const close=()=>modal.remove();
+  document.getElementById('txEditClose').onclick=close;
+  document.getElementById('txEditCancel').onclick=close;
+  modal.onclick=e=>{if(e.target===modal)close()};
+  document.getElementById('txEditSave').onclick=()=>{
+   const amount=parseMoneyInput(document.getElementById('editTransferAmount').value);
+   const name=document.getElementById('editTransferName').value.trim();
+   const fromAccount=document.getElementById('editTransferFrom').value;
+   const toAccount=document.getElementById('editTransferTo').value;
+   const date=document.getElementById('editTransferDate').value;
+   if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir transfer tutarı girin.','Geçersiz tutar','error');return}
+   if(!fromAccount||!toAccount||!accountNames.includes(fromAccount)||!accountNames.includes(toAccount)){showAlertCard('Kaynak ve hedef hesapları seçin.','Hesap seçilmedi','error');return}
+   if(fromAccount===toAccount){showAlertCard('Kaynak ve hedef hesap aynı olamaz.','Transfer güncellenemedi','error');return}
+   if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}
+   const currentBalances=computedAccountBalances(),oldAccounts=transferAccountsOf(t),oldAmount=transferAmountOf(t);
+   const currentFrom=Number(currentBalances[fromAccount]||0),oldImpact=oldAccounts.from===fromAccount?-oldAmount:(oldAccounts.to===fromAccount?oldAmount:0);
+   const afterFrom=Math.round((currentFrom-oldImpact-amount)*100)/100;
+   const commitTransferEdit=()=>{
+    t.type='transfer';t.amount=0;t.transferAmount=Math.round(amount*100)/100;t.name=name||'Transfer';t.category='Transfer';
+    t.fromAccount=fromAccount;t.toAccount=toAccount;t.account=toAccount;t.date=date;
+    save();close();render();toast('Transfer güncellendi. Hesap bakiyeleri yeniden hesaplandı.');
+   };
+   if(afterFrom<-.009){showBalanceWarning(fromAccount+' hesabının transfer düzenlemesinden sonraki bakiyesi '+money(afterFrom)+' olacak. Eksi bakiyeye izin vermek istiyor musun?',commitTransferEdit,'Kaynak hesap eksiye düşecek');return}
+   commitTransferEdit();
+  };
+  return;
+ }
+ let type=t.amount>=0?'income':'expense';let cats=data.categories[type]||[];
+ const html='<div class="tx-detail-modal" id="txEditModal"><div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('edit')+'</span><div><h3>İşlemi düzenle</h3><p>Bilgilerini güncelle.</p></div><button class="tx-close" id="txEditClose">×</button></div><div class="tx-edit-form"><label>İşlem türü</label><div class="type-switch edit-type-switch"><button type="button" id="editIncomeType" class="type-btn income-type '+(type==='income'?'active':'')+'"><span class="type-svg">'+sicon('income')+'</span><b>Gelir</b></button><button type="button" id="editExpenseType" class="type-btn expense-type '+(type==='expense'?'active':'')+'"><span class="type-svg">'+sicon('expense')+'</span><b>Gider</b></button></div><label>Tutar</label><small class="amount-expression-hint">Örn: 766,55+115+115</small><input id="editAmount" class="edit-field" inputmode="decimal" value="'+esc(String(Math.abs(Number(t.amount)||0)))+'"><label>Açıklama</label><input id="editName" class="edit-field" value="'+esc(t.name||'')+'"><label>Kategori</label><button type="button" id="editCategory" class="edit-field edit-picker-trigger"><span>'+esc(t.category||cats[0]||'Kategori seç')+'</span><span class="chev">›</span></button><label>Hesap</label><button type="button" id="editAccount" class="edit-field edit-picker-trigger"><span>'+esc(t.account||data.accounts[0]?.name||'Hesap seç')+'</span><span class="chev">›</span></button><label>Tarih</label><input id="editDate" class="edit-field" type="date" value="'+esc(t.date||localDateISO())+'"><div class="tx-edit-actions"><button class="tx-cancel" id="txEditCancel">Vazgeç</button><button class="tx-save" id="txEditSave">Kaydet</button></div></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const m=document.getElementById('txEditModal'),catBtn=document.getElementById('editCategory'),accBtn=document.getElementById('editAccount'),incomeTypeBtn=document.getElementById('editIncomeType'),expenseTypeBtn=document.getElementById('editExpenseType');let category=t.category||cats[0]||'';let account=t.account||data.accounts[0]?.name||'';
+ const setEditType=nextType=>{
+  if(nextType!=='income'&&nextType!=='expense')return;
+  type=nextType;cats=Array.isArray(data.categories&&data.categories[type])?data.categories[type]:[];
+  if(!cats.includes(category))category=cats[0]||'';
+  catBtn.querySelector('span').textContent=category||'Kategori seç';
+  incomeTypeBtn.classList.toggle('active',type==='income');expenseTypeBtn.classList.toggle('active',type==='expense');
+ };
+ incomeTypeBtn.onclick=()=>setEditType('income');expenseTypeBtn.onclick=()=>setEditType('expense');
+ const picker=(kind)=>{
+  const items=kind==='category'?(data.categories[type]||[]):data.accounts.map(a=>a.name);const current=kind==='category'?category:account;
+  const title=kind==='category'?'Kategori seç':'Hesap seç';const icon=kind==='category'?sicon('tag'):sicon('card');
+  const p='<div class="settings-modal picker-modal" id="editPicker"><div class="settings-modal-card picker-card"><div class="picker-title"><span class="picker-modal-icon">'+icon+'</span><div><h3>'+title+'</h3><p>Bir seçim yap.</p></div></div><div class="picker-list">'+items.map(x=>'<button type="button" class="picker-item '+(x===current?'active':'')+'" data-edit-pick="'+esc(x)+'"><span>'+esc(x)+'</span><span class="picker-check">'+(x===current?'✓':'')+'</span></button>').join('')+'</div><button type="button" class="modal-close" id="editPickerClose">Kapat</button></div></div>';
+  document.body.insertAdjacentHTML('beforeend',p);const pm=document.getElementById('editPicker');pm.querySelectorAll('[data-edit-pick]').forEach(b=>b.onclick=()=>{if(kind==='category'){category=b.dataset.editPick;catBtn.querySelector('span').textContent=category}else{account=b.dataset.editPick;accBtn.querySelector('span').textContent=account}pm.remove()});document.getElementById('editPickerClose').onclick=()=>pm.remove();pm.onclick=e=>{if(e.target===pm)pm.remove()}
+ };
+ catBtn.onclick=()=>picker('category');accBtn.onclick=()=>picker('account');
+ const close=()=>m.remove();document.getElementById('txEditClose').onclick=close;document.getElementById('txEditCancel').onclick=close;m.onclick=e=>{if(e.target===m)close()};
+ document.getElementById('txEditSave').onclick=()=>{
+  const n=parseMoneyExpression(document.getElementById('editAmount').value),name=document.getElementById('editName').value.trim(),date=document.getElementById('editDate').value;
+  if(!Number.isFinite(n)||n<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}
+  if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}
+  if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(account))){showAlertCard('İşlemin bağlı olacağı hesabı seçin.','Hesap seçilmedi','error');return}
+  const nextAmount=Math.round((type==='income'?n:-n)*100)/100,currentBalance=Number(computedAccountBalances()[account]||0);
+  const oldContribution=String(t.account||'')===String(account)?Number(t.amount||0):0;
+  const afterBalance=Math.round((currentBalance-oldContribution+nextAmount)*100)/100;
+  const commitTransactionEdit=()=>{
+   const expected=t.expectedIncomeId!=null?(data.expectedIncomes||[]).find(item=>String(item.id)===String(t.expectedIncomeId)):null;
+   t.amount=nextAmount;t.type=type;t.name=name||category;t.category=category;t.account=account;t.date=date;
+   if(expected){
+    if(type==='income'){
+     expected.status='received';expected.receivedAmount=Math.abs(nextAmount);expected.receivedDate=date;expected.realizedTransactionId=t.id;expected.receivedAt=expected.receivedAt||new Date().toISOString();
+    }else{
+     expected.status='pending';delete expected.realizedTransactionId;delete expected.receivedAmount;delete expected.receivedDate;delete expected.receivedAt;expected.updatedAt=new Date().toISOString();
+     delete t.expectedIncomeId;clearExpectedIncomeAlertState(expected.id);
+    }
+   }
+   save();close();render();toast('İşlem güncellendi. Hesap bakiyesi yeniden hesaplandı.')
+  };
+  if(nextAmount<0&&afterBalance<-.009){
+   const selectedAccount=(data.accounts||[]).find(a=>String(a.name)===String(account)),isCredit=accountTypeOf(selectedAccount)==='credit';
+   showBalanceWarning(isCredit?'Bu düzenleme kredi kartının kullanılabilir limitini '+money(Math.abs(afterBalance))+' kadar aşacak. Devam etmek istiyor musun?':account+' hesabının düzenleme sonrası bakiyesi '+money(afterBalance)+' olacak. Eksi bakiyeye izin vermek istiyor musun?',commitTransactionEdit,isCredit?'Kredi kartı limiti aşılacak':'Hesap bakiyesi eksiye düşecek');return;
+  }
+  commitTransactionEdit();
+ };
+}
+
+function showAddRecurring(existingRecord){
+ const editing=!!(existingRecord&&typeof existingRecord==='object'&&existingRecord.id!==undefined&&existingRecord.id!==null);
+ existingRecord=editing?existingRecord:null;
+ const accounts=(data.accounts||[]).filter(a=>isRealAccount(a.name));
+ const cats=[...(data.categories?.expense||[]),...(data.categories?.income||[])];
+ const record=existingRecord||{};
+ const escVal=v=>esc(String(v==null?'':v));
+ const html='<div class="settings-modal" id="recurringModal"><div class="pin-modal-card" style="text-align:left;max-width:340px;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain"><h3 style="margin-top:0">'+(editing?'Tekrarlayan İşlemi Düzenle':'Tekrarlayan İşlem Ekle')+'</h3>'
+  +'<label class="muted" style="font-size:11px">Tür</label><div class="debt-choice" style="margin-bottom:8px"><button type="button" data-rec-type="expense" class="'+(record.type==='income'?'':'active')+'">Gider</button><button type="button" data-rec-type="income" class="'+(record.type==='income'?'active':'')+'">Gelir</button></div>'
+  +'<label class="muted" style="font-size:11px">Ödeme grubu</label><select id="recKind" class="field" style="width:100%;margin-bottom:8px"><option value="other" '+(record.recurringKind==='other'||!record.recurringKind?'selected':'')+'>Diğer tekrarlayan işlem</option><option value="subscription" '+(record.recurringKind==='subscription'?'selected':'')+'>Abonelik (Netflix, Spotify vb.)</option><option value="fixed" '+(record.recurringKind==='fixed'?'selected':'')+'>Sabit gider (kira, fatura vb.)</option></select>'
+  +'<label class="muted" style="font-size:11px">Ad</label><input id="recName" class="field" placeholder="Örn: Netflix, Kira, Maaş" value="'+escVal(record.name)+'" style="width:100%;margin-bottom:8px">'
+  +'<label class="muted" style="font-size:11px">Tutar</label><div class="amount-field" style="margin-bottom:8px"><span>₺</span><small class="amount-expression-hint">Örn: 766,55+115+115</small><input id="recAmount" inputmode="decimal" placeholder="0" value="'+(record.amount!=null?escVal(record.amount):'')+'"></div>'
+  +'<label class="muted" style="font-size:11px">Kategori</label><select id="recCat" class="field" style="width:100%;margin-bottom:8px">'+cats.map(c=>'<option value="'+esc(c)+'" '+(c===record.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'
+  +'<label class="muted" style="font-size:11px">Hesap</label><select id="recAccount" class="field" style="width:100%;margin-bottom:8px">'+accounts.map(a=>'<option value="'+esc(a.name)+'" '+(a.name===record.account?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select>'
+  +'<label class="muted" style="font-size:11px">Ayın günü (1-31)</label><input id="recDay" class="field" type="number" min="1" max="31" step="1" inputmode="numeric" value="'+(record.dayOfMonth||1)+'" style="width:100%;margin-bottom:5px">'
+  +'<small class="muted" style="display:block;font-size:10px;margin:-1px 0 10px">29, 30 veya 31 seçildiğinde, daha kısa aylarda ayın son günü kullanılır.</small>'
+  +'<label class="muted" style="font-size:11px">Fatura kesim günü (1-31) · isteğe bağlı</label><input id="recStatementDay" class="field" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 15" value="'+(record.statementDay!=null?escVal(record.statementDay):'')+'" style="width:100%;margin-bottom:8px">'
+  +'<label class="muted" style="font-size:11px">Son ödeme günü (1-31) · isteğe bağlı</label><input id="recPaymentDueDay" class="field" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 28" value="'+(record.paymentDueDay!=null?escVal(record.paymentDueDay):'')+'" style="width:100%;margin-bottom:12px">'
+  +'<div class="pin-actions"><button class="pin-cancel" id="recCancel">Vazgeç</button><button class="pin-primary" id="recSave">'+(editing?'Değişiklikleri Kaydet':'Kaydet')+'</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const m=document.getElementById('recurringModal');
+ let type=record.type==='income'?'income':'expense';
+ const recKindSelect=document.getElementById('recKind');
+ if(recKindSelect)recKindSelect.disabled=type==='income';
+ document.querySelectorAll('[data-rec-type]').forEach(b=>b.onclick=()=>{type=b.dataset.recType;document.querySelectorAll('[data-rec-type]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(recKindSelect){recKindSelect.disabled=type==='income';if(type==='income')recKindSelect.value='other';syncStyledSelectLabel('recKind')}});
+ document.getElementById('recCancel').onclick=()=>m.remove();
+ document.getElementById('recSave').onclick=()=>{
+   const name=document.getElementById('recName').value.trim();
+   const recurringKind=type==='income'?'other':(document.getElementById('recKind')?.value||'other');
+   const amount=parseMoneyExpression(document.getElementById('recAmount').value);
+   const category=document.getElementById('recCat').value;
+   const account=document.getElementById('recAccount').value;
+   const dayOfMonth=Number(document.getElementById('recDay').value);
+   const statementDay=optionalRecurringDayValue(document.getElementById('recStatementDay').value);
+   const paymentDueDay=optionalRecurringDayValue(document.getElementById('recPaymentDueDay').value);
+   if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard('Ad ve geçerli tutar girin.','Eksik bilgi','error');return}
+   if(!Number.isInteger(dayOfMonth)||dayOfMonth<1||dayOfMonth>31){showAlertCard('Ayın günü 1 ile 31 arasında olmalıdır.','Geçersiz gün','error');return}
+   if(Number.isNaN(statementDay)||Number.isNaN(paymentDueDay)){showAlertCard('Fatura kesim ve son ödeme günleri 1 ile 31 arasında olmalıdır.','Geçersiz fatura tarihi','error');return}
+   data.recurring=data.recurring||[];
+   if(editing){
+     // Cloud sync may replace the in-memory data object while this editor is open.
+     // Re-find by stable ID; if the remote refresh temporarily omitted it, restore
+     // the edited snapshot rather than discarding the user's form submission.
+     const recurringId=record.id;
+     const targetIndex=data.recurring.findIndex(r=>String(r.id)===String(recurringId));
+     const latest=targetIndex>=0?data.recurring[targetIndex]:null;
+     const previousType=latest&&latest.type||record.type;
+     const updated=Object.assign({},record,latest||{},{id:recurringId,name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:latest?latest.active!==false:record.active!==false});
+     if(targetIndex>=0)data.recurring[targetIndex]=updated;
+     else data.recurring.push(updated);
+     if(previousType==='income'||updated.type==='income'){
+      (data.expectedIncomes||[]).filter(item=>String(item.recurringId)===String(recurringId)&&item.status==='pending').forEach(item=>{
+       if(updated.type!=='income'){item.status='cancelled';item.cancelledAt=new Date().toISOString();return}
+       const month=String(item.recurringMonth||item.date||'').slice(0,7).split('-').map(Number);
+       Object.assign(item,{name:updated.name,amount:Math.round(Math.abs(Number(updated.amount)||0)*100)/100,category:updated.category||'Diğer',account:updated.account,updatedAt:new Date().toISOString()});
+       if(month.length===2&&month[0]&&month[1]){const due=recurringDateForMonth(month[0],month[1]-1,updated.dayOfMonth);item.date=localDateISO(due)}
+      });
+     }
+   }else{
+     data.recurring.push({id:'rec-'+Date.now(),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[]});
+   }
+   save();m.remove();
+   if(!editing||type==='income'){try{processRecurring()}catch(e){}}
+   recurringView=recurringKind;
+   page=transactionsView==='recurring'?'transactions':'recurring';render();toast(editing?'Tekrarlayan işlem güncellendi.':'Tekrarlayan işlem eklendi.');
+ };
+ m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function bind(){enhanceNativePickers(document.getElementById('app'));installPickerObserver();creditBindActions();document.querySelectorAll('[data-transactions-more]').forEach(b=>b.onclick=()=>{transactionLimit+=30;render()});document.querySelectorAll('[data-transactions-less]').forEach(b=>b.onclick=()=>{transactionLimit=Math.max(30,transactionLimit-30);render()});document.querySelectorAll('[data-home-all-transactions]').forEach(b=>b.onclick=()=>{transactionsView='history';filter='all';q='';searchOpen=false;nav('transactions')});const budgetNotificationsToggle=document.getElementById('budgetNotificationsToggle'),budgetNotificationsPanel=document.getElementById('budgetNotificationsPanel');if(budgetNotificationsToggle&&budgetNotificationsPanel){budgetNotificationsToggle.onclick=()=>{const expanded=budgetNotificationsToggle.getAttribute('aria-expanded')!=='true';budgetNotificationsToggle.setAttribute('aria-expanded',String(expanded));budgetNotificationsPanel.hidden=!expanded;}}document.querySelectorAll('[data-networth-range]').forEach(b=>b.onclick=()=>{window.netWorthRange=b.dataset.networthRange;render(true)});const netWorthDateInput=document.getElementById('netWorthAsOfDate');if(netWorthDateInput)netWorthDateInput.onchange=()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(netWorthDateInput.value)){netWorthAsOfDate=netWorthDateInput.value;render(true)}};const debtOverviewAdd=document.getElementById('debtOverviewAdd');if(debtOverviewAdd)debtOverviewAdd.onclick=()=>{window.homeAddType='debt';nav('add')};
+ const addDetailedDebt=document.getElementById('addDetailedDebt');if(addDetailedDebt)addDetailedDebt.onclick=()=>showDebtRecordModal();
+ document.querySelectorAll('[data-debt-payment]').forEach(b=>b.onclick=()=>showDebtPaymentModal(b.dataset.debtPayment));
+ document.querySelectorAll('[data-debt-edit]').forEach(b=>b.onclick=()=>showDebtRecordModal(b.dataset.debtEdit));
+ document.querySelectorAll('[data-debt-delete]').forEach(b=>b.onclick=()=>showDebtDeleteConfirm(b.dataset.debtDelete));
+ document.querySelectorAll('[data-debt-history]').forEach(b=>b.onclick=()=>{
+  const debt=(data.debts||[]).find(d=>String(d.id)===String(b.dataset.debtHistory));if(!debt)return;
+  const rows=(debt.payments||[]).map(p=>{
+   const tx=(data.transactions||[]).find(t=>String(t.debtPaymentId||'')===String(p.id))||(data.transactions||[]).find(t=>String(t.debtId||'')===String(debt.id)&&isDebtPaymentTransaction(t)&&String(t.date||'')===String(p.date||'')&&Math.abs(Number(t.amount)||0)===Math.abs(Number(p.amount)||0));
+   return '<div class="report-year-row"><span>'+esc(p.date||'')+'</span><strong>'+money(p.amount||0)+'</strong><small>Faiz '+money(p.interestPaid||0)+' · Anapara '+money(p.principalPaid||0)+'</small><div class="debt-row-actions"><button type="button" class="secondary" data-payment-edit="'+esc(String(p.id))+'">Düzenle</button>'+(tx?'<button type="button" class="secondary danger" data-payment-delete="'+esc(String(tx.id))+'">Sil</button>':'')+'</div></div>';
+  }).join('');
+  const modal=document.createElement('div');modal.className='settings-modal';modal.innerHTML='<div class="settings-modal-card goal-modal-card"><h3>'+esc(debt.person||'Kişi')+' · Ödeme geçmişi</h3>'+(rows||'<p>Henüz ödeme hareketi yok.</p>')+'<button type="button" class="modal-close" id="debtHistoryClose">Kapat</button></div>';document.body.appendChild(modal);
+  modal.querySelector('#debtHistoryClose').onclick=()=>modal.remove();
+  modal.querySelectorAll('[data-payment-edit]').forEach(button=>button.onclick=()=>{modal.remove();showDebtPaymentEditModal(debt.id,button.dataset.paymentEdit)});
+  modal.querySelectorAll('[data-payment-delete]').forEach(button=>button.onclick=()=>{const tx=findTx(button.dataset.paymentDelete);modal.remove();if(tx)showTransactionDelete(tx.id)});
+  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+ });const debtOverviewHistory=document.getElementById('debtOverviewHistory');if(debtOverviewHistory)debtOverviewHistory.onclick=()=>{filter='debt';transactionsView='history';nav('transactions')};const saveWidgetNote=document.getElementById('saveWidgetNote');if(saveWidgetNote)saveWidgetNote.onclick=()=>{const input=document.getElementById('widgetNoteInput');data.widgetNote=String(input&&input.value||'').trim().slice(0,100);save();render();toast(data.widgetNote?'Widget notu kaydedildi.':'Widget notu temizlendi.')};const expectedHomeButton=document.querySelector('[data-home-expected-income]');if(expectedHomeButton)expectedHomeButton.onclick=()=>{transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true)};const quickAddFabButton=document.getElementById('quickAddFab');if(quickAddFabButton)quickAddFabButton.onclick=()=>{window.homeAddType=null;nav('add')};const quickAddOverlay=document.getElementById('quickAddOverlay');if(quickAddOverlay){quickAddOverlay.onclick=e=>{if(e.target===quickAddOverlay)nav('home')};const quickAddSheet=quickAddOverlay.querySelector('.quick-add-sheet');if(quickAddSheet)quickAddSheet.onclick=e=>e.stopPropagation()}document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav)nav(b.dataset.nav)});
+ const addReminder=document.getElementById('addReminder')||document.getElementById('addReminderEmpty');if(addReminder)addReminder.onclick=()=>showReminderEditor();
+ document.querySelectorAll('[data-reminder-toggle]').forEach(b=>b.onclick=()=>{const r=(data.reminders||[]).find(x=>String(x.id)===String(b.dataset.reminderToggle));if(!r)return;r.active=r.active===false;save();render(true);toast(r.active?'Hatırlatma etkinleştirildi.':'Hatırlatma duraklatıldı.')});
+ document.querySelectorAll('[data-reminder-edit]').forEach(b=>b.onclick=()=>{const r=(data.reminders||[]).find(x=>String(x.id)===String(b.dataset.reminderEdit));if(r)showReminderEditor(r)});
+ document.querySelectorAll('[data-reminder-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.reminderDel,r=(data.reminders||[]).find(x=>String(x.id)===String(id));if(!r)return;const modal=document.createElement('div');modal.className='settings-modal';modal.innerHTML='<div class="pin-modal-card"><div class="pin-modal-icon">'+sicon('trash')+'</div><h3>Hatırlatmayı sil?</h3><p>'+esc(r.title||'Hatırlatma')+' kaydı silinecek.</p><div class="pin-actions"><button class="pin-cancel" id="remDeleteCancel">Vazgeç</button><button class="pin-primary" id="remDeleteOk">Sil</button></div></div>';document.body.appendChild(modal);modal.querySelector('#remDeleteCancel').onclick=()=>modal.remove();modal.querySelector('#remDeleteOk').onclick=()=>{data.reminders=(data.reminders||[]).filter(x=>String(x.id)!==String(id));save();modal.remove();render(true);toast('Hatırlatma silindi.')};modal.onclick=e=>{if(e.target===modal)modal.remove()}});
+ document.querySelectorAll('[data-transactions-view]').forEach(b=>b.onclick=()=>{transactionsView=['history','expected','recurring'].includes(b.dataset.transactionsView)?b.dataset.transactionsView:'history';render(true);scrollTo(0,0)});
+ document.querySelectorAll('[data-expected-income-filter]').forEach(b=>b.onclick=()=>{expectedIncomeFilter=b.dataset.expectedIncomeFilter||'pending';render(true)});
+ const addExpected=document.getElementById('addExpectedIncome')||document.getElementById('addExpectedIncomeEmpty');if(addExpected)addExpected.onclick=()=>showExpectedIncomeEditor();
+ document.querySelectorAll('[data-expected-income-edit]').forEach(b=>b.onclick=()=>{const item=(data.expectedIncomes||[]).find(x=>String(x.id)===String(b.dataset.expectedIncomeEdit));if(item)showExpectedIncomeEditor(item)});
+ document.querySelectorAll('[data-expected-income-receive]').forEach(b=>b.onclick=()=>receiveExpectedIncome(b.dataset.expectedIncomeReceive));
+ document.querySelectorAll('[data-expected-income-pay]').forEach(b=>b.onclick=()=>payExpectedExpense(b.dataset.expectedIncomePay));
+ document.querySelectorAll('[data-expected-income-defer]').forEach(b=>b.onclick=()=>deferExpectedIncome(b.dataset.expectedIncomeDefer));
+ document.querySelectorAll('[data-expected-income-cancel]').forEach(b=>b.onclick=()=>cancelExpectedIncome(b.dataset.expectedIncomeCancel));
+ document.querySelectorAll('[data-recurring-view]').forEach(b=>b.onclick=()=>{recurringView=b.dataset.recurringView||'all';render(true)});
+ const addRecurringBtn=document.getElementById('addRecurring')||document.getElementById('addRecurringEmpty');
+ if(addRecurringBtn)addRecurringBtn.onclick=()=>showAddRecurring();
+ const recurringPendingDays=document.getElementById('recurringPendingDays');if(recurringPendingDays)recurringPendingDays.onchange=()=>{data.settings.recurringPendingDays=[1,3].includes(Number(recurringPendingDays.value))?Number(recurringPendingDays.value):1;save();try{processRecurring()}catch(e){console.warn('Bekleyen giderler güncellenemedi:',e)}render(true);toast('Bekleyenlere aktarım zamanı güncellendi.')};
+ document.querySelectorAll('[data-recurring-toggle]').forEach(b=>b.onclick=()=>{
+   const record=(data.recurring||[]).find(r=>String(r.id)===String(b.dataset.recurringToggle));
+   if(!record)return;
+   record.active=record.active===false;
+   save();render();toast(record.active?'Tekrarlayan işlem etkinleştirildi.':'Tekrarlayan işlem duraklatıldı.');
+ });
+ document.querySelectorAll('[data-recurring-edit]').forEach(b=>b.onclick=()=>{
+   const record=(data.recurring||[]).find(r=>String(r.id)===String(b.dataset.recurringEdit));
+   if(record)showAddRecurring(record);
+ });
+ document.querySelectorAll('[data-recurring-del]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.recurringDel;
+   const record=(data.recurring||[]).find(r=>String(r.id)===String(id));
+   if(!record)return;
+   const modalHtml='<div class="settings-modal" id="recurringDeleteModal"><div class="pin-modal-card" style="text-align:left;max-width:330px"><div class="confirm-icon">'+sicon('trash')+'</div><h3>Tekrarlayan işlemi sil</h3><p><b>'+esc(record.name||'İşlem')+'</b> tekrar listesinden kaldırılacak. Daha önce oluşturulmuş işlemler silinmeyecek.</p><div class="pin-actions"><button type="button" class="pin-cancel" id="recDeleteCancel">Vazgeç</button><button type="button" class="pin-primary" id="recDeleteConfirm">Sil</button></div></div></div>';
+   document.getElementById('recurringDeleteModal')?.remove();
+   document.body.insertAdjacentHTML('beforeend',modalHtml);
+   const modal=document.getElementById('recurringDeleteModal');
+   document.getElementById('recDeleteCancel').onclick=()=>modal.remove();
+   document.getElementById('recDeleteConfirm').onclick=()=>{
+     data.recurring=(data.recurring||[]).filter(r=>String(r.id)!==String(id));
+     save();modal.remove();render();toast('Tekrarlayan işlem silindi.');
+   };
+   modal.onclick=e=>{if(e.target===modal)modal.remove()};
+ });
+ const addGoalEmpty=document.getElementById('addGoalEmpty');
+ if(addGoalEmpty){const ag=document.getElementById('addGoal');if(ag)addGoalEmpty.onclick=()=>ag.click();}
+const profilePhotoBtn=document.getElementById('profilePhotoBtn');if(profilePhotoBtn)profilePhotoBtn.onclick=showProfilePhotoModal;document.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>showTransactionDetail(b.dataset.detail));document.querySelectorAll('[data-analysis-mode]').forEach(b=>b.onclick=()=>{analysisMode=b.dataset.analysisMode;render()});
+ document.querySelectorAll('[data-report-period]').forEach(b=>b.onclick=()=>{reportPeriod=['week','month','year'].includes(b.dataset.reportPeriod)?b.dataset.reportPeriod:'month';reportDrilldown=null;render()});document.querySelectorAll('[data-week-shift]').forEach(b=>b.onclick=()=>{const d=new Date(reportWeekStart+'T12:00:00');d.setDate(d.getDate()+Number(b.dataset.weekShift||0)*7);reportWeekStart=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');reportDrilldown=null;render()});const weekCurrent=document.querySelector('[data-week-current]');if(weekCurrent)weekCurrent.onclick=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));reportWeekStart=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');reportDrilldown=null;render()};document.querySelectorAll('[data-report-category]').forEach(b=>b.onclick=()=>{reportDrilldown={type:b.dataset.reportType==='income'?'income':'expense',category:b.dataset.reportCategory};render()});const reportClose=document.querySelector('[data-report-close]');if(reportClose)reportClose.onclick=()=>{reportDrilldown=null;render()};const mt=document.getElementById('monthTrigger'),mm=document.getElementById('monthMenu');if(mt&&mm){mt.onclick=e=>{e.stopPropagation();mm.hidden=!mm.hidden;mt.setAttribute('aria-expanded',String(!mm.hidden))};mm.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{analysisMonth=b.dataset.month;render()});document.addEventListener('click',function closeMonth(e){if(!mm.contains(e.target)&&e.target!==mt){mm.hidden=true;mt.setAttribute('aria-expanded','false')}})}const bmt=document.getElementById('budgetMonthTrigger'),bmm=document.getElementById('budgetMonthMenu');if(bmt&&bmm){bmt.onclick=e=>{e.stopPropagation();bmm.hidden=!bmm.hidden;bmt.setAttribute('aria-expanded',String(!bmm.hidden))};bmm.querySelectorAll('[data-budget-month]').forEach(b=>b.onclick=()=>{budgetMonth=b.dataset.budgetMonth;render()});document.addEventListener('click',function closeBudgetMonth(e){if(!bmm.contains(e.target)&&e.target!==bmt){bmm.hidden=true;bmt.setAttribute('aria-expanded','false')}})}const addGoal=document.getElementById('addGoal');if(addGoal)addGoal.onclick=()=>showGoalModal();
+ document.querySelectorAll('[data-goal-contribute]').forEach(b=>b.onclick=()=>showGoalContributionModal(b.dataset.goalContribute));
+ document.querySelectorAll('[data-goal-auto]').forEach(b=>b.onclick=()=>toggleGoalAutoContribution(b.dataset.goalAuto));
+ document.querySelectorAll('[data-goal-edit]').forEach(b=>b.onclick=()=>showGoalEditModal(b.dataset.goalEdit));
+ document.querySelectorAll('[data-goal-delete]').forEach(b=>b.onclick=()=>deleteGoalRecord(b.dataset.goalDelete));const addBudget=document.getElementById('addBudget');if(addBudget)addBudget.onclick=()=>showBudgetModal();document.querySelectorAll('[data-budget-cat]').forEach(b=>b.onclick=()=>showBudgetModal(b.dataset.budgetCat));document.querySelectorAll('[data-home-add]').forEach(b=>b.onclick=()=>{page='add';window.homeAddType=b.dataset.homeAdd;render()});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;transactionLimit=30;render()});const dateFrom=document.getElementById('transactionDateFrom'),dateTo=document.getElementById('transactionDateTo');if(dateFrom)dateFrom.onchange=()=>{transactionDateFrom=dateFrom.value;transactionLimit=30;render()};if(dateTo)dateTo.onchange=()=>{transactionDateTo=dateTo.value;transactionLimit=30;render()};document.querySelectorAll('[data-date-clear]').forEach(b=>b.onclick=()=>{transactionDateFrom='';transactionDateTo='';transactionLimit=30;render()});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteTransactionAndSync(b.dataset.del));document.querySelectorAll('[data-cat-type]').forEach(b=>b.onclick=()=>{window.catType=b.dataset.catType;render()});const addCategory=document.getElementById('addCategory');if(addCategory)addCategory.onclick=()=>{const type=window.catType||'expense';openAddCategoryModal(type);};
+document.querySelectorAll('[data-cat-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openEditCategoryModal(window.catType||'expense',b.dataset.catEdit);});
+document.querySelectorAll('[data-cat-delete]').forEach(b=>b.onclick=e=>{e.stopPropagation();confirmDeleteCategory(window.catType||'expense',b.dataset.catDelete);});
+bindCategoryReorder();
+const openSearch=document.getElementById('openSearch');if(openSearch)openSearch.onclick=()=>{searchOpen=true;render();setTimeout(()=>{const x=document.getElementById('search');if(x)x.focus()},0)};const s=document.getElementById('search');if(s){s.oninput=e=>{q=e.target.value;transactionLimit=30;searchOpen=true;render();const x=document.getElementById('search');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}}const h=document.getElementById('hide');if(h)h.onclick=()=>{hide=!hide;render()};const appLanguageButton=document.getElementById('appLanguage');if(appLanguageButton)appLanguageButton.onclick=()=>showAppLanguage();const theme=document.getElementById('theme');if(theme)theme.onclick=()=>showTheme();const notify=document.getElementById('notify');if(notify)notify.onclick=()=>setNotificationsEnabled(!(data.settings.notifications&&notificationPermissionGranted()));const budget80=document.getElementById('budgetAlert80');if(budget80)budget80.onclick=()=>{data.settings.budgetAlert80=data.settings.budgetAlert80===false;save();render();toast(data.settings.budgetAlert80?'%80 bütçe uyarısı açıldı.':'%80 bütçe uyarısı kapatıldı.')};const budget100=document.getElementById('budgetAlert100');if(budget100)budget100.onclick=()=>{data.settings.budgetAlert100=data.settings.budgetAlert100===false;save();render();toast(data.settings.budgetAlert100?'Bütçe aşım uyarısı açıldı.':'Bütçe aşım uyarısı kapatıldı.')};const recurringReminders=document.getElementById('recurringReminders');if(recurringReminders)recurringReminders.onclick=()=>{data.settings.recurringReminders=data.settings.recurringReminders===false;save();render();toast(data.settings.recurringReminders?'Tekrarlayan ödeme hatırlatmaları açıldı.':'Tekrarlayan ödeme hatırlatmaları kapatıldı.')};const reminderLead=document.getElementById('recurringReminderDays');if(reminderLead)reminderLead.onchange=()=>{data.settings.recurringReminderDays=Number(reminderLead.value);save();toast('Ödeme hatırlatma süresi güncellendi.')};const recurringTime=document.getElementById('recurringReminderTime');if(recurringTime)recurringTime.onchange=()=>{data.settings.recurringReminderTime=recurringTime.value||'09:00';save();toast('Bildirim saati güncellendi.')};
+const debtDueReminders=document.getElementById('debtDueReminders');if(debtDueReminders)debtDueReminders.onclick=()=>{data.settings.debtDueReminders=data.settings.debtDueReminders===false; (data.debts||[]).forEach(syncDebtReminder);save();render();toast(data.settings.debtDueReminders?'Borç vade uyarıları açıldı.':'Borç vade uyarıları kapatıldı.')};
+const debtReminderDays=document.getElementById('debtReminderDays');if(debtReminderDays)debtReminderDays.onchange=()=>{data.settings.debtReminderDays=Number(debtReminderDays.value);(data.debts||[]).forEach(d=>{if(d&&d.dueDate){d.reminderDays=data.settings.debtReminderDays;syncDebtReminder(d)}});save();toast('Borç vade hatırlatma süresi güncellendi.')};
+const noSpendReminder=document.getElementById('noSpendReminder');if(noSpendReminder)noSpendReminder.onclick=()=>{data.settings.noSpendReminder=!data.settings.noSpendReminder;save();render();toast(data.settings.noSpendReminder?'Nazik günlük hatırlatma açıldı.':'Nazik günlük hatırlatma kapatıldı.')};
+const noSpendReminderTime=document.getElementById('noSpendReminderTime');if(noSpendReminderTime)noSpendReminderTime.onchange=()=>{data.settings.noSpendReminderTime=noSpendReminderTime.value||'20:00';save();toast('Nazik hatırlatma saati güncellendi.')};const currency=document.getElementById('currency');if(currency)currency.onclick=()=>showCurrency();const security=document.getElementById('security');if(security)security.onclick=()=>{if(data.settings.security){showPinConfirm('Güvenlik kilidini kapat','PIN korumasını kapatmak için mevcut PIN’ini gir.',pin=>{data.settings.security=false;data.settings.pin='';save();render();toast('Güvenlik kilidi kapatıldı.')})}else{showPinCreate()}};const clearData=document.getElementById('clearData');if(clearData)clearData.onclick=()=>showClearDataConfirm();const exportData=document.getElementById('exportData');if(exportData)exportData.onclick=()=>{if(window.__dengeExportTools)window.__dengeExportTools.open();else showAlertCard('Dışa aktarma modülü yüklenemedi. Sayfayı yenileyin.','Denge','error')};const backup=document.getElementById('backup');if(backup)backup.onclick=()=>{const json=JSON.stringify(data,null,2);if(window.AndroidBridge&&AndroidBridge.exportBackup){AndroidBridge.exportBackup(json)}else{const blob=new Blob([json],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='denge-yedek.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}};const restore=document.getElementById('restore'),restoreFile=document.getElementById('restoreFile');if(restore&&restoreFile){restore.onclick=()=>{if(window.AndroidBridge&&AndroidBridge.openRestore){AndroidBridge.openRestore()}else restoreFile.click()};restoreFile.onchange=()=>{const file=restoreFile.files&&restoreFile.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{window.__dengeRestoreFromText(String(r.result||''))};r.readAsText(file)}}document.querySelectorAll('[data-account-issue-repair]').forEach(b=>b.onclick=()=>showAccountIssueRepair(b.dataset.accountIssueRepair));document.querySelectorAll('[data-account-edit]').forEach(b=>b.onclick=()=>showAccountEditModal(b.dataset.accountEdit));document.querySelectorAll('[data-account-delete]').forEach(b=>b.onclick=()=>{const name=b.dataset.accountDelete;const used=(data.transactions||[]).some(t=>{const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');if(type==='transfer'){const refs=transferAccountsOf(t);return refs.from===name||refs.to===name||String(t.account||'')===name}return String(t.account||'')===name});if(used){showAlertCard('Bu hesapta kayıtlı işlemler var. Önce bu işlemleri başka hesaba taşıyın veya silin.','Hesap silinemedi','error');return}data.accounts=(data.accounts||[]).filter(a=>String(a.name)!==String(name));save();render();toast('Hesap silindi.')});const addAccount=document.getElementById('addAccount');if(addAccount)addAccount.onclick=()=>showAccountModal();const saveTx=document.getElementById('saveTx');if(saveTx){let type=window.homeAddType||'expense';window.homeAddType=null;const normal=document.getElementById('normalFields'),tf=document.getElementById('transferFields'),df=document.getElementById('debtFields'),incomePlanFields=document.getElementById('incomePlanFields'),incomeEntryMode=document.getElementById('incomeEntryMode'),cat=document.getElementById('category'),categoryPicker=document.getElementById('categoryPicker'),accountPicker=document.getElementById('accountPicker');const updateModeCategories=m=>{if(m!=='income'&&m!=='expense')return;const categories=Array.isArray(data.categories&&data.categories[m])?data.categories[m]:[],previous=cat.value;cat.innerHTML=categories.map(name=>'<option>'+esc(name)+'</option>').join('');cat.value=categories.includes(previous)?previous:(categories[0]||'');const value=categoryPicker&&categoryPicker.querySelector('.picker-value');if(value)value.textContent=cat.value||'Kategori seç'};const setMode=m=>{type=m;document.querySelectorAll('.four-types .type-btn').forEach(x=>x.classList.remove('active'));document.getElementById(m==='income'?'incomeBtn':m==='expense'?'expenseBtn':m==='transfer'?'transferBtn':'debtBtn').classList.add('active');normal.hidden=m==='transfer'||m==='debt';tf.hidden=m!=='transfer';df.hidden=m!=='debt';if(incomePlanFields)incomePlanFields.hidden=m!=='income';if(m==='income'||m==='expense')updateModeCategories(m);if(m==='income'&&incomeEntryMode){const selectedDate=document.getElementById('txDate')?.value||localDateISO();incomeEntryMode.value=window.homeIncomeEntryMode||(selectedDate>localDateISO()?'expected':'actual')}saveTx.textContent=m==='transfer'?'Transferi Kaydet':m==='debt'?'Borç Kaydet':'Kaydet'};['income','expense','transfer','debt'].forEach(m=>{const x=document.getElementById(m==='income'?'incomeBtn':m==='expense'?'expenseBtn':m==='transfer'?'transferBtn':'debtBtn');if(x)x.onclick=()=>setMode(m)});setMode(type);const openPicker=kind=>{const sel=kind==='category'?cat:document.getElementById('account');if(!sel)return;const items=[...sel.options].map(o=>o.value);const html='<div class="settings-modal picker-modal" id="pickerModal"><div class="settings-modal-card picker-card"><div class="picker-title"><span class="picker-modal-icon">'+(kind==='category'?sicon('category'):sicon('account'))+'</span><div><h3>'+(kind==='category'?'Kategori seç':'Hesap seç')+'</h3><p>Bir seçim yap.</p></div></div><div class="picker-list">'+items.map((x,i)=>'<button type="button" class="picker-item '+(sel.selectedIndex===i?'active':'')+'" data-picker-index="'+i+'"><span>'+esc(x)+'</span><span class="picker-check">'+(sel.selectedIndex===i?'✓':'')+'</span></button>').join('')+'</div><button type="button" class="modal-close" id="pickerClose">Kapat</button></div></div>';document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('pickerModal');m.querySelectorAll('[data-picker-index]').forEach(b=>b.onclick=()=>{sel.selectedIndex=Number(b.dataset.pickerIndex);if(kind==='category')categoryPicker.querySelector('.picker-value').textContent=sel.value;else accountPicker.querySelector('.picker-value').textContent=sel.value;m.remove()});document.getElementById('pickerClose').onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()}};if(categoryPicker)categoryPicker.onclick=()=>openPicker('category');if(accountPicker)accountPicker.onclick=()=>openPicker('account');
+const datePickerBtn=document.getElementById('datePickerBtn'),txDateInput=document.getElementById('txDate');
+if(datePickerBtn)datePickerBtn.onclick=()=>openDateCalendar(txDateInput,document.getElementById('datePickerLabel'));
+if(txDateInput)txDateInput.addEventListener('change',()=>{if(type==='income'&&incomeEntryMode&&!window.homeIncomeEntryMode)incomeEntryMode.value=txDateInput.value>localDateISO()?'expected':'actual'});
+bindStyledSelects(document.getElementById('addForm'));
+let transferMode='between';
+const transferModeButtons=[...document.querySelectorAll('[data-transfer-mode]')];
+const transferFromSelect=document.getElementById('fromAccount'),transferToSelect=document.getElementById('toAccount');
+const setTransferAccount=(select,value)=>{if(!select||!value)return;select.value=value;syncStyledSelectLabel(select.id);select.dispatchEvent(new Event('change',{bubbles:true}))};
+const findAccountName=(pattern)=>{const item=(data.accounts||[]).find(a=>isRealAccount(a.name)&&pattern.test(String(a.name)));return item?String(item.name):''};
+const setTransferMode=mode=>{
+ transferMode=['between','withdraw','deposit'].includes(mode)?mode:'between';
+ transferModeButtons.forEach(button=>button.classList.toggle('active',button.dataset.transferMode===transferMode));
+ const bank=findAccountName(/banka|bank/i),cash=findAccountName(/^nakit$/i);
+ const hint=document.getElementById('transferModeHint');
+ if(transferMode==='withdraw'){
+  if(bank&&cash){setTransferAccount(transferFromSelect,bank);setTransferAccount(transferToSelect,cash);if(hint)hint.textContent='Bankadaki para azalır, nakit bakiyen artar. Net bakiye değişmez.'}
+  else if(hint)hint.textContent='Bu işlem için hesaplarında Banka ve Nakit hesapları bulunmalı.';
+ }else if(transferMode==='deposit'){
+  if(bank&&cash){setTransferAccount(transferFromSelect,cash);setTransferAccount(transferToSelect,bank);if(hint)hint.textContent='Nakit azalır, banka bakiyen artar. Net bakiye değişmez.'}
+  else if(hint)hint.textContent='Bu işlem için hesaplarında Banka ve Nakit hesapları bulunmalı.';
+ }else if(hint)hint.textContent='YS Cüzdan, banka veya diğer hesapların arasında transfer yap. Net bakiye değişmez.';
+};
+transferModeButtons.forEach(button=>button.onclick=()=>setTransferMode(button.dataset.transferMode));
+
+bindStyledDatePickers(document.getElementById('addForm'));
+const debtKindButtons=[...document.querySelectorAll('[data-debt-kind]')],debtPersonField=document.getElementById('debtPerson'),debtCreateFields=document.getElementById('debtCreateFields'),debtPaymentFields=document.getElementById('debtPaymentFields'),debtTargetRecord=document.getElementById('debtTargetRecord'),debtActionHint=document.getElementById('debtActionHint'),debtAmountLabel=document.getElementById('debtAmountLabel');let debtKind='verildi';const debtKindMeta={verildi:{hint:'Para hesabından çıkar; karşı taraf sana borçlanır ve alacağın oluşur.',label:'Verdiğin tutar',button:'Borç Ver',placeholder:'0'},alindi:{hint:'Para hesabına girer; sen karşı tarafa borçlanırsın.',label:'Aldığın tutar',button:'Borç Al',placeholder:'0'},tahsilat:{hint:'Para hesabına girer; seçtiğin alacağın azalır.',label:'Tahsilat tutarı',button:'Tahsilat Al',placeholder:'0'},geriOdeme:{hint:'Para hesabından çıkar; seçtiğin borcun azalır.',label:'Geri ödeme tutarı',button:'Geri Ödemeyi Yap',placeholder:'0'}};const refreshDebtTargets=kind=>{if(!debtTargetRecord)return;const direction=kind==='tahsilat'?'receivable':'payable';const records=(data.debts||[]).filter(d=>d&&debtDirectionOf(d)===direction&&d.status!=='closed'&&debtOutstanding(d)>0.009);debtTargetRecord.innerHTML='<option value="">Açık kayıt seç</option>'+records.map(d=>'<option value="'+esc(String(d.id))+'">'+esc(d.person||'Kişi')+' · Kalan '+esc(money(debtOutstanding(d)))+'</option>').join('');if(debtTargetRecord)debtTargetRecord.value=records[0]?String(records[0].id):'';syncStyledSelectLabel('debtTargetRecord');const hint=document.getElementById('debtTargetHint');if(hint)hint.textContent=records.length?(kind==='tahsilat'?'Tahsilat yapılacak alacak kaydını seç.':'Geri ödeme yapılacak borç kaydını seç.'):(kind==='tahsilat'?'Açık alacak bulunamadı. Önce Borç Verdim kaydı oluştur.':'Açık borç bulunamadı. Önce Borç Aldım kaydı oluştur.');};const setDebtKind=kind=>{debtKind=debtKindMeta[kind]?kind:'verildi';debtKindButtons.forEach(button=>button.classList.toggle('active',button.dataset.debtKind===debtKind));const meta=debtKindMeta[debtKind],isPayment=debtKind==='tahsilat'||debtKind==='geriOdeme';if(debtCreateFields)debtCreateFields.hidden=isPayment;if(debtPaymentFields)debtPaymentFields.hidden=!isPayment;if(debtActionHint)debtActionHint.textContent=meta.hint;if(debtAmountLabel)debtAmountLabel.textContent=meta.label;const amountInput=document.getElementById('debtAmount');if(amountInput)amountInput.placeholder=meta.placeholder;if(type==='debt')saveTx.textContent=meta.button+' Kaydet';if(isPayment)refreshDebtTargets(debtKind);};debtKindButtons.forEach(button=>button.onclick=()=>setDebtKind(button.dataset.debtKind));setDebtKind(debtKind);const debtModeButton=document.getElementById('debtBtn');if(debtModeButton)debtModeButton.onclick=()=>{setMode('debt');setDebtKind(debtKind)};saveTx.onclick=()=>{const date=document.getElementById('txDate').value;if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}const id=Date.now()+Math.random();if(type==='transfer'){const amount=parseMoneyInput(document.getElementById('transferAmount').value),from=document.getElementById('fromAccount').value,to=document.getElementById('toAccount').value;if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}const validAccounts=new Set((data.accounts||[]).filter(a=>isRealAccount(a.name)).map(a=>String(a.name)));if(!from||!to||!validAccounts.has(from)||!validAccounts.has(to)){showAlertCard('Transfer için kayıtlı kaynak ve hedef hesapları seçin.','Hesap seçilmedi','error');return}if(from===to){showAlertCard('Kaynak ve hedef hesap aynı olamaz.','Transfer oluşturulamadı','error');return}const commitTransfer=()=>{data.transactions.unshift({id,type:'transfer',name:document.getElementById('name').value.trim()||'Transfer',category:'Transfer',amount:0,transferAmount:amount,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:to,fromAccount:from,toAccount:to});save();nav('transactions')};const afterTransfer=Math.round((Number(computedAccountBalances()[from]||0)-amount)*100)/100;if(afterTransfer<-.009){showBalanceWarning(from+' hesabından '+money(amount)+' transfer edilecek. İşlem sonrası bakiye '+money(afterTransfer)+' olacak. Devam etmek istiyor musun?',commitTransfer,'Kaynak hesap eksiye düşecek');return}commitTransfer();return}if(type==='debt'){
+ const amount=Number(String(document.getElementById('debtAmount').value).replace(',','.'));
+ const account=document.getElementById('debtAccount').value;
+ const note=document.getElementById('name').value.trim();
+ if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(account))){showAlertCard('Borç hareketi için kayıtlı bir hesap seçin.','Hesap seçilmedi','error');return}
+ if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir tutar girin.','Borç bilgisi eksik','error');return}
+ const time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+ if(debtKind==='tahsilat'||debtKind==='geriOdeme'){
+  const targetId=debtTargetRecord&&debtTargetRecord.value;
+  const debt=(data.debts||[]).find(d=>String(d.id)===String(targetId));
+  const expectedDirection=debtKind==='tahsilat'?'receivable':'payable';
+  if(!debt||debtDirectionOf(debt)!==expectedDirection||debt.status==='closed'){showAlertCard('Ödeme yapılacak açık borç / alacak kaydını seçin.','Kayıt seçilmedi','error');return}
+  const outstanding=debtOutstanding(debt);
+  if(amount>outstanding+0.01){showAlertCard('Tutar, seçilen kaydın kalan tutarından büyük olamaz.','Tutar fazla','error');return}
+  const createdDay=String(debt.createdAt||debt.date||'').slice(0,10);
+  if(createdDay&&date<createdDay){showAlertCard('Tahsilat veya geri ödeme tarihi, borcun başlangıç tarihinden önce olamaz.','Tarih geçersiz','error');return}
+  const paymentId='payment-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+  debt.payments=Array.isArray(debt.payments)?debt.payments:[];
+  debt.payments.push({id:paymentId,amount,date,account,note});
+  const ledger=recalculateDebtLedger(debt);
+  if(!ledger.ok){debt.payments.pop();showAlertCard('Hareket kalan borca uygulanamadı. Tutarı ve tarihi kontrol et.','Kayıt güncellenemedi','error');return}
+  const isReceivable=expectedDirection==='receivable';
+  data.transactions.unshift({id:'tx-'+paymentId,type:'debt',name:note||(isReceivable?'Tahsilat alındı':'Borç geri ödemesi'),category:'Borç / Alacak',amount:isReceivable?amount:-amount,date,time,account,person:debt.person,debtId:String(debt.id),debtPaymentId:paymentId,debtAction:'payment',debtDirection:expectedDirection,debtTypeLabel:isReceivable?'Tahsilat':'Geri Ödeme'});
+  syncDebtReminder(debt);save();nav('debtOverview');toast(debt.status==='closed'?'Borç / alacak tamamen kapandı.':(isReceivable?'Tahsilat kaydedildi.':'Geri ödeme kaydedildi.'));return
+ }
+ const person=debtPersonField&&debtPersonField.value.trim();
+ if(!person){showAlertCard('Kişi adı girin.','Borç bilgisi eksik','error');return}
+ const direction=debtKind==='alindi'?'payable':'receivable';
+ const debtId='debt-'+Date.now(),createdAt=new Date(date+'T12:00:00').toISOString(),openingTransactionId='tx-'+debtId;
+ const debt={id:debtId,person,direction,amount,principalAmount:amount,principalRemaining:amount,remaining:amount,status:'open',account,dueDate:'',interestRateMonthly:0,interestBalance:0,interestLastCalculatedAt:createdAt,createdAt,reminderDays:Number(data.settings.debtReminderDays??3),payments:[],openingTransactionId,note};
+ data.debts=Array.isArray(data.debts)?data.debts:[];data.debts.push(debt);
+ data.transactions.unshift({id:openingTransactionId,type:'debt',name:note||(direction==='receivable'?'Borç verildi':'Borç alındı'),category:'Borç / Alacak',amount:direction==='receivable'?-amount:amount,date,time,account,person,debtId:String(debt.id),openingTransactionId,debtDirection:direction,debtTypeLabel:direction==='receivable'?'Borç Verildi':'Borç Alındı'});
+ syncDebtReminder(debt);save();nav('debtOverview');toast(direction==='receivable'?'Borç verme kaydedildi.':'Borç alma kaydedildi.');return
+}const n=parseMoneyExpression(document.getElementById('amount').value),name=document.getElementById('name').value.trim(),account=document.getElementById('account').value;if(!Number.isFinite(n)||n<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(account))){showAlertCard('Gelir veya gider kaydetmek için kayıtlı bir hesap seçin. Hesabın yoksa önce Hesaplar bölümünden oluştur.','Hesap seçilmedi','error');return}const sign=type==='expense'?-n:n;const incomeMode=type==='income'?(incomeEntryMode&&incomeEntryMode.value||'actual'):'actual';if(type==='income'&&(incomeMode==='expected'||date>localDateISO())){createExpectedIncomeRecord({id:'expected-manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:name||cat.value,amount:Math.round(n*100)/100,category:cat.value,account,date,status:'pending',source:'manual'});save();transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true);toast('Beklenen gelir kaydedildi. Banka ve net bakiye değişmedi.');return}const commitTransaction=()=>{if(type==='expense'&&date>localDateISO()){const pendingId='expected-expense-manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);createExpectedIncomeRecord({id:pendingId,kind:'expense',name:name||cat.value,amount:Math.abs(sign),category:cat.value,account,date,status:'pending',source:'manual-expense',createdAt:new Date().toISOString()});save();transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true);toast('Gelecek tarihli gider bekleyen işlemlere eklendi. Bakiye değişmedi.');return}data.transactions.unshift({id,name:name||cat.value,category:cat.value,amount:sign,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account,type});save();nav('transactions')};const afterTransaction=Math.round((Number(computedAccountBalances()[account]||0)+sign)*100)/100;if(afterTransaction<-.009){const selectedAccount=(data.accounts||[]).find(a=>String(a.name)===String(account)),isCredit=accountTypeOf(selectedAccount)==='credit';showBalanceWarning(isCredit?'Bu gider kartın kullanılabilir limitini '+money(Math.abs(afterTransaction))+' kadar aşacak. Yine de kaydetmek istiyor musun?':account+' hesabının bakiyesi bu işlemden sonra '+money(afterTransaction)+' olacak. Eksi bakiyeye izin vermek istiyor musun?',commitTransaction,isCredit?'Kredi kartı limiti aşılacak':'Hesap bakiyesi eksiye düşecek');return}commitTransaction()}}}
+let appLocked=false;
+function setPinGateVisible(locked){
+ const root=document.getElementById('app');
+ if(!root)return;
+ root.style.visibility=locked?'hidden':'';
+ root.style.pointerEvents=locked?'none':'';
+}
+function showPinCreate(){
+ const html='<div class="settings-modal" id="pinModal"><div class="pin-modal-card"><div class="pin-modal-icon">'+sicon('shield')+'</div><h3>Güvenlik PIN’i oluştur</h3><p>Denge’yi açtığında finansal verilerini korumak için 4 haneli bir PIN kullanılır.</p><input id="pin1" class="pin-field" inputmode="numeric" maxlength="4" type="password" placeholder="••••" autocomplete="off"><div class="pin-error" id="pinErr"></div><div class="pin-actions"><button class="pin-cancel" id="pinCancel">Vazgeç</button><button class="pin-primary" id="pinSave">PIN’i Aktif Et</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('pinModal'),i=document.getElementById('pin1'),err=document.getElementById('pinErr');
+ i.focus();document.getElementById('pinCancel').onclick=()=>m.remove();document.getElementById('pinSave').onclick=async()=>{const pin=i.value.trim();if(!/^\d{4}$/.test(pin)){err.textContent='PIN tam 4 rakamdan oluşmalı.';i.focus();return}try{data.settings.security=true;data.settings.pin=await hashPin(pin);save();m.remove();render();toast('Güvenlik PIN’i aktif edildi.');}catch(e){err.textContent='PIN kaydedilemedi.';}};i.onkeydown=e=>{if(e.key==='Enter')document.getElementById('pinSave').click()};
+}
+function showPinConfirm(title,desc,onOk){
+ const html='<div class="settings-modal" id="pinModal"><div class="pin-modal-card"><div class="pin-modal-icon">'+sicon('shield')+'</div><h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p><input id="pin1" class="pin-field" inputmode="numeric" maxlength="4" type="password" placeholder="••••" autocomplete="off"><div class="pin-error" id="pinErr"></div><div class="pin-actions"><button class="pin-cancel" id="pinCancel">Vazgeç</button><button class="pin-primary" id="pinSave">Devam</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('pinModal'),i=document.getElementById('pin1'),err=document.getElementById('pinErr');i.focus();document.getElementById('pinCancel').onclick=()=>m.remove();document.getElementById('pinSave').onclick=async()=>{try{const ok=await verifyPin(i.value.trim());if(!ok)throw new Error('PIN yanlış.');await onOk(i.value.trim());m.remove()}catch(e){err.textContent=e.message||'PIN yanlış.';i.value='';i.focus()}};i.onkeydown=e=>{if(e.key==='Enter')document.getElementById('pinSave').click()};
+}
+function showPinUnlock(){
+ if(document.getElementById('pinLockModal')) return;
+ if(!data.settings.security||!data.settings.pin||appLocked===false&&window.__pinBootDone)return;
+ appLocked=true;window.__pinBootDone=true;setPinGateVisible(true);
+ const nativeBio=isNativeBiometricAvailable();
+ const html='<div class="settings-modal lock-premium-overlay" id="pinLockModal"><div class="pin-modal-card lock-premium-card"><div class="lock-brand-mark"><img src="./assets/brand/denge-lotus-192.png" alt="Denge"></div><div class="lock-brand-name">DENGE</div><div class="lock-premium-subtitle">Finansal güvenliğin parmaklarının ucunda</div><h3>Denge kilitli</h3><p>Kimliğini doğrulayarak güvenli şekilde devam et.</p><button type="button" class="lock-biometric-button" id="unlockBiometricBtn" '+(nativeBio?'':'hidden')+'><span class="lock-fingerprint-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0-9 9"/><path d="M7 12a5 5 0 0 1 10 0c0 3.2-.5 5.7-1.5 8"/><path d="M10 12a2 2 0 0 1 4 0c0 4-.3 6.4-1 8"/><path d="M5 16c.2 1.6.7 3.1 1.5 4.5"/><path d="M19 16c-.1 1.3-.4 2.6-.8 3.8"/></svg></span><span><b>Parmak izinle aç</b><small>Android biyometrik doğrulaması</small></span><span class="lock-biometric-arrow">›</span></button><div class="pin-error" id="unlockErr"></div><button type="button" class="lock-pin-toggle" id="showPinEntry">PIN ile giriş yap</button><div class="lock-pin-entry" id="pinEntry" hidden><input id="unlockPin" class="pin-field" inputmode="numeric" maxlength="4" type="password" placeholder="••••" autocomplete="off"><button class="pin-primary lock-pin-submit" id="unlockBtn">Kilidi Aç</button></div><div class="lock-security-note">Güvenli doğrulama Android tarafından yapılır</div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('pinLockModal'),i=document.getElementById('unlockPin'),err=document.getElementById('unlockErr'),entry=document.getElementById('pinEntry');
+ const revealPin=()=>{entry.hidden=false;document.getElementById('showPinEntry').hidden=true;if(i)i.focus()};
+ const unlock=async()=>{const ok=await verifyPin(i.value);if(ok){appLocked=false;setPinGateVisible(false);modal.remove();if(window.__dengeMaybeShowCloudAuth)setTimeout(window.__dengeMaybeShowCloudAuth,120)}else{err.textContent='PIN yanlış. Tekrar deneyin.';i.value='';i.focus()}};
+ document.getElementById('unlockBtn').onclick=unlock;
+ document.getElementById('showPinEntry').onclick=revealPin;
+ i.onkeydown=e=>{if(e.key==='Enter')unlock()};
+ const bioBtn=document.getElementById('unlockBiometricBtn');
+ if(bioBtn)bioBtn.onclick=()=>{try{AndroidBridge.authenticateBiometric()}catch(e){revealPin();err.textContent='Biyometrik doğrulama başlatılamadı. PIN ile devam et.'}};
+ window.__dengeAndroidBiometricResult=function(success,message){
+  if(!document.getElementById('pinLockModal'))return;
+  if(success){appLocked=false;setPinGateVisible(false);modal.remove();if(window.__dengeMaybeShowCloudAuth)setTimeout(window.__dengeMaybeShowCloudAuth,120)}
+  else if(message==='fallback'){revealPin()}
+  else if(message){revealPin();err.textContent=message}
+ };
+ if(nativeBio){setTimeout(()=>{if(document.getElementById('pinLockModal')){try{AndroidBridge.authenticateBiometric()}catch(e){revealPin();err.textContent='Parmak izi başlatılamadı. PIN ile devam et.'}}},650)}
+ else revealPin();
+}
+function showClearDataConfirm(){
+ const cloud=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+ const signedIn=!!(cloud&&cloud.userId);
+ const en=data.settings.language==='en';
+ const title=en?'Clear financial data':'Verileri temizle';
+ const description=signedIn
+  ?(en?'This clears financial records on this device and sends the empty state to your Denge Cloud account and other devices. This cannot be undone.':'Bu cihazdaki finansal kayıtlar temizlenecek ve boş durum Denge Cloud hesabına, ardından diğer cihazlarına gönderilecek. Bu işlem geri alınamaz.')
+  :(en?'This clears financial data only on this device. Sign in to Denge Cloud to synchronize changes across devices.':'Bu işlem yalnızca bu cihazdaki finansal verileri temizler. Değişikliği diğer cihazlara göndermek için Denge Cloud hesabına giriş yapmalısın.');
+ const html='<div class="settings-modal" id="clearDataModal"><div class="confirm-card"><div class="confirm-icon">'+sicon('trash')+'</div><h3>'+title+'</h3><p>'+description+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="clearCancel">'+(en?'Cancel':'Vazgeç')+'</button><button type="button" class="confirm-danger" id="clearConfirm">'+(en?'Clear data':'Verileri Sil')+'</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('clearDataModal'),button=document.getElementById('clearConfirm');
+ document.getElementById('clearCancel').onclick=()=>modal.remove();
+ button.onclick=async()=>{
+  if(button.disabled)return;
+  button.disabled=true;
+  const previous=data.settings||{};
+  data={
+   transactions:[],expectedIncomes:[],netWorthHistory:[],
+   accounts:[{id:1,name:'Nakit',balance:0,openingBalance:0},{id:2,name:'Banka',balance:0,openingBalance:0},{id:3,name:'Kredi Kartı',balance:0,openingBalance:0}],
+   categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},
+   budgets:{},debts:[],goals:[],recurring:[],categoryIcons:{},
+   _denge_deleted:previous._denge_deleted||{},
+   settings:{theme:previous.theme||'Açık',notifications:previous.notifications!==false,currency:previous.currency||'TRY',security:false,pin:'',profileName:previous.profileName||'',profilePhoto:previous.profilePhoto||'',language:previous.language||'tr'}
+  };
+  save();modal.remove();page='home';render();
+  const current=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+  if(current&&current.userId){
+   if(navigator.onLine){
+    try{
+     await window.DengeCloud.syncNow();
+     updateCloudPanel();
+     toast(en?'Financial data cleared and synchronized to your account.':'Veriler temizlendi ve Denge Cloud hesabına eşitlendi.');
+    }catch(error){
+     updateCloudPanel();
+     showAlertCard(window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(error):(error.message||'Eşitleme tamamlanamadı.'),'Denge Cloud','error');
+    }
+   }else{
+    toast(en?'Data cleared on this device. Cloud sync is queued until you reconnect.':'Veriler bu cihazda temizlendi. İnternet gelince buluta gönderilecek.');
+   }
+  }else{
+   toast(en?'Data cleared on this device only.':'Veriler yalnızca bu cihazda temizlendi.');
+  }
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+
+function showGoalModal(){
+ const html='<div class="settings-modal" id="goalModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('target')+'</span><div><h3>Finansal hedef ekle</h3><p>Hedefini belirle, düzenli katkı planla.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hedef adı</label><input id="goalName" maxlength="70" placeholder="Örn. Yeni telefon"></div><div class="goal-field"><label>Hedef tutarı</label><input id="goalTarget" inputmode="decimal" placeholder="2.000"></div><div class="goal-field"><label>Mevcut birikim</label><input id="goalSaved" inputmode="decimal" placeholder="0"></div><div class="goal-field"><label>Hedef tarihi</label><input id="goalDate" type="date"></div><div class="goal-field"><label>Otomatik aylık katkı (isteğe bağlı)</label><input id="goalAutoAmount" inputmode="decimal" placeholder="0"></div><div class="goal-field"><label>Her ay hangi gün katkı işlensin?</label><input id="goalAutoDay" type="number" min="1" max="28" value="1"></div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="goalCancel">Vazgeç</button><button type="button" class="goal-primary" id="goalSave">Hedefi Kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('goalModal');
+ document.getElementById('goalCancel').onclick=()=>m.remove();
+ document.getElementById('goalSave').onclick=()=>{
+  const name=document.getElementById('goalName').value.trim(),target=Number(String(document.getElementById('goalTarget').value).replace(',','.'));
+  const saved=Number(String(document.getElementById('goalSaved').value||'0').replace(',','.')),date=document.getElementById('goalDate').value;
+  const autoAmount=Number(String(document.getElementById('goalAutoAmount').value||'0').replace(',','.')),autoDay=Math.min(28,Math.max(1,Number(document.getElementById('goalAutoDay').value||1)));
+  if(!name||!Number.isFinite(target)||target<=0||!Number.isFinite(saved)||saved<0||!Number.isFinite(autoAmount)||autoAmount<0){showAlertCard('Hedef adı ve geçerli tutarlar girin.','Hedef eklenemedi','error');return}
+  const id='goal-'+Date.now();data.goals=data.goals||[];
+  data.goals.push({id,name,targetAmount:target,savedAmount:saved,targetDate:date||'',icon:'target',createdAt:new Date().toISOString(),autoContributionAmount:autoAmount,autoContributionDay:autoDay,autoContributionActive:autoAmount>0,generatedMonths:[],contributions:[]});
+  save();m.remove();render();toast('Finansal hedef eklendi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showGoalEditModal(goalId){
+ const goal=(data.goals||[]).find(g=>String(g.id)===String(goalId));if(!goal)return;
+ const target=Number(goal.targetAmount||goal.target||0),saved=Number(goal.savedAmount??goal.saved??0);
+ const html='<div class="settings-modal" id="goalEditModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('target')+'</span><div><h3>Hedefi düzenle</h3><p>Hedef ve katkı planını güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hedef adı</label><input id="goalEditName" maxlength="70" value="'+esc(goal.name||'')+'"></div><div class="goal-field"><label>Hedef tutarı</label><input id="goalEditTarget" inputmode="decimal" value="'+target+'"></div><div class="goal-field"><label>Mevcut birikim</label><input id="goalEditSaved" inputmode="decimal" value="'+saved+'"></div><div class="goal-field"><label>Hedef tarihi</label><input id="goalEditDate" type="date" value="'+esc(goal.targetDate||'')+'"></div><div class="goal-field"><label>Aylık otomatik katkı</label><input id="goalEditAuto" inputmode="decimal" value="'+Math.max(0,Number(goal.autoContributionAmount)||0)+'"></div><div class="goal-field"><label>Her ay hangi gün katkı işlensin?</label><input id="goalEditDay" type="number" min="1" max="28" value="'+Math.min(28,Math.max(1,Number(goal.autoContributionDay||1)))+'"></div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="goalEditCancel">Vazgeç</button><button type="button" class="goal-primary" id="goalEditSave">Değişiklikleri kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('goalEditModal');
+ document.getElementById('goalEditCancel').onclick=()=>m.remove();
+ document.getElementById('goalEditSave').onclick=()=>{
+  const name=document.getElementById('goalEditName').value.trim(),newTarget=Number(String(document.getElementById('goalEditTarget').value||'').replace(',','.')),newSaved=Number(String(document.getElementById('goalEditSaved').value||'').replace(',','.')),auto=Number(String(document.getElementById('goalEditAuto').value||'0').replace(',','.')),day=Math.min(28,Math.max(1,Number(document.getElementById('goalEditDay').value||1))),date=document.getElementById('goalEditDate').value;
+  if(!name||!Number.isFinite(newTarget)||newTarget<=0||!Number.isFinite(newSaved)||newSaved<0||!Number.isFinite(auto)||auto<0){showAlertCard('Hedef adı ve geçerli tutarlar girin.','Hedef güncellenemedi','error');return}
+  goal.name=name;goal.targetAmount=newTarget;goal.savedAmount=newSaved;goal.targetDate=date||'';goal.autoContributionAmount=auto;goal.autoContributionDay=day;
+  if(auto<=0)goal.autoContributionActive=false;else if(goal.autoContributionActive===undefined)goal.autoContributionActive=true;
+  goal.generatedMonths=Array.isArray(goal.generatedMonths)?goal.generatedMonths:[];
+  save();m.remove();render();toast('Hedef güncellendi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function deleteGoalRecord(goalId){
+ const goal=(data.goals||[]).find(g=>String(g.id)===String(goalId));if(!goal)return;
+ const html='<div class="settings-modal" id="goalDeleteModal"><div class="settings-modal-card confirm-card"><div class="confirm-icon">'+sicon('trash')+'</div><h3>Hedefi sil</h3><p><b>'+esc(goal.name||'Finansal hedef')+'</b> ve bu hedefin katkı geçmişi silinecek. Hesap bakiyeleri değişmeyecek.</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="goalDeleteCancel">Vazgeç</button><button type="button" class="confirm-danger" id="goalDeleteConfirm">Sil</button></div></div></div>';
+ document.getElementById('goalDeleteModal')?.remove();document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('goalDeleteModal');
+ document.getElementById('goalDeleteCancel').onclick=()=>m.remove();
+ document.getElementById('goalDeleteConfirm').onclick=()=>{data.goals=(data.goals||[]).filter(g=>String(g.id)!==String(goalId));save();m.remove();render();toast('Hedef silindi.')};
+ m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showGoalContributionModal(goalId){
+ const goal=(data.goals||[]).find(g=>String(g.id)===String(goalId));if(!goal)return;
+ const html='<div class="settings-modal" id="goalContributionModal"><div class="settings-modal-card goal-modal-card"><h3>Hedefe katkı yap</h3><p>'+esc(goal.name||'Finansal hedef')+' için ek katkı tutarını gir.</p><div class="goal-fields"><div class="goal-field"><label>Katkı tutarı</label><input id="goalContributionAmount" inputmode="decimal" placeholder="0"></div></div><div class="goal-actions"><button class="goal-cancel" id="goalContributionCancel">Vazgeç</button><button class="goal-primary" id="goalContributionSave">Katkıyı ekle</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('goalContributionModal');
+ document.getElementById('goalContributionCancel').onclick=()=>m.remove();
+ document.getElementById('goalContributionSave').onclick=()=>{
+  const amount=Number(String(document.getElementById('goalContributionAmount').value||'').replace(',','.'));
+  if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir katkı tutarı girin.','Katkı eklenemedi','error');return}
+  const target=Math.max(0,Number(goal.targetAmount||goal.target)||0),saved=Math.max(0,Number(goal.savedAmount??goal.saved??0)),applied=Math.min(amount,Math.max(0,target-saved));
+  if(applied<=0){showAlertCard('Bu hedef zaten tamamlanmış.','Hedef tamamlandı','info');return}
+  goal.savedAmount=Math.round((saved+applied)*100)/100;goal.contributions=Array.isArray(goal.contributions)?goal.contributions:[];
+  goal.contributions.push({id:'goal-manual-'+Date.now(),amount:applied,date:localDateISO(),automatic:false});
+  save();m.remove();render();toast('Hedef katkısı kaydedildi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function toggleGoalAutoContribution(goalId){
+ const goal=(data.goals||[]).find(g=>String(g.id)===String(goalId));if(!goal)return;
+ if(!(Number(goal.autoContributionAmount)>0)){showInputCard('Aylık otomatik katkı','Her ay hedef ilerlemesine eklenecek tutarı gir. Bu işlem banka hesabına transfer yapmaz.','Örn. 500',raw=>{
+  const amount=Number(String(raw||'').replace(',','.'));if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir tutar girin.','Katkı ayarlanamadı','error');return}
+  goal.autoContributionAmount=amount;goal.autoContributionDay=goal.autoContributionDay||1;goal.autoContributionActive=true;goal.generatedMonths=Array.isArray(goal.generatedMonths)?goal.generatedMonths:[];save();render();toast('Otomatik hedef katkısı ayarlandı.');
+ });return}
+ goal.autoContributionActive=goal.autoContributionActive===false;save();render();toast(goal.autoContributionActive?'Otomatik hedef katkısı açıldı.':'Otomatik hedef katkısı duraklatıldı.');
+}
+function showBudgetModal(category){
+ const cats=(data.categories?.expense||[]).filter(Boolean),selected=category||cats[0]||'Market',existing=Number((data.budgets||{})[selected]||0);
+ const html='<div class="settings-modal" id="budgetEditModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('chart')+'</span><div><h3>Kategori bütçesi</h3><p>Aylık kategori limitini tanımla veya güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Kategori</label><select id="budgetCat">'+cats.map(x=>'<option value="'+esc(x)+'" '+(x===selected?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div><div class="goal-field"><label>Aylık bütçe</label><input id="budgetAmount" inputmode="decimal" value="'+(existing?String(existing):'')+'" placeholder="5.000"></div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="budgetCancel">Vazgeç</button>'+(existing?'<button type="button" class="goal-cancel" id="budgetDelete">Bütçeyi kaldır</button>':'')+'<button type="button" class="goal-primary" id="budgetSave">Bütçeyi Kaydet</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('budgetEditModal'),cat=document.getElementById('budgetCat'),amount=document.getElementById('budgetAmount');
+ cat.onchange=()=>{amount.value=String(Number((data.budgets||{})[cat.value]||'' )||'')};
+ document.getElementById('budgetCancel').onclick=()=>m.remove();
+ const deleteBudget=document.getElementById('budgetDelete');if(deleteBudget)deleteBudget.onclick=()=>{delete data.budgets[selected];save();m.remove();render();toast('Kategori bütçesi kaldırıldı.')};
+ document.getElementById('budgetSave').onclick=()=>{
+  const categoryName=cat.value,value=Number(String(amount.value).replace(',','.'));
+  if(!categoryName||!Number.isFinite(value)||value<=0){showAlertCard('Geçerli bir kategori ve bütçe girin.','Bütçe eklenemedi','error');return}
+  data.budgets=data.budgets||{};data.budgets[categoryName]=value;save();m.remove();render();toast('Kategori bütçesi kaydedildi.');
+ };m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showAppLanguage(){
+ const current=data.settings.language==='en'?'en':'tr',en=current==='en';
+ const options=[{value:'tr',label:'Türkçe',desc:'Uygulama Türkçe görüntülenir.'},{value:'en',label:'English',desc:'Use Denge in English.'}];
+ const title=en?'App language':'Uygulama dili';
+ const intro=en?'Choose the language used throughout Denge and in Cloud notifications.':'Denge arayüzünde ve Cloud bildirimlerinde kullanılacak dili seç.';
+ const html='<div class="settings-modal" id="appLanguageModal"><div class="settings-modal-card theme-modal-card"><h3>'+title+'</h3><p>'+intro+'</p><div class="theme-options">'+options.map(o=>'<button type="button" data-app-language="'+o.value+'" class="theme-option '+(current===o.value?'active':'')+'"><span class="theme-option-icon">'+sicon('globe')+'</span><span><b>'+o.label+'</b><small>'+o.desc+'</small></span><span class="theme-check">'+(current===o.value?'✓':'')+'</span></button>').join('')+'</div><button type="button" class="modal-close" id="appLanguageClose">'+(en?'Close':'Kapat')+'</button></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('appLanguageModal');
+ modal.querySelectorAll('[data-app-language]').forEach(button=>button.onclick=()=>{
+  data.settings.language=button.dataset.appLanguage==='en'?'en':'tr';
+  save();modal.remove();
+  if(window.DengeCloud&&typeof window.DengeCloud.refreshLanguage==='function')window.DengeCloud.refreshLanguage();
+  render();toast(appText('Dil tercihi güncellendi.'));
+ });
+ document.getElementById('appLanguageClose').onclick=()=>modal.remove();
+}
+function showTheme(){const options=[['Açık','sun','Açık tema'],['Koyu','moon','Koyu tema'],['Sistem','monitor','Cihaz ayarını kullan']];const html='<div class="settings-modal" id="themeModal"><div class="settings-modal-card theme-modal-card"><h3>Tema</h3><p>Denge’nin görünümünü seç.</p><div class="theme-options">'+options.map(([v,ic,d])=>'<button type="button" data-theme-value="'+v+'" class="theme-option '+(data.settings.theme===v?'active':'')+'"><span class="theme-option-icon">'+sicon(ic)+'</span><span><b>'+v+'</b><small>'+d+'</small></span><span class="theme-check">'+(data.settings.theme===v?'✓':'')+'</span></button>').join('')+'</div><button type="button" class="modal-close" id="themeClose">Kapat</button></div></div>';document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('themeModal');m.querySelectorAll('[data-theme-value]').forEach(b=>b.onclick=()=>{data.settings.theme=b.dataset.themeValue;save();m.remove();render()});document.getElementById('themeClose').onclick=()=>m.remove()}
+
+function showCurrency(){const options=['TRY','USD','EUR','GBP'];const labels={TRY:'₺ Türk Lirası',USD:'$ ABD Doları',EUR:'€ Euro',GBP:'£ İngiliz Sterlini'};const html='<div class="settings-modal" id="currencyModal"><div class="settings-modal-card"><h3>Para birimi</h3><p>Tutarların gösterileceği para birimini seç.</p><div class="currency-grid">'+options.map(c=>'<button type="button" data-currency="'+c+'" class="'+(data.settings.currency===c?'active':'')+'">'+labels[c]+'</button>').join('')+'</div><button type="button" class="modal-close" id="currencyClose">Kapat</button></div></div>';document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('currencyModal');m.querySelectorAll('[data-currency]').forEach(b=>b.onclick=()=>{data.settings.currency=b.dataset.currency;save();m.remove();render()});document.getElementById('currencyClose').onclick=()=>m.remove()}
+
+if(data.settings.security&&data.settings.pin){appLocked=true;window.__pinBootDone=true;setPinGateVisible(true)}
+render();
+window.__dengeCloudStateChanged=(state)=>updateCloudPanel(state);
+window.__dengeCloudAuthDismissed=false;
+window.__dengeMaybeShowCloudAuth=()=>{
+ const s=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+ let logoutLocked=false;try{logoutLocked=localStorage.getItem('denge-cloud-logout-lock-v1')==='1'}catch(_){}
+ if(s&&s.configured&&!s.userId&&(logoutLocked||!window.__dengeCloudAuthDismissed)&&!document.getElementById('cloudAuthModal')&&!document.getElementById('pinLockModal'))showCloudAuthModal('login');
+};
+if(window.DengeCloud&&typeof window.DengeCloud.init==='function'){
+ window.DengeCloud.init().then(()=>setTimeout(window.__dengeMaybeShowCloudAuth,250)).catch(e=>{console.warn('Denge Cloud başlatılamadı:',e);setTimeout(window.__dengeMaybeShowCloudAuth,250)});
+}
+// Mobile pull-to-refresh: only starts at the top of the page and never inside forms/modals.
+(function(){
+ const isMobile=()=>window.matchMedia&&window.matchMedia('(max-width: 699px)').matches;
+ const indicator=document.createElement('div');
+ indicator.className='mobile-refresh-indicator';
+ indicator.setAttribute('role','status');
+ indicator.setAttribute('aria-live','polite');
+ indicator.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6"/><path d="M18.4 15A7 7 0 0 1 6 18l-2-6"/></svg><span>Yenilemek için aşağı çek</span>';
+ document.body.appendChild(indicator);
+ let startY=0,startX=0,pull=0,tracking=false;
+ const threshold=92,maxPull=126;
+ const scrollTop=()=>window.scrollY||document.documentElement.scrollTop||document.body.scrollTop||0;
+ const blocked=target=>!!(target&&target.closest&&target.closest('input,textarea,select,button,a,[contenteditable="true"],.add-page,.cal-modal,[role="dialog"],.modal,.sheet,.picker-modal'));
+ const reset=()=>{tracking=false;pull=0;indicator.classList.remove('visible','refreshing');indicator.style.transform='translate(-50%,-150%)';};
+ document.addEventListener('touchstart',e=>{
+   if(!isMobile()||e.touches.length!==1||scrollTop()>2||blocked(e.target))return;
+   startY=e.touches[0].clientY;startX=e.touches[0].clientX;pull=0;tracking=true;
+ },{passive:true});
+ document.addEventListener('touchmove',e=>{
+   if(!tracking||e.touches.length!==1)return;
+   const dx=e.touches[0].clientX-startX,dy=e.touches[0].clientY-startY;
+   if(dy<0||Math.abs(dx)>Math.abs(dy)*.8){if(Math.abs(dx)>18||dy<0)reset();return;}
+   if(scrollTop()>2){reset();return;}
+   pull=Math.min(maxPull,dy*.58);
+   if(dy>8){indicator.classList.add('visible');indicator.style.transform='translate(-50%,'+Math.max(0,pull-54)+'px)';}
+   const label=indicator.querySelector('span');
+   if(label)label.textContent=pull>=threshold*.58?'Bırakarak yenile':'Yenilemek için aşağı çek';
+ },{passive:true});
+ document.addEventListener('touchend',()=>{
+   if(!tracking)return;
+   const shouldRefresh=pull>=threshold*.58;
+   if(shouldRefresh){
+     tracking=false;indicator.classList.add('visible','refreshing');
+     indicator.style.transform='translate(-50%,8px)';
+     const label=indicator.querySelector('span');if(label)label.textContent='Sayfa yenileniyor…';
+     setTimeout(()=>location.reload(),120);
+   }else reset();
+ },{passive:true});
+ document.addEventListener('touchcancel',reset,{passive:true});
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./service-worker.js').then(reg=>reg.update()).catch(e=>console.warn('Çevrimdışı önbellek güncellenemedi:',e));}
+if(data.settings.security&&data.settings.pin){window.__pinBootDone=true;appLocked=true;setTimeout(()=>{window.__pinBootDone=false;showPinUnlock()},80)}
+setInterval(()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}const active=document.activeElement;const editingAddForm=page==='add'&&!!(active&&active.closest&&active.closest('.add-page')&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));if(document.visibilityState==='hidden'&&data.settings.security&&!editingAddForm){appLocked=true;setPinGateVisible(true)}if(document.visibilityState==='visible'&&data.settings.security&&appLocked&&!editingAddForm){setPinGateVisible(true);setTimeout(showPinUnlock,80)}});
+})();
