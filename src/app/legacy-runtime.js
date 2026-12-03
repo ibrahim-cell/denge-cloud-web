@@ -1,4 +1,5 @@
 import { accountBalanceAtDateCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
+import { mountAccessibleModal } from './modal-accessibility.js';
 
 (function(){
 const KEY='denge-v3';
@@ -894,8 +895,7 @@ function accountSvg(type){
 }
 function showAccountModal(){
  const html='<div class="settings-modal" id="accountModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('card')+'</span><div><h3>Hesap ekle</h3><p>Nakit, banka, kredi kartı veya yatırım hesabını tanımla.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountName" maxlength="50" placeholder="Örn. Günlük banka"></div><div class="goal-field"><label>Hesap türü</label><select id="accountType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountOpeningField"><label>Başlangıç bakiyesi</label><input id="accountOpening" inputmode="decimal" placeholder="0"></div><div id="accountCreditFields" hidden><div class="goal-field"><label>Kredi kartı toplam limiti</label><input id="accountCreditLimit" inputmode="decimal" placeholder="Örn. 15000"></div><div class="goal-field"><label>Mevcut kart borcu</label><input id="accountCreditDebt" inputmode="decimal" placeholder="Borç yoksa 0" value="0"></div></div></div><div class="goal-actions"><button class="goal-cancel" id="accountCancel">Vazgeç</button><button class="goal-primary" id="accountSave">Hesabı kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);
- const m=document.getElementById('accountModal'),typeSelect=document.getElementById('accountType'),openingField=document.getElementById('accountOpeningField'),creditFields=document.getElementById('accountCreditFields');
+ const m=mountAccessibleModal(html),typeSelect=m.querySelector('#accountType'),openingField=m.querySelector('#accountOpeningField'),creditFields=m.querySelector('#accountCreditFields');
  const balanceInput=document.getElementById('accountOpening'),limitInput=document.getElementById('accountCreditLimit'),debtInput=document.getElementById('accountCreditDebt');
  const updateAccountInput=()=>{const credit=typeSelect.value==='credit';openingField.hidden=credit;creditFields.hidden=!credit};
  typeSelect.onchange=updateAccountInput;updateAccountInput();
@@ -927,8 +927,7 @@ function showAccountEditModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return;
  const isCredit=accountTypeOf(account)==='credit',limit=Math.max(0,Number(account.creditLimit)||0);
  const html='<div class="settings-modal" id="accountEditModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Hesabı düzenle</h3><p>Hesap adını ve kredi kartı limitini güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountEditName" maxlength="50" value="'+esc(account.name)+'"></div><div class="goal-field"><label>Hesap türü</label><select id="accountEditType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountEditLimitField" '+(isCredit?'':'hidden')+'><label>Kredi kartı toplam limiti</label><input id="accountEditLimit" inputmode="decimal" value="'+(limit||'')+'" placeholder="Örn. 10000"></div></div><div class="goal-actions"><button class="goal-cancel" id="accountEditCancel">Vazgeç</button><button class="goal-primary" id="accountEditSave">Değişiklikleri kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);
- const modal=document.getElementById('accountEditModal'),type=document.getElementById('accountEditType'),limitField=document.getElementById('accountEditLimitField');
+ const modal=mountAccessibleModal(html),type=modal.querySelector('#accountEditType'),limitField=modal.querySelector('#accountEditLimitField');
  type.value=accountTypeOf(account);type.onchange=()=>{limitField.hidden=type.value!=='credit'};
  document.getElementById('accountEditCancel').onclick=()=>modal.remove();
  document.getElementById('accountEditSave').onclick=()=>{
@@ -1485,7 +1484,7 @@ function showDebtRecordModal(debtId){
  const source=debt||{},direction=debtDirectionOf(source),accounts=(data.accounts||[]).map(a=>a.name);
  const title=editing?'Borç / alacak kaydını düzenle':'Yeni borç / alacak kaydı';
  const html='<div class="settings-modal" id="debtRecordModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('debt')+'</span><div><h3>'+title+'</h3><p>Paranın kimden kime geçtiğini seç.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Durum</label><select id="debtDirection" class="account-type-field"><option value="receivable" '+(direction==='receivable'?'selected':'')+'>Alacağım var · Ben borç verdim</option><option value="payable" '+(direction==='payable'?'selected':'')+'>Borçluyum · Ben borç aldım</option></select></div><div class="goal-field"><label>Kişi</label><input id="debtRecordPerson" maxlength="70" placeholder="Kişi adı" value="'+esc(source.person||'')+'"></div><div class="goal-field"><label>Başlangıç anaparası</label><input id="debtRecordAmount" inputmode="decimal" value="'+(editing?esc(String(source.principalAmount!==undefined?source.principalAmount:source.amount||0)):'')+'" placeholder="0"></div><div class="goal-field"><label>Aylık basit faiz (%) · isteğe bağlı</label><input id="debtRecordRate" inputmode="decimal" value="'+(Number(source.interestRateMonthly)||'')+'" placeholder="0"></div><div class="goal-field"><label>Vade tarihi · isteğe bağlı</label>'+styledDatePickerMarkup('debtRecordDue',source.dueDate||'','Vade tarihi seç',true)+'</div><div class="goal-field"><label>Para hareketinin hesabı</label>'+styledSelectMarkup('debtRecordAccount',accounts,source.account||accounts[0]||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><label>Vade hatırlatması</label><select id="debtRecordReminder" class="account-type-field">'+[0,1,3,7].map(n=>'<option value="'+n+'" '+(Number(source.reminderDays??3)===n?'selected':'')+'>'+(n===0?'Vade günü':n+' gün önce')+'</option>').join('')+'</select></div></div><div class="goal-actions"><button class="goal-cancel" id="debtRecordCancel">Vazgeç</button><button class="goal-primary" id="debtRecordSave">'+(editing?'Değişiklikleri kaydet':'Borç kaydını oluştur')+'</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtRecordModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtRecordCancel').onclick=()=>m.remove();
  document.getElementById('debtRecordSave').onclick=()=>{
@@ -1528,7 +1527,7 @@ function showDebtPaymentModal(debtId){
  const outstanding=debtOutstanding(debt),interest=debtAccruedInterest(debt),direction=debtDirectionOf(debt);
  const verb=direction==='receivable'?'Tahsilat al':'Geri ödeme yap';
  const html='<div class="settings-modal" id="debtPaymentModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('currency')+'</span><div><h3>'+verb+'</h3><p>'+esc(debt.person||'Kişi')+' · Kalan '+money(outstanding)+'</p></div></div><div class="goal-fields"><div class="goal-field"><label>'+(direction==='receivable'?'Tahsilat tutarı':'Geri ödeme tutarı')+'</label><input id="debtPaymentAmount" inputmode="decimal" placeholder="'+String(outstanding)+'"></div><div class="goal-field"><label>İşlem tarihi</label>'+styledDatePickerMarkup('debtPaymentDate',localDateISO(),'İşlem tarihi seç')+'</div><div class="goal-field"><label>Paranın hareket edeceği hesap</label>'+styledSelectMarkup('debtPaymentAccount',(data.accounts||[]).map(a=>a.name),debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><small>Bugünkü tahmini birikmiş faiz: '+money(interest)+'. Ödeme önce faizi, sonra anaparayı azaltır.</small></div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentSave">Kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtPaymentCancel').onclick=()=>m.remove();
  document.getElementById('debtPaymentSave').onclick=()=>{
@@ -1550,7 +1549,7 @@ function showDebtPaymentEditModal(debtId,paymentId){
  const tx=(data.transactions||[]).find(t=>String(t.debtPaymentId||'')===String(payment.id));
  const direction=debtDirectionOf(debt);
  const html='<div class="settings-modal" id="debtPaymentEditModal"><div class="settings-modal-card goal-modal-card"><h3>Ödeme hareketini düzenle</h3><div class="goal-fields"><div class="goal-field"><label>Tutar</label><input id="debtPaymentEditAmount" inputmode="decimal" value="'+esc(String(payment.amount||0))+'"></div><div class="goal-field"><label>Tarih</label>'+styledDatePickerMarkup('debtPaymentEditDate',payment.date||localDateISO(),'Ödeme tarihi seç')+'</div><div class="goal-field"><label>Hesap</label>'+styledSelectMarkup('debtPaymentEditAccount',(data.accounts||[]).map(a=>a.name),(tx&&tx.account)||payment.account||debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentEditCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentEditSave">Değişiklikleri kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentEditModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtPaymentEditCancel').onclick=()=>m.remove();
  document.getElementById('debtPaymentEditSave').onclick=()=>{
@@ -1650,8 +1649,7 @@ function showProfilePhotoModal(){
  const html='<div class="profile-photo-modal" id="profilePhotoModal"><div class="profile-photo-card"><div class="photo-preview" id="photoPreviewBox">'+preview+'</div><h3>Profili ayarla</h3><p>Fotoğraf seç, kırp ve kaydet.</p><div class="profile-name-field"><label>Görünen ad</label><input id="profileNameInput" value="'+esc(name)+'" placeholder="Örn: Adın" autocomplete="off" maxlength="40"></div><div class="photo-actions"><button class="photo-action primary" id="chooseProfilePhoto" type="button">Fotoğraf seç</button><button class="photo-action remove" id="removeProfilePhoto" type="button"'+(current?'':' disabled style="opacity:.45"')+'>Fotoğrafı kaldır</button><button class="photo-action close" id="closeProfilePhoto" type="button">Kaydet & Kapat</button></div><input id="profilePhotoInput" type="file" accept="image/*" hidden></div></div>';
  document.getElementById('profilePhotoModal')?.remove();
  document.getElementById('photoCropModal')?.remove();
- document.body.insertAdjacentHTML('beforeend',html);
- const m=document.getElementById('profilePhotoModal'), input=document.getElementById('profilePhotoInput');
+ const m=mountAccessibleModal(html), input=m.querySelector('#profilePhotoInput');
  const nameInput=document.getElementById('profileNameInput');
  const saveName=()=>{const n=(nameInput.value||'').trim();data.settings.profileName=n;save();};
  document.getElementById('chooseProfilePhoto').onclick=()=>{input.value='';input.click()};
