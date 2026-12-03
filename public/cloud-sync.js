@@ -866,6 +866,7 @@
     syncNow,
     localSave,
     getStatus,
+    getAccessToken: () => session && session.access_token ? session.access_token : '',
     getSyncPreferences,
     updateSyncPreferences,
     getLocalizedError: localizeError,
