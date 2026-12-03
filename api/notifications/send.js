@@ -137,6 +137,9 @@ export default async function handler(req, res) {
     return reply(res, 400, { ok: false, error: 'release_id_title_and_body_required' });
   }
 
+  let releaseClaimed = false;
+  let sentCount = 0;
+  let failedCount = 0;
   try {
     const devicesResponse = await fetch(
       SUPABASE_URL + '/rest/v1/denge_push_devices?select=id,fcm_token&platform=eq.android&limit=1000',
@@ -164,6 +167,7 @@ export default async function handler(req, res) {
         });
       }
       await updateRelease(releaseId, { status: 'sending', title, body: messageBody, deep_link: url, target_count: devices.length, failed_count: 0 });
+      releaseClaimed = true;
     } else {
       const claim = await fetch(SUPABASE_URL + '/rest/v1/denge_push_releases', {
         method: 'POST',
@@ -176,11 +180,10 @@ export default async function handler(req, res) {
       });
       if (claim.status === 409) return reply(res, 200, { ok: true, duplicate: true, releaseId });
       if (!claim.ok) throw new Error('Unable to reserve release id for duplicate protection');
+      releaseClaimed = true;
     }
 
     const accessToken = await getFcmAccessToken();
-    let sentCount = 0;
-    let failedCount = 0;
     const invalidTokens = [];
     for (const device of devices) {
       const result = await sendToDevice(accessToken, device.fcm_token, title, messageBody, releaseId, url);
@@ -211,6 +214,16 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error('FCM release send failed:', error && error.message ? error.message : 'unknown');
+    if (releaseClaimed) {
+      try {
+        await updateRelease(releaseId, {
+          status: sentCount > 0 ? 'sent' : 'failed',
+          sent_count: sentCount,
+          failed_count: Math.max(failedCount, 1),
+          sent_at: sentCount > 0 ? new Date().toISOString() : null
+        });
+      } catch (_) {}
+    }
     return reply(res, 502, { ok: false, error: 'notification_dispatch_failed' });
   }
 }
