@@ -203,10 +203,10 @@ export default async function handler(req, res) {
       }
     }
     await updateRelease(releaseId, {
-      status: 'sent',
+      status: sentCount > 0 ? 'sent' : 'failed',
       sent_count: sentCount,
       failed_count: failedCount,
-      sent_at: new Date().toISOString()
+      sent_at: sentCount > 0 ? new Date().toISOString() : null
     });
     return reply(res, 200, {
       ok: true, releaseId, targetCount: devices.length, sentCount, failedCount,
