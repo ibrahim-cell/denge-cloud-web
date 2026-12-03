@@ -15,6 +15,9 @@
   const BASE_PREFIX = 'denge-cloud-base-v1:';
   const LOCAL_PREFIX = 'denge-cloud-local-v1:';
   const PENDING_PREFIX = 'denge-cloud-pending-v1:';
+  const SYNC_PREFS_KEY = 'denge-cloud-sync-preferences-v1';
+  const RETRY_PREFIX = 'denge-cloud-retry-v1:';
+  const MAX_AUTO_RETRIES = 3;
   const configured = /^https:\/\//i.test(URL) && KEY.length > 10;
 
   const LANG = {
@@ -23,7 +26,10 @@
       signedOut:'Bulut hesabına giriş yapılmadı.',
       sending:'Değişiklikler buluta gönderiliyor…',
       synced:'Tüm veriler eşitlendi.',
-      queued:'Değişiklikler sırada; eşitleme yeniden denenecek.',
+      queued:'Değişiklikler beklemede.',
+      retryScheduled:'Eşitleme başarısız. {minutes} dakika sonra yeniden denenecek ({count}/3).',
+      retryPaused:'Otomatik denemeler durduruldu. Veriler cihazda korunuyor; Şimdi eşitle ile yeniden deneyebilirsin.',
+      autoSyncDisabled:'Otomatik eşitleme kapalı. Değişiklikler bu cihazda korunuyor.',
       pending:'Kaydedildi; buluta gönderilmek üzere sırada.',
       checking:'Bulut hesabındaki veriler kontrol ediliyor…',
       loaded:'Bulut verileri yüklendi ve eşitlendi.',
@@ -52,7 +58,10 @@
       signedOut:'You are not signed in to Denge Cloud.',
       sending:'Uploading changes to the cloud…',
       synced:'All data is synchronized.',
-      queued:'Changes are queued and will be retried.',
+      queued:'Changes are waiting to sync.',
+      retryScheduled:'Sync failed. Retrying in {minutes} minutes ({count}/3).',
+      retryPaused:'Automatic retries are paused. Your data is safe on this device; use Sync now to try again.',
+      autoSyncDisabled:'Automatic sync is off. Changes are saved locally on this device.',
       pending:'Saved locally and queued for cloud sync.',
       checking:'Checking your cloud account data…',
       loaded:'Cloud data loaded and synchronized.',
@@ -113,6 +122,8 @@
   let pollTimer = null;
   let retryTimer = null;
   let retryDelay = 3000;
+  let autoRetryCount = 0;
+  let syncPrefs = { autoSync: true, retryMinutes: 15 };
   let syncing = false;
   let pushPromise = null;
   let initialized = false;
@@ -139,6 +150,72 @@
     catch (error) { setStatus('error', text('storageFull')); return false; }
   }
   function clone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
+  function normalizeSyncPreferences(value) {
+    const source = value && typeof value === 'object' ? value : {};
+    const retryMinutes = [5, 15, 30].includes(Number(source.retryMinutes)) ? Number(source.retryMinutes) : 15;
+    return { autoSync: source.autoSync !== false, retryMinutes };
+  }
+  syncPrefs = normalizeSyncPreferences(readJson(SYNC_PREFS_KEY, syncPrefs));
+  function retryKey(uid) { return RETRY_PREFIX + String(uid || ''); }
+  function readRetryState(uid) { return readJson(retryKey(uid), { count: 0, nextAt: 0 }); }
+  function resetRetryState(uid) {
+    autoRetryCount = 0;
+    if (uid) writeJson(retryKey(uid), { count: 0, nextAt: 0 });
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  }
+  function getSyncPreferences() { return Object.assign({}, syncPrefs); }
+  function updateSyncPreferences(patch) {
+    syncPrefs = normalizeSyncPreferences(Object.assign({}, syncPrefs, patch || {}));
+    writeJson(SYNC_PREFS_KEY, syncPrefs);
+    const uid = session && session.user ? session.user.id : null;
+    if (!syncPrefs.autoSync) {
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (uid && readJson(pendingKey(uid), null)) setStatus('queued', text('autoSyncDisabled'));
+    } else {
+      resetRetryState(uid);
+      if (uid && readJson(pendingKey(uid), null) && navigator.onLine) schedulePush();
+      else startPolling();
+    }
+    notify();
+    return getSyncPreferences();
+  }
+  function scheduleAutoRetry(cause) {
+    const uid = session && session.user ? session.user.id : null;
+    if (!syncPrefs.autoSync || !uid || !navigator.onLine || !configured) return false;
+    const retry = readRetryState(uid);
+    autoRetryCount = Number(retry.count) || 0;
+    if (autoRetryCount >= MAX_AUTO_RETRIES) {
+      setStatus('queued', text('retryPaused'));
+      return false;
+    }
+    let delay;
+    if (Number(retry.nextAt) > Date.now()) {
+      delay = Number(retry.nextAt) - Date.now();
+    } else {
+      autoRetryCount += 1;
+      delay = syncPrefs.retryMinutes * 60000;
+      writeJson(retryKey(uid), { count: autoRetryCount, nextAt: Date.now() + delay });
+    }
+    if (retryTimer) clearTimeout(retryTimer);
+    const statusText = text('retryScheduled')
+      .replace('{minutes}', String(Math.max(1, Math.ceil(delay / 60000))))
+      .replace('{count}', String(autoRetryCount));
+    setStatus('queued', cause ? statusText + ' ' + localizeError(cause) : statusText);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      const currentUid = session && session.user ? session.user.id : null;
+      if (!currentUid || currentUid !== uid || !navigator.onLine || !syncPrefs.autoSync) return;
+      const state = readRetryState(uid);
+      state.nextAt = 0;
+      writeJson(retryKey(uid), state);
+      const queued = readJson(pendingKey(uid), null);
+      if (queued) pushLatest().catch(handleSyncError);
+      else bootstrapAccount().catch(handleSyncError);
+    }, delay);
+    return true;
+  }
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);
     if (value && typeof value === 'object') {
@@ -488,17 +565,18 @@
     status.pending = false;
   }
   function schedulePush() {
-    if (!session || !session.user || !navigator.onLine || !configured || suppressLocal) return;
+    if (!syncPrefs.autoSync || !session || !session.user || !navigator.onLine || !configured || suppressLocal) return;
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => pushLatest().catch(handleSyncError), 850);
   }
-  async function pushLatest() {
-    if (!session || !session.user || !navigator.onLine || !configured) return;
+  async function pushLatest(force = false) {
+    if ((!force && !syncPrefs.autoSync) || !session || !session.user || !navigator.onLine || !configured) return;
     if (pushPromise) {
       await pushPromise;
       const uid = session && session.user ? session.user.id : null;
       const queued = uid ? readJson(pendingKey(uid), null) : null;
-      if (queued && !same(currentLocal(), baseSnapshot)) return pushLatest();
+      if (queued && !same(currentLocal(), baseSnapshot)) return pushLatest(force);
       return;
     }
     const uid = session.user.id;
@@ -507,7 +585,7 @@
       try {
         setStatus('syncing', text('sending'));
         let attempts = 0;
-        while (attempts < 6) {
+        while (attempts < 3) {
           attempts++;
           const local = currentLocal();
           const result = await rpcSave(local);
@@ -519,6 +597,7 @@
             if (!same(latestRaw, newest)) applyLocal(newest, true);
             if (same(newest, serverPayload)) {
               clearPending(uid);
+              resetRetryState(uid);
               status.lastSyncAt = new Date().toISOString();
               saveUserLocal(uid);
               if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
@@ -543,7 +622,7 @@
           throw new Error(result && result.message ? localizeError(result.message) : text('syncFailed'));
         }
         setStatus('queued', text('queued'));
-        setTimeout(() => schedulePush(), 2500);
+        scheduleAutoRetry();
       } finally {
         syncing = false;
       }
@@ -554,20 +633,10 @@
   }
   function handleSyncError(error) {
     status.pending = !!(session && session.user);
-    setStatus(navigator.onLine ? 'queued' : 'offline', navigator.onLine
-      ? (currentLanguage()==='en' ? 'Sync pending: '+localizeError(error) : 'Eşitleme beklemede: '+localizeError(error))
-      : text('offlinePending'));
-    if (retryTimer) clearTimeout(retryTimer);
-    if (navigator.onLine && session && session.user && configured) {
-      const delay = retryDelay;
-      retryDelay = Math.min(retryDelay * 2, 60000);
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        if (!navigator.onLine || !session || !session.user) return;
-        const queued = readJson(pendingKey(session.user.id), null);
-        if (queued) schedulePush();
-        else bootstrapAccount();
-      }, delay);
+    if (!navigator.onLine) setStatus('offline', text('offlinePending'));
+    else {
+      setStatus('queued', text('queued'));
+      scheduleAutoRetry(error);
     }
   }
   async function bootstrapAccount() {
@@ -602,7 +671,10 @@
       saveUserLocal(uid);
       if (!same(merged, remote)) {
         storePending(uid, merged);
-        await pushLatest();
+        const retry = readRetryState(uid);
+        if (syncPrefs.autoSync && (Number(retry.count) > 0 || Number(retry.nextAt) > Date.now())) scheduleAutoRetry();
+        else if (syncPrefs.autoSync) await pushLatest();
+        else setStatus('queued', text('autoSyncDisabled'));
       } else {
         clearPending(uid);
         status.lastSyncAt = row.updated_at || new Date().toISOString();
@@ -637,7 +709,7 @@
   }
   function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
-    if (session && session.user) pollTimer = setInterval(pollRemote, 12000);
+    if (syncPrefs.autoSync && session && session.user) pollTimer = setInterval(pollRemote, 30000);
   }
   async function activateSession(next) {
     if (!next || !next.access_token || !next.user || !next.user.id) throw new Error('Sunucudan geçerli oturum alınamadı.');
@@ -707,7 +779,8 @@
     if (!session || !session.user) throw new Error(text('loginRequired'));
     if (!navigator.onLine) throw new Error(text('offlineLogin'));
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
-    await pushLatest();
+    resetRetryState(session.user.id);
+    await pushLatest(true);
     const uid = session.user.id;
     const queued = readJson(pendingKey(uid), null);
     if (queued) throw new Error(text('syncFailed'));
@@ -719,7 +792,21 @@
     if (suppressLocal || !session || !session.user) return;
     const uid = session.user.id;
     const payload = cleanPayload(data);
+    const queued = readJson(pendingKey(uid), null);
+    if (queued && same(payload, queued.payload)) return;
+    if (baseSnapshot && same(payload, baseSnapshot)) {
+      if (queued) clearPending(uid);
+      saveUserLocal(uid);
+      setStatus('synced', text('synced'));
+      resetRetryState(uid);
+      return;
+    }
+    resetRetryState(uid);
     storePending(uid, payload);
+    if (!syncPrefs.autoSync) {
+      setStatus('queued', text('autoSyncDisabled'));
+      return;
+    }
     setStatus(navigator.onLine ? 'queued' : 'offline', navigator.onLine
       ? text('pending')
       : text('offlinePending'));
@@ -746,15 +833,15 @@
     status.online = true;
     retryDelay = 3000;
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-    if (session && session.user) { setStatus('syncing', text('connectionBack')); schedulePush(); pollRemote(); }
-    else setStatus('signedOut', text('onlineReady'));
+    if (session && session.user && syncPrefs.autoSync) { resetRetryState(session.user.id); setStatus('syncing', text('connectionBack')); schedulePush(); pollRemote(); }
+    else if (!session || !session.user) setStatus('signedOut', text('onlineReady'));
   });
   window.addEventListener('offline', function () {
     status.online = false;
     setStatus('offline', text('offline'));
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && session && session.user && navigator.onLine) pollRemote();
+    if (syncPrefs.autoSync && document.visibilityState === 'visible' && session && session.user && navigator.onLine) pollRemote();
   });
 
   window.DengeCloud = {
@@ -766,6 +853,8 @@
     syncNow,
     localSave,
     getStatus,
+    getSyncPreferences,
+    updateSyncPreferences,
     getLocalizedError: localizeError,
     refreshLanguage: () => { const state=status.state; const keys={notConfigured:'notConfigured',signedOut:'signedOut',offline:'offline',syncing:'checking',synced:'synced',queued:'queued',confirmation:'confirmation',error:'genericError'}; setStatus(state,text(keys[state]||'checking')); },
     isConfigured: () => configured
