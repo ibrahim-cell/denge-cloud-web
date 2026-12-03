@@ -851,7 +851,8 @@ function accountBalanceSummary(){
   }
   if(value>=0)assets+=value;else liabilities+=Math.abs(value);
  });
- const loanLiability=creditLoanLiabilityAsOf(localDateISO());liabilities=creditRound(liabilities+loanLiability);
+ const loanLiability=creditLoanLiabilityAsOf(localDateISO());
+ // Net Bakiye: sadece anlık hesap bakiyeleri ve kart borcu. Uzun vadeli kredi borcu Net Varlık'ta gösterilir.
  return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),net:assets-liabilities,balances};
 }
 function budgetMetricsForMonth(ym){
@@ -1251,7 +1252,7 @@ function recordNetWorthSnapshot(){
  if(!data||!Array.isArray(data.accounts))return;
  data.netWorthHistory=Array.isArray(data.netWorthHistory)?data.netWorthHistory:[];
  const now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- const value=Number(totalRealAccountBalance())||0;
+ const value=Number(accountBalanceSummaryAsOf(date).net)||0;
  const last=data.netWorthHistory[data.netWorthHistory.length-1];
  if(last&&last.date===date){last.value=value;last.updatedAt=now.toISOString();return}
  data.netWorthHistory.push({date,value,updatedAt:now.toISOString()});
@@ -1392,7 +1393,7 @@ function networth(){
  const range=window.netWorthRange||'30',days=range==='7'?7:range==='365'?365:range==='all'?null:30;
  const cutoff=new Date();if(days){cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-days+1)}
  const points=days?all.filter(x=>new Date(x.date+'T00:00:00')>=cutoff):all;
- const summary=accountBalanceSummary(),current=summary.net,first=points[0],last=points[points.length-1],delta=first&&last?Number(last.value)-Number(first.value):0;
+ const summary=accountBalanceSummary(),current=creditRound(summary.net-(summary.loanLiability||0)),totalLiabilities=creditRound(summary.liabilities+(summary.loanLiability||0)),first=points[0],last=points[points.length-1],delta=first&&last?Number(last.value)-Number(first.value):0;
  const selectedDate=/^\d{4}-\d{2}-\d{2}$/.test(netWorthAsOfDate)?netWorthAsOfDate:localDateISO(),historical=accountBalanceSummaryAsOf(selectedDate);
  const fmt=d=>new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short'}).format(new Date(d+'T00:00:00'));
  let chart='<div class="nw-empty">Günlük geçmiş kayıtları biriktikçe grafik burada görünecek.</div>';
@@ -1408,7 +1409,8 @@ function networth(){
   const contribution=type==='credit'?-Math.max(0,(Math.max(0,Number(a.creditLimit)||0)>0?Math.max(0,(Number(a.creditLimit)||0)-value):Math.max(0,-value))):(value>=0?value:-Math.abs(value));
   typeTotals[type]=(typeTotals[type]||0)+contribution;
  });
- const typeRows=Object.entries(typeTotals).map(([type,value])=>'<div class="report-year-row"><span>'+accountTypeLabel(type)+'</span><strong class="'+(value<0?'expense':'')+'">'+money(value)+'</strong><small>'+(value<0?'Borç':'Varlık')+'</small></div>').join('');
+ if(summary.loanLiability>0)typeTotals.loan=-summary.loanLiability;
+ const typeRows=Object.entries(typeTotals).map(([type,value])=>'<div class="report-year-row"><span>'+(type==='loan'?'Banka kredileri':accountTypeLabel(type))+'</span><strong class="'+(value<0?'expense':'')+'">'+money(value)+'</strong><small>'+(value<0?'Borç':'Varlık')+'</small></div>').join('');
  const historicalRows=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&historical.balances[a.name]!==undefined).map(a=>{
   const value=Number(historical.balances[a.name]||0),type=accountTypeOf(a),credit=type==='credit';
   if(credit){
@@ -1421,13 +1423,13 @@ function networth(){
  const historyNote=legacyAccounts?' '+legacyAccounts+' eski hesabın oluşturulma tarihi kaydedilmediğinden, bu hesapların başlangıç bakiyesi seçilen tarihten önce var kabul edilir.':' Hesap açılış tarihleri kayıtlı olduğu için seçilen tarihten sonra açılan hesaplar dışarıda bırakılır.';
  return '<div class="nw-page"><div class="nw-header"><button class="nw-back" data-nav="profile">‹</button><h1>Net Varlık Geçmişi</h1><span></span></div>'
  +'<section class="nw-hero"><span>Net varlık</span><strong>'+(hide?'••••••':money(current))+'</strong><small>Toplam varlık eksi toplam borç</small></section>'
- +'<section class="networth-breakdown"><div><small>Toplam varlık</small><b>'+(hide?'••••••':money(summary.assets))+'</b></div><div class="liability"><small>Toplam borç / eksi bakiye</small><b>'+(hide?'••••••':money(summary.liabilities))+'</b></div></section>'
+ +'<section class="networth-breakdown"><div><small>Toplam varlık</small><b>'+(hide?'••••••':money(summary.assets))+'</b></div><div class="liability"><small>Toplam borç / eksi bakiye</small><b>'+(hide?'••••••':money(totalLiabilities))+'</b></div></section>'
  +'<section class="nw-card"><div class="nw-card-head"><b>Net varlık değişimi</b><strong class="'+(delta>=0?'nw-up':'nw-down')+'">'+(first&&last?(delta>0?'+':'')+money(delta):'—')+'</strong></div><div class="nw-ranges">'+ranges.map(([v,l])=>'<button data-networth-range="'+v+'" class="'+(range===v?'active':'')+'">'+l+'</button>').join('')+'</div>'+chart+'</section>'
  +'<section class="nw-card nw-info"><div class="nw-card-head"><b>Tarihe göre hesap bakiyeleri</b><input id="netWorthAsOfDate" class="field" type="date" max="'+localDateISO()+'" value="'+selectedDate+'" aria-label="Bakiye tarihi"></div>'
  +'<section class="networth-breakdown"><div><small>Varlık</small><b>'+(hide?'••••••':money(historical.assets))+'</b></div><div class="liability"><small>Borç</small><b>'+(hide?'••••••':money(historical.liabilities))+'</b></div></section><div class="report-year-row"><span>Seçilen tarihte net varlık</span><strong class="'+(historical.net<0?'expense':'')+'">'+(hide?'••••••':money(historical.net))+'</strong></div>'
  +'<div class="report-year-list">'+(historicalRows||'<p>Bu tarihte gösterilecek hesap bulunmuyor.</p>')+'</div><p>'+esc('Seçilen tarihteki işlem defteri ve o tarihe kadar geçerli kart limiti esas alınır.')+esc(historyNote)+'</p></section>'
  +'<section class="nw-card nw-info"><b>Hesap türlerine göre dağılım</b>'+(typeRows||'<p>Henüz hesap kaydı yok.</p>')+'</section>'
- +'<section class="networth-net-card"><small>Hesap bakiyelerinin net etkisi</small><strong>'+(hide?'••••••':money(summary.net))+'</strong></section>'
+ +'<section class="networth-net-card"><small>Hesap bakiyelerinin net etkisi</small><strong>'+(hide?'••••••':money(current))+'</strong></section>'
  +'<section class="nw-card nw-info"><b>Geçmiş kayıtları</b><p>Denge her gün açıldığında ve finansal kayıtlar kaydedildiğinde o günün net varlık değeri güncellenir. Borç ve alacak kişisel kayıtları bu hesap toplamına ayrıca eklenmez.</p></section></div>';
 }
 function analysisCategoryIcon(k){return getCategoryIcon(k)}
