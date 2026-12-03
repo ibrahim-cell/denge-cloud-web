@@ -1417,3 +1417,8 @@ input,textarea,select,[contenteditable="true"]{
 @media(prefers-reduced-motion:reduce){
   .setting,.seg button,.analysis-tabs button,.transactions-view-switch button{transition:none!important}
 }
+
+/* Report donut center: compact, balanced two-line label */
+.analysis-donut-inner{gap:3px;padding:0 5px;text-align:center;}
+.analysis-donut-inner b{font-size:22px;line-height:1;font-weight:850;letter-spacing:-.4px;font-variant-numeric:tabular-nums;}
+.analysis-donut-inner span{font-size:10px;line-height:1.1;white-space:nowrap;margin:0;}
