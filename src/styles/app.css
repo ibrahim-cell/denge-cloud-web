@@ -1622,3 +1622,92 @@ body:not(.dark) .quick-add-sheet .add-page .add-form{background:#fff!important;b
  .category-page .caticon{width:34px;height:34px}
  .category-page .cat-name{font-size:11px}
 }
+
+
+/* Shared bottom-sheet presentation for pending, recurring and reminder editors. */
+.form-editor-overlay{
+ z-index:10030;
+ align-items:flex-end;
+ justify-content:center;
+ padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+}
+.form-editor-sheet{
+ width:min(100%,560px);
+ max-height:min(90dvh,820px);
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ background:#f7f6fc;
+ color:#172033;
+ border:1px solid #e7e4f2;
+ border-radius:26px 26px 20px 20px;
+ box-shadow:0 24px 90px rgba(0,0,0,.28);
+ animation:quickAddRise .24s cubic-bezier(.2,.75,.25,1);
+}
+.form-editor-handle{
+ width:42px;
+ height:4px;
+ margin:12px auto 2px;
+ border-radius:99px;
+ background:#d2cedf;
+}
+.form-editor-card{
+ width:100%!important;
+ max-width:none!important;
+ max-height:none!important;
+ overflow:visible!important;
+ margin:0!important;
+ padding:14px 18px calc(18px + env(safe-area-inset-bottom))!important;
+ border:0!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ background:transparent!important;
+}
+.form-editor-card h3{color:#172033}
+.form-editor-card p{color:#7f8799}
+.form-editor-card>label,
+.form-editor-card label.muted{color:#737d91}
+.form-editor-card .field,
+.form-editor-card input:not([type=checkbox]),
+.form-editor-card select{
+ box-sizing:border-box;
+ width:100%;
+}
+.form-editor-card .pin-actions,
+.form-editor-card .goal-actions,
+.form-editor-card .expected-income-modal-actions{
+ position:sticky;
+ bottom:0;
+ z-index:4;
+ padding:12px 0 calc(6px + env(safe-area-inset-bottom));
+ margin-bottom:calc(-6px - env(safe-area-inset-bottom));
+ background:linear-gradient(180deg,rgba(247,246,252,0),#f7f6fc 24%);
+}
+.form-editor-card .picker-title{margin-bottom:12px}
+.form-editor-sheet input,
+.form-editor-sheet select,
+.form-editor-sheet button{touch-action:manipulation}
+.dark .form-editor-sheet{
+ background:#181a27;
+ color:#eef0fa;
+ border-color:#34364b;
+ box-shadow:0 24px 90px rgba(0,0,0,.5);
+}
+.dark .form-editor-handle{background:#55516c}
+.dark .form-editor-card h3{color:#eef0fa}
+.dark .form-editor-card p{color:#a3a9ba}
+.dark .form-editor-card>label,
+.dark .form-editor-card label.muted{color:#a3a9ba}
+.dark .form-editor-card .pin-actions,
+.dark .form-editor-card .goal-actions,
+.dark .form-editor-card .expected-income-modal-actions{
+ background:linear-gradient(180deg,rgba(24,26,39,0),#181a27 24%);
+}
+.form-editor-card .reminder-check{margin:10px 0}
+@media(min-width:700px){
+ .form-editor-overlay{align-items:center;padding:24px}
+ .form-editor-sheet{width:min(100%,620px);max-height:min(88dvh,860px);border-radius:26px}
+ .form-editor-card{padding:18px 24px 24px!important}
+ .form-editor-handle{margin-top:14px}
+}
