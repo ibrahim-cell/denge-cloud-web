@@ -1,0 +1,78 @@
+name: Denge Android update notification
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Unique release ID (for example denge-1.3.2)
+        required: true
+        type: string
+      title:
+        description: Notification title
+        required: true
+        type: string
+      body:
+        description: Short notification message
+        required: true
+        type: string
+      url:
+        description: Internal Denge path to open
+        required: false
+        default: /
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.event_name == 'workflow_dispatch' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare release notification
+        id: payload
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_ID: ${{ github.event.release.tag_name }}
+          RELEASE_TITLE: ${{ github.event.release.name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          INPUT_RELEASE_ID: ${{ inputs.release_id }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_BODY: ${{ inputs.body }}
+          INPUT_URL: ${{ inputs.url }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            release_id="$INPUT_RELEASE_ID"
+            title="$INPUT_TITLE"
+            body="$INPUT_BODY"
+            path="${INPUT_URL:-/}"
+          else
+            release_id="$RELEASE_ID"
+            title="${RELEASE_TITLE:-Denge güncellendi}"
+            body="$RELEASE_BODY"
+            path="/"
+          fi
+          BODY_TEXT="$(printf '%s' "$body" | tr '\n' ' ' | cut -c1-240)"
+          TITLE_TEXT="$(printf '%s' "$title" | cut -c1-80)"
+          printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
+          printf 'title=%s\n' "$TITLE_TEXT" >> "$GITHUB_OUTPUT"
+          printf 'body=%s\n' "${BODY_TEXT:-Denge’ye yeni özellikler ve iyileştirmeler eklendi.}" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\n' "$path" >> "$GITHUB_OUTPUT"
+
+      - name: Send FCM notification once for this release
+        env:
+          ADMIN_TOKEN: ${{ secrets.DENGE_RELEASE_ADMIN_TOKEN }}
+          RELEASE_ID: ${{ steps.payload.outputs.release_id }}
+          TITLE: ${{ steps.payload.outputs.title }}
+          MESSAGE_BODY: ${{ steps.payload.outputs.body }}
+          INTERNAL_URL: ${{ steps.payload.outputs.url }}
+        run: |
+          test -n "$ADMIN_TOKEN"
+          jq -n --arg releaseId "$RELEASE_ID" --arg title "$TITLE" --arg body "$MESSAGE_BODY" --arg url "$INTERNAL_URL" '{releaseId:$releaseId,title:$title,body:$body,url:$url}' > payload.json
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://denge-cloud.vercel.app/api/notifications/send" \
+            -H "Content-Type: application/json" \
+            -H "x-denge-admin-token: $ADMIN_TOKEN" \
+            --data-binary @payload.json
