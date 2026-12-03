@@ -30,7 +30,7 @@ export function accountBalanceAtDateCore(
   transferAccountsOf
 ) {
   const createdDate = String(account && account.createdAt || '').slice(0, 10);
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(createdDate) && createdDate > date) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) return null;
 
   let balance = Number(openingBalance) || 0;
   const name = String(account && account.name || '');
@@ -51,7 +51,7 @@ export function accountBalanceAtDateCore(
 
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
     const txDate = String(transaction && transaction.date || '').slice(0, 10);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(txDate) || txDate > date) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate) || txDate > date) return;
     const type = transaction.type || ((transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       const amount = transferAmountOf(transaction);
