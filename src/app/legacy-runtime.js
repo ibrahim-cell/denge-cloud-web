@@ -2140,9 +2140,10 @@ function checkExpectedIncomeAlerts(){
   if(!state)return;
   const key=String(record.id)+'|'+date+'|'+state;if(sent[key])return;
   const amount=new Intl.NumberFormat('tr-TR',{style:'currency',currency:data.settings.currency||'TRY'}).format(Number(record.amount)||0);
-  const title=state==='overdue'?'Beklenen gelir gecikti':state==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın';
-  const body=(record.name||'Beklenen gelir')+' · '+amount+' · '+(state==='overdue'?'Ödeme tarihini kontrol et.':(record.account||'Hesabını kontrol et.'));
-  if(sendFinanceNotification(title,body,'expected-income-'+encodeURIComponent(key))){sent[key]=true;changed=true}
+  const expense=record.kind==='expense';
+  const title=expense?(state==='overdue'?'Beklenen gider gecikti':state==='today'?'Beklenen gider bugün':'Beklenen gider yarın'):(state==='overdue'?'Beklenen gelir gecikti':state==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın');
+  const body=(record.name||(expense?'Beklenen gider':'Beklenen gelir'))+' · '+amount+' · '+(state==='overdue'?'Tarihi kontrol et.':(record.account||'Hesabını kontrol et.'));
+  if(sendFinanceNotification(title,body,(expense?'expected-expense-':'expected-income-')+encodeURIComponent(key))){sent[key]=true;changed=true}
  });
  if(changed){try{localStorage.setItem('denge-expected-income-alerts-v1',JSON.stringify(sent))}catch(_){}}
 }
