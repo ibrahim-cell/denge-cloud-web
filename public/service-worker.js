@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.3.5-transfer-modes';
+const CACHE_NAME = 'denge-static-v1.3.6-premium-splash';
 const CORE = ['./', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
