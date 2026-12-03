@@ -183,7 +183,7 @@
     return out;
   }
 
-  const TOMBSTONE_COLLECTIONS = ['transactions', 'debts', 'goals', 'recurring', 'accounts'];
+  const TOMBSTONE_COLLECTIONS = ['transactions', 'debts', 'goals', 'recurring', 'accounts', 'creditPlans'];
   function applyDeletionTombstones(source) {
     const out = clone(source || {});
     const map = out._denge_deleted && typeof out._denge_deleted === 'object' ? out._denge_deleted : {};
@@ -231,6 +231,7 @@
   function hasMeaningfulLocal(d) {
     if (!d) return false;
     if ((d.transactions || []).length || (d.debts || []).length || (d.goals || []).length || (d.recurring || []).length) return true;
+    if ((d.creditPlans || []).length) return true;
     if (Object.keys(d.budgets || {}).length) return true;
     if ((d.accounts || []).some(a => !['Nakit', 'Banka', 'Kredi Kartı'].includes(a.name) || Number(a.openingBalance || 0) !== 0)) return true;
     const defaults = ['Maaş|Ek Gelir|Yatırım|Freelance|Diğer', 'Market|Fatura|Ulaşım|Yemek|Alışveriş|Eğlence|Sağlık|Diğer'];
