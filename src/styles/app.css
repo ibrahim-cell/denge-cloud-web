@@ -1711,3 +1711,85 @@ body:not(.dark) .quick-add-sheet .add-page .add-form{background:#fff!important;b
  .form-editor-card{padding:18px 24px 24px!important}
  .form-editor-handle{margin-top:14px}
 }
+
+
+/* Account, category, budget and goal editors share the same bottom-sheet system. */
+.form-editor-overlay{
+  z-index:10040;
+  align-items:flex-end;
+  justify-content:center;
+  padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+}
+.form-editor-sheet{
+  width:min(100%,560px);
+  max-height:min(90dvh,820px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  background:#f7f6fc;
+  color:#172033;
+  border:1px solid #e7e4f2;
+  border-radius:26px 26px 20px 20px;
+  box-shadow:0 24px 90px rgba(0,0,0,.28);
+  animation:quickAddRise .24s cubic-bezier(.2,.75,.25,1);
+}
+.form-editor-handle{
+  width:42px;height:4px;margin:12px auto 2px;border-radius:99px;background:#d2cedf;
+}
+.form-editor-card{
+  width:100%!important;max-width:none!important;max-height:none!important;
+  overflow:visible!important;margin:0!important;
+  padding:14px 18px calc(18px + env(safe-area-inset-bottom))!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:transparent!important;
+}
+.form-editor-card .picker-title{margin-bottom:14px}
+.form-editor-card .goal-fields{gap:10px}
+.form-editor-card .goal-field{margin:0 0 2px}
+.form-editor-card .goal-field label{display:block;margin:0 0 7px;font-size:11px;line-height:1.35}
+.form-editor-card input:not([type=checkbox]):not([type=radio]),
+.form-editor-card select{
+  box-sizing:border-box;width:100%;min-height:44px;padding:10px 13px;
+  border-radius:13px;font-size:13px;
+}
+.form-editor-card .goal-actions{
+  position:sticky;bottom:0;z-index:5;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+  padding:12px 0 calc(6px + env(safe-area-inset-bottom));
+  margin:10px 0 calc(-6px - env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(247,246,252,0),#f7f6fc 22%);
+}
+.form-editor-card .goal-actions button{
+  min-width:0;min-height:46px;padding:10px 12px;border-radius:13px;
+  font-size:12px;font-weight:800;white-space:normal;
+}
+.form-editor-card .icon-picker-grid{
+  max-height:min(34dvh,260px);overflow-y:auto;overscroll-behavior:contain;
+  padding:2px 2px 5px;scrollbar-width:thin;
+}
+.form-editor-card .icon-pick-btn{min-width:0;min-height:64px}
+.dark .form-editor-sheet{background:#181a27;color:#eef0fa;border-color:#34364b;box-shadow:0 24px 90px rgba(0,0,0,.5)}
+.dark .form-editor-handle{background:#55516c}
+.dark .form-editor-card{background:transparent!important}
+.dark .form-editor-card .picker-title h3,
+.dark .form-editor-card h3{color:#eef0fa}
+.dark .form-editor-card .picker-title p,
+.dark .form-editor-card p{color:#a3a9ba}
+.dark .form-editor-card .goal-field label{color:#aeb4c8}
+.dark .form-editor-card input:not([type=checkbox]):not([type=radio]),
+.dark .form-editor-card select{background:#222536;border-color:#3a3e53;color:#e8eaf5}
+.dark .form-editor-card .goal-actions{
+  background:linear-gradient(180deg,rgba(24,26,39,0),#181a27 22%);
+}
+@media(min-width:700px){
+  .form-editor-overlay{align-items:center;padding:24px}
+  .form-editor-sheet{width:min(100%,620px);max-height:min(88dvh,860px);border-radius:26px}
+  .form-editor-card{padding:18px 24px 24px!important}
+  .form-editor-handle{margin-top:14px}
+}
+@media(max-width:380px){
+  .form-editor-card{padding-left:14px!important;padding-right:14px!important}
+  .form-editor-card .goal-actions{gap:7px}
+  .form-editor-card .goal-actions button{font-size:11px;padding-inline:8px}
+}
