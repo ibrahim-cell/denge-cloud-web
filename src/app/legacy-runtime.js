@@ -2064,20 +2064,20 @@ function refreshSmartNotifications(){
   else if(pct>=80&&data.settings.budgetAlert80!==false)changed=recordAppNotification('budget|'+month+'|'+category+'|80','budget','Bütçe limitine yaklaşıyor: '+category,fmt(amount)+' / '+fmt(limit)+' harcandı.','budget')||changed;
  });
  (data.expectedIncomes||[]).filter(item=>item&&item.status==='pending').forEach(item=>{
-  const date=String(item.date||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const date=String(item.date||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),phase=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
   if(!phase)return;const expense=item.kind==='expense';
   const title=expense?(phase==='overdue'?'Beklenen gider gecikti':phase==='today'?'Beklenen gider bugün':'Beklenen gider yarın'):(phase==='overdue'?'Beklenen gelir gecikti':phase==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın');
   changed=recordAppNotification('expected|'+item.id+'|'+date+'|'+phase,expense?'payment':'income',title,(item.name||(expense?'Beklenen gider':'Beklenen gelir'))+' · '+fmt(item.amount)+' · '+(item.account||'Hesap bilgisini kontrol et.'),'transactions')||changed;
  });
  if(data.settings.debtDueReminders!==false)(data.debts||[]).filter(item=>item&&item.status!=='closed'&&item.dueDate&&debtOutstanding(item)>0.009).forEach(item=>{
-  const date=String(item.dueDate).slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const date=String(item.dueDate).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),lead=Math.max(0,Number(item.reminderDays??data.settings.debtReminderDays??3));if(days>lead)return;
   const phase=days<0?'overdue':'due';
   changed=recordAppNotification('debt|'+item.id+'|'+date+'|'+phase,'payment',phase==='overdue'?'Borç / alacak vadesi geçti':'Borç / alacak vadesi yaklaşıyor',(item.person||'Kişi')+' · '+fmt(debtOutstanding(item))+' · '+(phase==='overdue'?'Vade tarihi geçti.':days===0?'Vade bugün.':'Vade '+days+' gün sonra.'),'debtOverview')||changed;
  });
  (data.reminders||[]).filter(item=>item&&item.active!==false&&item.source!=='debt').forEach(item=>{
-  const date=String(item.date||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+  const date=String(item.date||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),lead=Math.max(0,Number(item.daysBefore)||0);if(days>lead)return;
   const phase=days<0?'overdue':'due';
   changed=recordAppNotification('reminder|'+item.id+'|'+date+'|'+phase,'reminder',phase==='overdue'?'Hatırlatma tarihi geçti':'Hatırlatma zamanı yaklaşıyor',(item.title||'Hatırlatma')+' · '+(item.amount>0?fmt(item.amount)+' · ':'')+(phase==='overdue'?'Tarihi kontrol et.':days===0?'Bugün.':days+' gün sonra.'),'reminders')||changed;
@@ -2092,6 +2092,26 @@ function refreshSmartNotifications(){
   changed=recordAppNotification('goal|'+item.id+'|'+today,'goal','Finansal hedef katkı günü',(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.','budget')||changed;
  });
  if(changed)persistNotificationHistory();
+}
+
+let releaseInboxSyncInFlight=false;
+async function syncReleaseNotifications(){
+ if(releaseInboxSyncInFlight||!window.DengeCloud||typeof window.DengeCloud.getAccessToken!=='function')return;
+ const token=window.DengeCloud.getAccessToken();if(!token)return;
+ releaseInboxSyncInFlight=true;
+ try{
+  const response=await fetch('/api/notifications/inbox',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  if(!response.ok)return;
+  const payload=await response.json(),items=Array.isArray(payload.items)?payload.items:[];
+  let changed=false;
+  items.forEach(item=>{
+   if(!item||!item.release_id)return;
+   const type=/\b(v?\d+\.\d+)/i.test(String(item.title||''))?'release':'update';
+   changed=recordAppNotification('release|'+item.release_id,type,item.title||'Denge güncellendi',item.body||'Denge için yeni bir güncelleme yayınlandı.',item.deep_link||'/')||changed;
+  });
+  if(changed){persistNotificationHistory();if(page==='notificationCenter')render(true)}
+ }catch(error){console.warn('Denge duyuru geçmişi alınamadı:',error&&error.message?error.message:'unknown')}
+ finally{releaseInboxSyncInFlight=false}
 }
 function notificationCenter(){
  const items=(data.notifications||[]).filter(item=>item&&(notificationFilter==='all'||(notificationFilter==='unread'&&!item.readAt)||(notificationFilter==='finance'&&['budget','payment','income','goal','reminder','sync','security'].includes(item.type))||(notificationFilter==='updates'&&['update','release'].includes(item.type))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
@@ -2668,7 +2688,7 @@ function creditBindActions(){
 }
 
 function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():page==='notificationCenter'?notificationCenter():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():page==='notificationCenter'?notificationCenter():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncReleaseNotifications();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {
