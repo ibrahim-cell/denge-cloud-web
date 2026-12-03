@@ -1,3 +1,5 @@
+import { accountBalanceAtDateCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
+
 (function(){
 const KEY='denge-v3';
 const initial={widgetNote:'',netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
@@ -272,22 +274,9 @@ function budgetMetricsForMonth(ym){
  const daysLeft=isCurrent?new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1:new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate();
  return {income,expense,byCategory,budgetRemaining,cashflowRemaining,available,daysLeft,dailyAvailable:daysLeft>0?available/daysLeft:0};
 }
-function debtPrincipalRemaining(debt){
- const fallback=Number(debt&&debt.remaining!==undefined?debt.remaining:debt&&debt.amount)||0;
- return Math.max(0,Number(debt&&debt.principalRemaining!==undefined?debt.principalRemaining:fallback)||0);
-}
-function debtAccruedInterest(debt,now=new Date()){
- const rate=Math.max(0,Number(debt&&debt.interestRateMonthly)||0);
- const start=new Date(debt&&(debt.interestLastCalculatedAt||debt.createdAt)||now);
- if(!rate||Number.isNaN(start.getTime()))return Math.max(0,Number(debt&&debt.interestBalance)||0);
- const elapsed=Math.max(0,(now.getTime()-start.getTime())/(86400000*30.4375));
- const base=debtPrincipalRemaining(debt);
- return Math.max(0,Math.round((Number(debt&&debt.interestBalance||0)+base*rate/100*elapsed)*100)/100);
-}
-function debtOutstanding(debt,now=new Date()){
- if(!debt||debt.status==='closed')return 0;
- return Math.round((debtPrincipalRemaining(debt)+debtAccruedInterest(debt,now))*100)/100;
-}
+function debtPrincipalRemaining(debt){return debtPrincipalRemainingCore(debt);}
+function debtAccruedInterest(debt,now=new Date()){return debtAccruedInterestCore(debt,now);}
+function debtOutstanding(debt,now=new Date()){return debtOutstandingCore(debt,now);}
 function syncDebtReminder(debt){
  if(!debt||debt.id==null)return;
  data.reminders=Array.isArray(data.reminders)?data.reminders:[];
@@ -568,42 +557,12 @@ function computedAccountBalances(){
 function accountOpeningBalanceOf(account){
  return Number(account&&account.openingBalance!==undefined?account.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(account&&account.balance||0)))||0;
 }
-function creditLimitAtDate(account,date){
- let limit=Number(account&&account.creditLimitInitial!==undefined?account.creditLimitInitial:account&&account.creditLimit)||0;
- const events=(Array.isArray(account&&account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
- events.forEach(event=>{
-  const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
-  if(eventDate&&eventDate<=date&&Number.isFinite(next))limit=next;
- });
- return Math.max(0,limit);
-}
+function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,date);}
 function accountBalanceAtDate(account,date){
- const createdDate=String(account&&account.createdAt||'').slice(0,10);
- if(/^\d{4}-\d{2}-\d{2}$/.test(createdDate)&&createdDate>date)return null;
- let balance=accountOpeningBalanceOf(account),name=String(account&&account.name||''),limit=Math.max(0,Number(account&&account.creditLimit)||0);
- if(accountTypeOf(account)==='credit'&&account.creditOpeningBalanceSet!==true&&limit>0&&balance===0&&Number(account.balance||0)===0)balance=Math.max(0,Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:limit)||0);
- (data.transactions||[]).forEach(t=>{
-  const txDate=String(t&&t.date||'').slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(txDate)||txDate>date)return;
-  const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
-  if(type==='transfer'){
-   const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
-   if(accounts.from===name)balance-=amount;
-   if(accounts.to===name)balance+=amount;
-  }else if(String(t.account||'')===name)balance+=Number(t.amount||0);
- });
- if(accountTypeOf(account)==='credit'){
-  const events=(Array.isArray(account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
-  let previous=Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:account.creditLimit)||0;
-  events.forEach(event=>{
-   const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
-   if(eventDate&&eventDate<=date&&Number.isFinite(next)){
-    const delta=Number.isFinite(Number(event.delta))?Number(event.delta):next-previous;
-    balance+=delta;previous=next;
-   }
-  });
- }
- return Math.round(balance*100)/100;
+ return accountBalanceAtDateCore(
+  account,date,data.transactions,accountOpeningBalanceOf(account),
+  accountTypeOf,transferAmountOf,transferAccountsOf
+ );
 }
 function accountBalanceSummaryAsOf(date){
  const balances={};let assets=0,liabilities=0,creditCardDebt=0;
@@ -2560,7 +2519,7 @@ function creditBindActions(){
 }
 
 function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+(isAddSheet?'<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>':'')+'</div>';applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {
