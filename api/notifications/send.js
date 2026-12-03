@@ -100,6 +100,7 @@ async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url) 
           priority: 'HIGH',
           notification: {
             channel_id: 'denge_updates',
+            click_action: 'com.denge.app.OPEN_NOTIFICATION',
             tag: 'denge-release-' + releaseId,
             sound: 'default'
           }
