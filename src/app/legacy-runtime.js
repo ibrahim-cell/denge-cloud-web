@@ -1,3 +1,6 @@
+import { accountBalanceAtDateCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
+import { mountAccessibleModal } from './modal-accessibility.js';
+
 (function(){
 const KEY='denge-v3';
 const initial={widgetNote:'',netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true},debts:[],goals:[],recurring:[],reminders:[]};
@@ -272,22 +275,9 @@ function budgetMetricsForMonth(ym){
  const daysLeft=isCurrent?new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1:new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate();
  return {income,expense,byCategory,budgetRemaining,cashflowRemaining,available,daysLeft,dailyAvailable:daysLeft>0?available/daysLeft:0};
 }
-function debtPrincipalRemaining(debt){
- const fallback=Number(debt&&debt.remaining!==undefined?debt.remaining:debt&&debt.amount)||0;
- return Math.max(0,Number(debt&&debt.principalRemaining!==undefined?debt.principalRemaining:fallback)||0);
-}
-function debtAccruedInterest(debt,now=new Date()){
- const rate=Math.max(0,Number(debt&&debt.interestRateMonthly)||0);
- const start=new Date(debt&&(debt.interestLastCalculatedAt||debt.createdAt)||now);
- if(!rate||Number.isNaN(start.getTime()))return Math.max(0,Number(debt&&debt.interestBalance)||0);
- const elapsed=Math.max(0,(now.getTime()-start.getTime())/(86400000*30.4375));
- const base=debtPrincipalRemaining(debt);
- return Math.max(0,Math.round((Number(debt&&debt.interestBalance||0)+base*rate/100*elapsed)*100)/100);
-}
-function debtOutstanding(debt,now=new Date()){
- if(!debt||debt.status==='closed')return 0;
- return Math.round((debtPrincipalRemaining(debt)+debtAccruedInterest(debt,now))*100)/100;
-}
+function debtPrincipalRemaining(debt){return debtPrincipalRemainingCore(debt);}
+function debtAccruedInterest(debt,now=new Date()){return debtAccruedInterestCore(debt,now);}
+function debtOutstanding(debt,now=new Date()){return debtOutstandingCore(debt,now);}
 function syncDebtReminder(debt){
  if(!debt||debt.id==null)return;
  data.reminders=Array.isArray(data.reminders)?data.reminders:[];
@@ -568,42 +558,12 @@ function computedAccountBalances(){
 function accountOpeningBalanceOf(account){
  return Number(account&&account.openingBalance!==undefined?account.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(account&&account.balance||0)))||0;
 }
-function creditLimitAtDate(account,date){
- let limit=Number(account&&account.creditLimitInitial!==undefined?account.creditLimitInitial:account&&account.creditLimit)||0;
- const events=(Array.isArray(account&&account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
- events.forEach(event=>{
-  const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
-  if(eventDate&&eventDate<=date&&Number.isFinite(next))limit=next;
- });
- return Math.max(0,limit);
-}
+function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,date);}
 function accountBalanceAtDate(account,date){
- const createdDate=String(account&&account.createdAt||'').slice(0,10);
- if(/^\d{4}-\d{2}-\d{2}$/.test(createdDate)&&createdDate>date)return null;
- let balance=accountOpeningBalanceOf(account),name=String(account&&account.name||''),limit=Math.max(0,Number(account&&account.creditLimit)||0);
- if(accountTypeOf(account)==='credit'&&account.creditOpeningBalanceSet!==true&&limit>0&&balance===0&&Number(account.balance||0)===0)balance=Math.max(0,Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:limit)||0);
- (data.transactions||[]).forEach(t=>{
-  const txDate=String(t&&t.date||'').slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(txDate)||txDate>date)return;
-  const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
-  if(type==='transfer'){
-   const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
-   if(accounts.from===name)balance-=amount;
-   if(accounts.to===name)balance+=amount;
-  }else if(String(t.account||'')===name)balance+=Number(t.amount||0);
- });
- if(accountTypeOf(account)==='credit'){
-  const events=(Array.isArray(account.creditLimitHistory)?account.creditLimitHistory:[]).slice().sort((x,y)=>String(x.createdAt||x.date||'').localeCompare(String(y.createdAt||y.date||'')));
-  let previous=Number(account.creditLimitInitial!==undefined?account.creditLimitInitial:account.creditLimit)||0;
-  events.forEach(event=>{
-   const eventDate=String(event&&event.date||event&&event.createdAt||'').slice(0,10),next=Number(event&&event.limit);
-   if(eventDate&&eventDate<=date&&Number.isFinite(next)){
-    const delta=Number.isFinite(Number(event.delta))?Number(event.delta):next-previous;
-    balance+=delta;previous=next;
-   }
-  });
- }
- return Math.round(balance*100)/100;
+ return accountBalanceAtDateCore(
+  account,date,data.transactions,accountOpeningBalanceOf(account),
+  accountTypeOf,transferAmountOf,transferAccountsOf
+ );
 }
 function accountBalanceSummaryAsOf(date){
  const balances={};let assets=0,liabilities=0,creditCardDebt=0;
@@ -935,8 +895,7 @@ function accountSvg(type){
 }
 function showAccountModal(){
  const html='<div class="settings-modal" id="accountModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('card')+'</span><div><h3>Hesap ekle</h3><p>Nakit, banka, kredi kartı veya yatırım hesabını tanımla.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountName" maxlength="50" placeholder="Örn. Günlük banka"></div><div class="goal-field"><label>Hesap türü</label><select id="accountType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountOpeningField"><label>Başlangıç bakiyesi</label><input id="accountOpening" inputmode="decimal" placeholder="0"></div><div id="accountCreditFields" hidden><div class="goal-field"><label>Kredi kartı toplam limiti</label><input id="accountCreditLimit" inputmode="decimal" placeholder="Örn. 15000"></div><div class="goal-field"><label>Mevcut kart borcu</label><input id="accountCreditDebt" inputmode="decimal" placeholder="Borç yoksa 0" value="0"></div></div></div><div class="goal-actions"><button class="goal-cancel" id="accountCancel">Vazgeç</button><button class="goal-primary" id="accountSave">Hesabı kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);
- const m=document.getElementById('accountModal'),typeSelect=document.getElementById('accountType'),openingField=document.getElementById('accountOpeningField'),creditFields=document.getElementById('accountCreditFields');
+ const m=mountAccessibleModal(html),typeSelect=m.querySelector('#accountType'),openingField=m.querySelector('#accountOpeningField'),creditFields=m.querySelector('#accountCreditFields');
  const balanceInput=document.getElementById('accountOpening'),limitInput=document.getElementById('accountCreditLimit'),debtInput=document.getElementById('accountCreditDebt');
  const updateAccountInput=()=>{const credit=typeSelect.value==='credit';openingField.hidden=credit;creditFields.hidden=!credit};
  typeSelect.onchange=updateAccountInput;updateAccountInput();
@@ -968,8 +927,7 @@ function showAccountEditModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return;
  const isCredit=accountTypeOf(account)==='credit',limit=Math.max(0,Number(account.creditLimit)||0);
  const html='<div class="settings-modal" id="accountEditModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Hesabı düzenle</h3><p>Hesap adını ve kredi kartı limitini güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountEditName" maxlength="50" value="'+esc(account.name)+'"></div><div class="goal-field"><label>Hesap türü</label><select id="accountEditType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option></select></div><div class="goal-field" id="accountEditLimitField" '+(isCredit?'':'hidden')+'><label>Kredi kartı toplam limiti</label><input id="accountEditLimit" inputmode="decimal" value="'+(limit||'')+'" placeholder="Örn. 10000"></div></div><div class="goal-actions"><button class="goal-cancel" id="accountEditCancel">Vazgeç</button><button class="goal-primary" id="accountEditSave">Değişiklikleri kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);
- const modal=document.getElementById('accountEditModal'),type=document.getElementById('accountEditType'),limitField=document.getElementById('accountEditLimitField');
+ const modal=mountAccessibleModal(html),type=modal.querySelector('#accountEditType'),limitField=modal.querySelector('#accountEditLimitField');
  type.value=accountTypeOf(account);type.onchange=()=>{limitField.hidden=type.value!=='credit'};
  document.getElementById('accountEditCancel').onclick=()=>modal.remove();
  document.getElementById('accountEditSave').onclick=()=>{
@@ -1526,7 +1484,7 @@ function showDebtRecordModal(debtId){
  const source=debt||{},direction=debtDirectionOf(source),accounts=(data.accounts||[]).map(a=>a.name);
  const title=editing?'Borç / alacak kaydını düzenle':'Yeni borç / alacak kaydı';
  const html='<div class="settings-modal" id="debtRecordModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('debt')+'</span><div><h3>'+title+'</h3><p>Paranın kimden kime geçtiğini seç.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Durum</label><select id="debtDirection" class="account-type-field"><option value="receivable" '+(direction==='receivable'?'selected':'')+'>Alacağım var · Ben borç verdim</option><option value="payable" '+(direction==='payable'?'selected':'')+'>Borçluyum · Ben borç aldım</option></select></div><div class="goal-field"><label>Kişi</label><input id="debtRecordPerson" maxlength="70" placeholder="Kişi adı" value="'+esc(source.person||'')+'"></div><div class="goal-field"><label>Başlangıç anaparası</label><input id="debtRecordAmount" inputmode="decimal" value="'+(editing?esc(String(source.principalAmount!==undefined?source.principalAmount:source.amount||0)):'')+'" placeholder="0"></div><div class="goal-field"><label>Aylık basit faiz (%) · isteğe bağlı</label><input id="debtRecordRate" inputmode="decimal" value="'+(Number(source.interestRateMonthly)||'')+'" placeholder="0"></div><div class="goal-field"><label>Vade tarihi · isteğe bağlı</label>'+styledDatePickerMarkup('debtRecordDue',source.dueDate||'','Vade tarihi seç',true)+'</div><div class="goal-field"><label>Para hareketinin hesabı</label>'+styledSelectMarkup('debtRecordAccount',accounts,source.account||accounts[0]||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><label>Vade hatırlatması</label><select id="debtRecordReminder" class="account-type-field">'+[0,1,3,7].map(n=>'<option value="'+n+'" '+(Number(source.reminderDays??3)===n?'selected':'')+'>'+(n===0?'Vade günü':n+' gün önce')+'</option>').join('')+'</select></div></div><div class="goal-actions"><button class="goal-cancel" id="debtRecordCancel">Vazgeç</button><button class="goal-primary" id="debtRecordSave">'+(editing?'Değişiklikleri kaydet':'Borç kaydını oluştur')+'</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtRecordModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtRecordCancel').onclick=()=>m.remove();
  document.getElementById('debtRecordSave').onclick=()=>{
@@ -1569,7 +1527,7 @@ function showDebtPaymentModal(debtId){
  const outstanding=debtOutstanding(debt),interest=debtAccruedInterest(debt),direction=debtDirectionOf(debt);
  const verb=direction==='receivable'?'Tahsilat al':'Geri ödeme yap';
  const html='<div class="settings-modal" id="debtPaymentModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('currency')+'</span><div><h3>'+verb+'</h3><p>'+esc(debt.person||'Kişi')+' · Kalan '+money(outstanding)+'</p></div></div><div class="goal-fields"><div class="goal-field"><label>'+(direction==='receivable'?'Tahsilat tutarı':'Geri ödeme tutarı')+'</label><input id="debtPaymentAmount" inputmode="decimal" placeholder="'+String(outstanding)+'"></div><div class="goal-field"><label>İşlem tarihi</label>'+styledDatePickerMarkup('debtPaymentDate',localDateISO(),'İşlem tarihi seç')+'</div><div class="goal-field"><label>Paranın hareket edeceği hesap</label>'+styledSelectMarkup('debtPaymentAccount',(data.accounts||[]).map(a=>a.name),debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><small>Bugünkü tahmini birikmiş faiz: '+money(interest)+'. Ödeme önce faizi, sonra anaparayı azaltır.</small></div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentSave">Kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtPaymentCancel').onclick=()=>m.remove();
  document.getElementById('debtPaymentSave').onclick=()=>{
@@ -1591,7 +1549,7 @@ function showDebtPaymentEditModal(debtId,paymentId){
  const tx=(data.transactions||[]).find(t=>String(t.debtPaymentId||'')===String(payment.id));
  const direction=debtDirectionOf(debt);
  const html='<div class="settings-modal" id="debtPaymentEditModal"><div class="settings-modal-card goal-modal-card"><h3>Ödeme hareketini düzenle</h3><div class="goal-fields"><div class="goal-field"><label>Tutar</label><input id="debtPaymentEditAmount" inputmode="decimal" value="'+esc(String(payment.amount||0))+'"></div><div class="goal-field"><label>Tarih</label>'+styledDatePickerMarkup('debtPaymentEditDate',payment.date||localDateISO(),'Ödeme tarihi seç')+'</div><div class="goal-field"><label>Hesap</label>'+styledSelectMarkup('debtPaymentEditAccount',(data.accounts||[]).map(a=>a.name),(tx&&tx.account)||payment.account||debt.account||'','Para hareketinin hesabını seç','account','Hesap seç')+'</div></div><div class="goal-actions"><button class="goal-cancel" id="debtPaymentEditCancel">Vazgeç</button><button class="goal-primary" id="debtPaymentEditSave">Değişiklikleri kaydet</button></div></div></div>';
- document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('debtPaymentEditModal');
+ const m=mountAccessibleModal(html);
  bindStyledSelects(m);bindStyledDatePickers(m);
  document.getElementById('debtPaymentEditCancel').onclick=()=>m.remove();
  document.getElementById('debtPaymentEditSave').onclick=()=>{
@@ -1678,7 +1636,7 @@ function about(){
  +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('info')+'</span><h3>Denge nedir?</h3></div><p>Denge; gelirlerini, giderlerini, hesaplarını, transferlerini, borçlarını ve finansal hedeflerini tek bir yerde yönetmek için tasarlanan kişisel finans uygulamasıdır.</p></section>'
  +'<section class="about-card"><div class="about-owner"><div class="about-owner-mark">İS</div><div><b>İbrahim Soylu</b><span>Kurucu · Proje Sahibi · Tasarım & Geliştirme</span></div></div></section>'
  +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('chart')+'</span><h3>Proje Kimliği</h3></div><div class="about-table"><div class="about-line"><span>Proje</span><b>Denge</b></div><div class="about-line"><span>Proje sahibi</span><b>İbrahim Soylu</b></div><div class="about-line"><span>Ürün</span><b>Kişisel Finans Yönetimi</b></div><div class="about-line"><span>Sürüm</span><b>'+esc(appVersion)+'</b></div><div class="about-line"><span>Platform</span><b>'+esc(platformLabel)+'</b></div></div></section>'
- +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('rocket')+'</span><h3>Vizyon</h3></div><p><b>Finansı karmaşıklaştırmadan yönetilebilir hale getirmek.</b></p></section>'
+ +(nativeVersion==='1.3.1'?'<section class="about-card about-changelog"><div class="about-card-head"><span class="about-icon">'+sicon('info')+'</span><h3>Bu sürümde · 1.3.1</h3></div><div class="about-table"><div class="about-line"><span>Performans</span><b>Ekran kabuğu render sırasında korunur.</b></div><div class="about-line"><span>Güvenlik</span><b>Release R8 ve kaynak küçültme etkin.</b></div><div class="about-line"><span>Hatırlatmalar</span><b>Finans takvimi yeniden başlatma sonrası kurulur.</b></div><div class="about-line"><span>Çevrimdışı</span><b>Uygulama APK içindeki web paketiyle açılır.</b></div></div></section>':'') +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('rocket')+'</span><h3>Vizyon</h3></div><p><b>Finansı karmaşıklaştırmadan yönetilebilir hale getirmek.</b></p></section>'
  +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('shield')+'</span><h3>Veri & Gizlilik</h3></div><p>Finansal verilerin kontrolünün kullanıcıda kalması ve uygulamanın sade, güvenilir bir deneyim sunması hedeflenmektedir.</p></section>'
  +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('heart')+'</span><h3>Denge’nin Hikâyesi</h3></div><p>Bir fikirle başladı. Günlük gelir-gider takibini daha kolay, anlaşılır ve kişisel hale getirmek için geliştiriliyor.</p></section>'
  +'<div class="about-footer"><img src="./assets/brand/denge-lotus-32.png" alt=""><br><b>Denge</b><br>Kolay Finans, Güzel Yaşam<br><br>© 2026 İbrahim Soylu<br>Denge projesi. Tüm hakları saklıdır.</div>';
@@ -1691,8 +1649,7 @@ function showProfilePhotoModal(){
  const html='<div class="profile-photo-modal" id="profilePhotoModal"><div class="profile-photo-card"><div class="photo-preview" id="photoPreviewBox">'+preview+'</div><h3>Profili ayarla</h3><p>Fotoğraf seç, kırp ve kaydet.</p><div class="profile-name-field"><label>Görünen ad</label><input id="profileNameInput" value="'+esc(name)+'" placeholder="Örn: Adın" autocomplete="off" maxlength="40"></div><div class="photo-actions"><button class="photo-action primary" id="chooseProfilePhoto" type="button">Fotoğraf seç</button><button class="photo-action remove" id="removeProfilePhoto" type="button"'+(current?'':' disabled style="opacity:.45"')+'>Fotoğrafı kaldır</button><button class="photo-action close" id="closeProfilePhoto" type="button">Kaydet & Kapat</button></div><input id="profilePhotoInput" type="file" accept="image/*" hidden></div></div>';
  document.getElementById('profilePhotoModal')?.remove();
  document.getElementById('photoCropModal')?.remove();
- document.body.insertAdjacentHTML('beforeend',html);
- const m=document.getElementById('profilePhotoModal'), input=document.getElementById('profilePhotoInput');
+ const m=mountAccessibleModal(html), input=m.querySelector('#profilePhotoInput');
  const nameInput=document.getElementById('profileNameInput');
  const saveName=()=>{const n=(nameInput.value||'').trim();data.settings.profileName=n;save();};
  document.getElementById('chooseProfilePhoto').onclick=()=>{input.value='';input.click()};
@@ -2560,7 +2517,7 @@ function creditBindActions(){
 }
 
 function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+(isAddSheet?'<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>':'')+'</div>';applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===page))}if(appShell){const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {
