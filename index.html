@@ -674,6 +674,89 @@ input,textarea,select,[contenteditable="true"]{
  .analysis-page .analysis-legend-row b{font-size:9px}
  .analysis-page .report-summary-card b{font-size:16px}
 }
+
+/* Denge responsive layout, unified modal language and quick-add sheet */
+:root{--denge-modal-bg:#181a27;--denge-modal-border:#303349;--denge-modal-text:#f1f2fa;--denge-modal-muted:#a4abc0;--denge-accent:#7865ee}
+@media(min-width:600px) and (max-width:899px){
+ .shell{max-width:760px;padding:26px 30px calc(96px + env(safe-area-inset-bottom))}
+ .home-head,.balance.home-balance,.expected-income-home,.home-money-grid,.home-actions,.widget-note-card,.recent-home{max-width:100%}
+ .home-money-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .recent-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .recent-item{min-width:0;border:1px solid #eeedf4;border-radius:15px;padding:12px}
+ .analysis-page,.transactions-page,.accounts-page,.category-page,.add-page{max-width:100%}
+}
+@media(min-width:900px) and (max-width:1199px){
+ .shell{padding-left:clamp(28px,4vw,48px);padding-right:clamp(28px,4vw,48px)}
+ .home-head,.balance.home-balance,.expected-income-home,.home-money-grid,.home-actions,.widget-note-card,.recent-home{max-width:980px}
+ .recent-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .recent-item{border:1px solid #eeedf4;border-radius:15px;padding:12px}
+}
+@media(min-width:1200px){
+ .shell{padding-left:clamp(42px,5vw,76px);padding-right:clamp(42px,5vw,76px)}
+ .home-head,.balance.home-balance,.expected-income-home,.home-money-grid,.home-actions,.widget-note-card,.recent-home{max-width:1080px}
+ .recent-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .recent-item{border:1px solid #eeedf4;border-radius:16px;padding:13px}
+}
+.home-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand date" "greeting greeting";align-items:center;row-gap:7px}
+.home-head .brand-lockup{grid-area:brand}
+.home-head .home-greeting{grid-area:greeting;margin:2px 0 0;font-size:clamp(19px,4vw,23px);line-height:1.2;letter-spacing:-.35px}
+.home-head .home-date{grid-area:date;align-self:center;margin:0;font-size:11px;white-space:nowrap}
+.home-balance{margin-top:0}
+.home-balance .balance-main strong{font-size:clamp(27px,6vw,34px)}
+.home-balance-breakdown{gap:8px}
+.home-balance-item{min-width:0}
+.home-balance-item strong{font-size:clamp(11px,2.7vw,14px);white-space:nowrap}
+.home-money-grid{margin-top:10px}
+.home-actions{margin-top:9px}
+.recent-home{margin-top:14px}
+.recent-item{min-width:0}
+.quick-add-overlay{position:fixed;inset:0;z-index:10020;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:rgba(4,6,17,.62);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:quickAddFade .18s ease-out}
+.quick-add-sheet{width:min(100%,560px);max-height:min(90dvh,820px);overflow:auto;overscroll-behavior:contain;border:1px solid rgba(160,151,255,.2);border-radius:26px 26px 20px 20px;background:#181a27;box-shadow:0 24px 90px rgba(0,0,0,.46);animation:quickAddRise .24s cubic-bezier(.2,.75,.25,1)}
+.quick-add-sheet .add-page{max-width:none;padding:18px 18px calc(22px + env(safe-area-inset-bottom));color:#f1f2fa}
+.quick-add-sheet .add-header{position:sticky;top:-18px;z-index:3;margin:-18px -18px 16px;padding:15px 18px 12px;background:#181a27;border-bottom:1px solid #2b2e40;border-radius:26px 26px 0 0}
+.quick-add-sheet .add-header h1{color:#f1f2fa;font-size:17px}
+.quick-add-sheet .add-back{background:#282b3c;color:#c5c8d6}
+.quick-add-sheet .add-page label{color:#b9bfd0}
+.quick-add-sheet .add-page .field,.quick-add-sheet .add-page input,.quick-add-sheet .add-page select{background:#222536;border-color:#363a50;color:#f2f3fa}
+.quick-add-sheet .add-page .picker-trigger{background:#222536;border-color:#363a50;color:#f2f3fa}
+.quick-add-sheet .add-page .special-fields,.quick-add-sheet .add-page .add-form{background:transparent}
+.quick-add-sheet .add-page .save-tx{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 18px #181a27}
+.quick-add-sheet .add-page .type-btn{min-height:62px;border-radius:16px}
+.quick-add-sheet .add-page .amount-field{background:#222536;border-color:#363a50}
+.quick-add-sheet .add-page .amount-field input{background:transparent;border:0}
+.quick-add-sheet .add-page .picker-value{color:#f2f3fa}
+.quick-add-sheet .add-page .muted,.quick-add-sheet .add-page small{color:#a4abc0}
+@media(min-width:700px){
+ .quick-add-overlay{align-items:center;padding:24px}
+ .quick-add-sheet{width:min(100%,620px);max-height:min(88dvh,860px);border-radius:26px}
+ .quick-add-sheet .add-page{padding:22px 24px 26px}
+ .quick-add-sheet .add-header{top:-22px;margin:-22px -24px 18px;padding:18px 24px 14px;border-radius:26px 26px 0 0}
+}
+@keyframes quickAddFade{from{opacity:0}to{opacity:1}}
+@keyframes quickAddRise{from{opacity:.7;transform:translateY(22px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.quick-add-overlay,.quick-add-sheet{animation:none!important}}
+/* Shared visual baseline for app-owned modal families */
+.settings-modal,.tx-detail-modal,.debt-modal,.cloud-modal{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.settings-modal-card,.goal-modal-card,.picker-card,.tx-modal-card,.debt-modal-card,.reminder-editor-card{border:1px solid #34374b;border-radius:24px;box-shadow:0 22px 70px rgba(0,0,0,.38)}
+.settings-modal .picker-title,.settings-modal-card .picker-title{gap:12px}
+.settings-modal .picker-modal-icon{border-radius:13px}
+.settings-modal .goal-actions button,.settings-modal .cloud-modal-actions button,.settings-modal .tx-edit-actions button{min-height:44px;border-radius:13px}
+@media(max-width:599px){
+ .home-head{row-gap:5px;margin-bottom:13px}
+ .home-head .home-greeting{font-size:19px}
+ .home-head .home-date{font-size:10px}
+ .home-balance{padding:18px 17px;border-radius:23px}
+ .home-balance .balance-main strong{font-size:28px;margin-bottom:14px}
+ .home-balance-item{gap:4px}
+ .home-balance-item strong{font-size:11px}
+ .home-money-grid .money-card{min-width:0;padding:12px}
+ .home-money-grid .money-card b{font-size:14px}
+ .home-actions .home-action{min-height:54px}
+ .quick-add-overlay{padding-left:0;padding-right:0;padding-bottom:0}
+ .quick-add-sheet{border-radius:25px 25px 0 0;max-height:92dvh}
+ .quick-add-sheet .add-page{padding-left:16px;padding-right:16px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+ .quick-add-sheet .add-header{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}
+}
 </style><script src="./cloud-config.js"></script><script src="./cloud-sync.js"></script><script src="./export-tools.js"></script></head><body>
 <div id="dengeSplash" role="status" aria-label="Denge açılıyor"><div class="splash-mark"><img src="./assets/brand/denge-lotus-192.png" alt=""></div><div class="splash-name">DENGE</div><div class="splash-tagline">Kolay Finans, Güzel Yaşam</div><div class="splash-loader" aria-hidden="true"></div></div>
 <div id="app"></div>
@@ -3213,8 +3296,8 @@ function creditBindActions(){
  document.querySelectorAll('[data-credit-delete]').forEach(x=>x.onclick=()=>showCreditDeletePlan(x.dataset.creditDelete));
 }
 
-function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),380)},1900)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;let content=page==='home'?home():page==='transactions'?transactions():page==='add'?add():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');root.innerHTML='<div class="app '+(page!=='add'?'has-quick-add':'')+'"><main class="shell">'+content+'</main>'+(page!=='add'?bottom()+quickAddFab():'')+'</div>';applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add';let content=isAddSheet?home():page==='home'?home():page==='transactions'?transactions():page==='analysis'?analysis():page==='networth'?networth():page==='debtOverview'?debtOverview():page==='creditCenter'?creditCenter():page==='profile'?profile():page==='about'?about():page==='categories'?categories():page==='accounts'?accounts():page==='budget'?budget():page==='recurring'?recurring():page==='reminders'?reminders():settings();const root=document.getElementById('app');root.innerHTML='<div class="app has-quick-add"><main class="shell">'+content+'</main>'+bottom()+quickAddFab()+(isAddSheet?'<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>':'')+'</div>';applyAppLanguage();bind();bindCloudUI();syncNativeHomeWidget()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {
@@ -3546,7 +3629,7 @@ function bind(){enhanceNativePickers(document.getElementById('app'));installPick
   modal.querySelectorAll('[data-payment-edit]').forEach(button=>button.onclick=()=>{modal.remove();showDebtPaymentEditModal(debt.id,button.dataset.paymentEdit)});
   modal.querySelectorAll('[data-payment-delete]').forEach(button=>button.onclick=()=>{const tx=findTx(button.dataset.paymentDelete);modal.remove();if(tx)showTransactionDelete(tx.id)});
   modal.onclick=e=>{if(e.target===modal)modal.remove()};
- });const debtOverviewHistory=document.getElementById('debtOverviewHistory');if(debtOverviewHistory)debtOverviewHistory.onclick=()=>{filter='debt';transactionsView='history';nav('transactions')};const saveWidgetNote=document.getElementById('saveWidgetNote');if(saveWidgetNote)saveWidgetNote.onclick=()=>{const input=document.getElementById('widgetNoteInput');data.widgetNote=String(input&&input.value||'').trim().slice(0,100);save();render();toast(data.widgetNote?'Widget notu kaydedildi.':'Widget notu temizlendi.')};const expectedHomeButton=document.querySelector('[data-home-expected-income]');if(expectedHomeButton)expectedHomeButton.onclick=()=>{transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true)};const quickAddFabButton=document.getElementById('quickAddFab');if(quickAddFabButton)quickAddFabButton.onclick=()=>{window.homeAddType=null;nav('add')};document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav)nav(b.dataset.nav)});
+ });const debtOverviewHistory=document.getElementById('debtOverviewHistory');if(debtOverviewHistory)debtOverviewHistory.onclick=()=>{filter='debt';transactionsView='history';nav('transactions')};const saveWidgetNote=document.getElementById('saveWidgetNote');if(saveWidgetNote)saveWidgetNote.onclick=()=>{const input=document.getElementById('widgetNoteInput');data.widgetNote=String(input&&input.value||'').trim().slice(0,100);save();render();toast(data.widgetNote?'Widget notu kaydedildi.':'Widget notu temizlendi.')};const expectedHomeButton=document.querySelector('[data-home-expected-income]');if(expectedHomeButton)expectedHomeButton.onclick=()=>{transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true)};const quickAddFabButton=document.getElementById('quickAddFab');if(quickAddFabButton)quickAddFabButton.onclick=()=>{window.homeAddType=null;nav('add')};const quickAddOverlay=document.getElementById('quickAddOverlay');if(quickAddOverlay){quickAddOverlay.onclick=e=>{if(e.target===quickAddOverlay)nav('home')};const quickAddSheet=quickAddOverlay.querySelector('.quick-add-sheet');if(quickAddSheet)quickAddSheet.onclick=e=>e.stopPropagation()}document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav)nav(b.dataset.nav)});
  const addReminder=document.getElementById('addReminder')||document.getElementById('addReminderEmpty');if(addReminder)addReminder.onclick=()=>showReminderEditor();
  document.querySelectorAll('[data-reminder-toggle]').forEach(b=>b.onclick=()=>{const r=(data.reminders||[]).find(x=>String(x.id)===String(b.dataset.reminderToggle));if(!r)return;r.active=r.active===false;save();render(true);toast(r.active?'Hatırlatma etkinleştirildi.':'Hatırlatma duraklatıldı.')});
  document.querySelectorAll('[data-reminder-edit]').forEach(b=>b.onclick=()=>{const r=(data.reminders||[]).find(x=>String(x.id)===String(b.dataset.reminderEdit));if(r)showReminderEditor(r)});
