@@ -1422,3 +1422,20 @@ input,textarea,select,[contenteditable="true"]{
 .analysis-donut-inner{gap:3px;padding:0 5px;text-align:center;}
 .analysis-donut-inner b{font-size:22px;line-height:1;font-weight:850;letter-spacing:-.4px;font-variant-numeric:tabular-nums;}
 .analysis-donut-inner span{font-size:10px;line-height:1.1;white-space:nowrap;margin:0;}
+
+
+/* Denge Cloud sync controls — compact and consistent with settings */
+.cloud-sync-preferences{display:flex;flex-direction:column;gap:11px;margin-top:13px;padding-top:12px;border-top:1px solid #e4e0f2}
+.cloud-sync-pref-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.cloud-sync-pref-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cloud-sync-pref-copy b,.cloud-retry-pref label{font-size:11px;font-weight:800;color:#454b60}
+.cloud-sync-pref-copy small,.cloud-sync-pref-note{font-size:10px;line-height:1.45;color:#858b9d}
+.cloud-auto-switch{flex:none;width:43px;height:25px;padding:3px;border:0;cursor:pointer}
+.cloud-retry-pref label{flex:1;min-width:0}
+.cloud-retry-select{width:112px;min-height:34px;padding:0 10px;border:1px solid #e5e3ed;border-radius:11px;background:#fff;color:#535b70;font-size:11px;font-weight:700}
+.cloud-last-sync{margin-top:11px!important;font-size:10px!important;color:#9299aa!important}
+.dark .cloud-sync-preferences{border-top-color:#343348}
+.dark .cloud-sync-pref-copy b,.dark .cloud-retry-pref label{color:#e2e4f0}
+.dark .cloud-sync-pref-copy small,.dark .cloud-sync-pref-note{color:#a2a8bb}
+.dark .cloud-retry-select{background:#222536;border-color:#3a3e53;color:#dce0ef}
+.dark .cloud-last-sync{color:#8e95aa!important}
