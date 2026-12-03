@@ -895,10 +895,10 @@ function analysis(){
 }
 function categories(){
  const catType=window.catType||'expense',list=data.categories[catType]||[];
- return header('Kategoriler','profile')
+ return '<div class="category-page">'+header('Kategoriler','profile')
  +'<div class="cat-head"><div><b>Kategori yönetimi</b><small>'+list.length+' kategori · Sıralamak için tutup sürükle</small></div><button class="cat-add" id="addCategory"><span>＋</span> Ekle</button></div>'
  +'<div class="cat-tabs" role="tablist"><button type="button" class="'+(catType==='expense'?'on':'')+'" data-cat-type="expense">Gider</button><button type="button" class="'+(catType==='income'?'on':'')+'" data-cat-type="income">Gelir</button></div>'
- +'<div class="card cat-list" id="catList">'+(list.length?list.map((x,i)=>'<div class="cat-row" data-cat-name="'+esc(x)+'" data-cat-index="'+i+'"><button type="button" class="cat-drag" aria-label="Sırayı değiştirmek için sürükle" title="Sürükle">⠿</button><span class="caticon">'+getCategoryIcon(x)+'</span><b class="cat-name">'+esc(x)+'</b><button type="button" class="cat-menu-trigger" data-cat-menu="'+esc(x)+'" aria-label="'+esc(x)+' işlemleri">'+sicon('dots')+'</button></div>').join(''):'<div class="cat-empty"><span>'+sicon('tag')+'</span><b>Henüz kategori yok</b><small>Yeni bir kategori ekleyerek başlayabilirsin.</small></div>')+'</div>';
+ +'<div class="card cat-list" id="catList">'+(list.length?list.map((x,i)=>'<div class="cat-row" data-cat-name="'+esc(x)+'" data-cat-index="'+i+'"><button type="button" class="cat-drag" aria-label="Sırayı değiştirmek için sürükle" title="Sürükle">⠿</button><span class="caticon">'+getCategoryIcon(x)+'</span><b class="cat-name">'+esc(x)+'</b><button type="button" class="cat-menu-trigger" data-cat-menu="'+esc(x)+'" aria-label="'+esc(x)+' işlemleri">'+sicon('dots')+'</button></div>').join(''):'<div class="cat-empty"><span>'+sicon('tag')+'</span><b>Henüz kategori yok</b><small>Yeni bir kategori ekleyerek başlayabilirsin.</small></div>')+'</div></div>';
 }
 function accountSvg(type){
  const common='viewBox="0 0 24 24" aria-hidden="true"';
