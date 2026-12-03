@@ -1,3 +1,13 @@
+export function mountAccessibleModal(markup) {
+  const template = document.createElement('template');
+  template.innerHTML = String(markup || '').trim();
+  const modal = template.content.firstElementChild;
+  if (!modal) throw new Error('Modal içerik şablonu boş.');
+  document.body.appendChild(modal);
+  prepareModal(modal);
+  return modal;
+}
+
 const MODAL_SELECTOR = '.settings-modal, .cal-modal, .profile-photo-modal, .photo-crop-modal, .cloud-auth-overlay, [role="dialog"][aria-modal="true"]';
 const FOCUSABLE_SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const modalStack = [];
