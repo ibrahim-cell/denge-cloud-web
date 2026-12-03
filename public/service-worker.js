@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.4.7-vite-build';
+const CACHE_NAME = 'denge-static-v1.4.8-push-notifications';
 const VITE_PRECACHE = [];
 const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
@@ -7,6 +7,56 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
+
+/* Web Push notifications are shown by the operating system notification tray.
+   The server still needs to send a Push API message to a saved subscription. */
+self.addEventListener('push', event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+  const title = String(payload.title || 'Denge').slice(0, 80);
+  const body = String(payload.body || payload.message || 'Denge’de yeni bir güncelleme var.').slice(0, 240);
+  const tag = String(payload.tag || payload.releaseId || 'denge-update').slice(0, 100);
+  const rawUrl = payload.url || './';
+  let targetUrl = './';
+  try {
+    const candidate = new URL(rawUrl, self.location.origin);
+    if (candidate.origin === self.location.origin) targetUrl = candidate.href;
+  } catch (_) {}
+  const options = {
+    body,
+    icon: './assets/brand/denge-lotus-192.png',
+    badge: './assets/brand/favicon.svg',
+    tag,
+    renotify: false,
+    data: { url: targetUrl, releaseId: String(payload.releaseId || tag).slice(0, 100) }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const rawUrl = event.notification && event.notification.data && event.notification.data.url;
+  let targetUrl = self.location.origin + '/';
+  try {
+    const candidate = new URL(rawUrl || './', self.location.origin);
+    if (candidate.origin === self.location.origin) targetUrl = candidate.href;
+  } catch (_) {}
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        await client.navigate(targetUrl);
+        return client.focus();
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
