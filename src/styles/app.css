@@ -1439,3 +1439,46 @@ input,textarea,select,[contenteditable="true"]{
 .dark .cloud-sync-pref-copy small,.dark .cloud-sync-pref-note{color:#a2a8bb}
 .dark .cloud-retry-select{background:#222536;border-color:#3a3e53;color:#dce0ef}
 .dark .cloud-last-sync{color:#8e95aa!important}
+
+
+/* Cloud retry preference: stable two-column alignment on desktop and mobile */
+.cloud-sync-preferences .cloud-retry-pref{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(132px,152px);
+  align-items:center;
+  column-gap:16px;
+  width:100%;
+}
+.cloud-sync-preferences .cloud-retry-label{
+  display:block;
+  min-width:0;
+  margin:0;
+  font-size:11px;
+  line-height:1.35;
+  font-weight:800;
+  color:#e2e4f0;
+  text-align:left;
+}
+.cloud-sync-preferences .cloud-retry-select{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:152px;
+  height:38px;
+  min-height:38px;
+  margin:0;
+  justify-self:end;
+  box-sizing:border-box;
+}
+@media(max-width:480px){
+  .cloud-sync-preferences .cloud-retry-pref{
+    grid-template-columns:minmax(0,1fr) minmax(118px,136px);
+    column-gap:10px;
+  }
+  .cloud-sync-preferences .cloud-retry-label{
+    font-size:10px;
+  }
+  .cloud-sync-preferences .cloud-retry-select{
+    max-width:136px;
+  }
+}
