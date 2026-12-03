@@ -3,6 +3,10 @@ name: Denge Android update notification
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - .github/denge-release-notify/bottom-sheets-2026-12-04
   workflow_dispatch:
     inputs:
       release_id:
@@ -29,7 +33,7 @@ permissions:
 jobs:
   notify:
     environment: DENGE_RELEASE_ADMIN_TOKEN
-    if: github.event_name == 'workflow_dispatch' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
     runs-on: ubuntu-latest
     steps:
       - name: Prepare release notification
@@ -43,12 +47,18 @@ jobs:
           INPUT_TITLE: ${{ inputs.title }}
           INPUT_BODY: ${{ inputs.body }}
           INPUT_URL: ${{ inputs.url }}
+          PUSH_SHA: ${{ github.sha }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             release_id="$INPUT_RELEASE_ID"
             title="$INPUT_TITLE"
             body="$INPUT_BODY"
             path="${INPUT_URL:-/}"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            release_id="denge-bottom-sheets-2026-12-04"
+            title="Denge güncellendi"
+            body="Bekleyen işlemler, düzenli ödemeler ve hatırlatma formlarının tasarımı yenilendi. Artık formlar mobilde daha kolay kullanılabilen alttan açılır pencerelerle sunuluyor."
+            path="/"
           else
             release_id="$RELEASE_ID"
             title="${RELEASE_TITLE:-Denge güncellendi}"
