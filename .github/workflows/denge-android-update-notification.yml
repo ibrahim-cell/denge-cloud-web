@@ -28,6 +28,7 @@ permissions:
 
 jobs:
   notify:
+    environment: DENGE_RELEASE_ADMIN_TOKEN
     if: github.event_name == 'workflow_dispatch' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
     runs-on: ubuntu-latest
     steps:
