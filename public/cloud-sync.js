@@ -391,6 +391,7 @@
     return parseResponse(res);
   }
   function persistSession(next) {
+    const previousSession = session;
     session = next || null;
     if (session) {
       if (rememberSession) {
@@ -406,6 +407,18 @@
     currentUserId = session && session.user ? session.user.id : null;
     status.userId = currentUserId;
     status.userEmail = session && session.user ? session.user.email || '' : '';
+    // Keep the Android FCM device registration aligned with the signed-in session.
+    // The native bridge stores the access token only when Remember Me is enabled.
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.setPushAccessToken === 'function') {
+        if (session && session.access_token) {
+          window.AndroidBridge.setPushAccessToken(session.access_token, !!rememberSession);
+        } else if (previousSession && previousSession.access_token
+            && typeof window.AndroidBridge.unregisterPushToken === 'function') {
+          window.AndroidBridge.unregisterPushToken(previousSession.access_token);
+        }
+      }
+    } catch (_) {}
   }
   async function refreshSession() {
     if (!session || !session.refresh_token) return null;
