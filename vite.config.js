@@ -38,11 +38,7 @@ function injectBuiltAssetsIntoServiceWorker() {
       );
       worker = worker.replace(
         /const CACHE_NAME = '[^']+';/,
-        "const CACHE_NAME = 'denge-static-v1.4.6-vite-" + version + "';"
-      );
-      worker = worker.replace(
-        'const CORE = [',
-        'const CORE = [...VITE_PRECACHE, '
+        "const CACHE_NAME = 'denge-static-v1.4.7-vite-" + version + "';"
       );
 
       writeFileSync(workerPath, worker, 'utf8');
