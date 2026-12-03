@@ -2406,6 +2406,7 @@ function showExpectedIncomeEditor(existing){
 }
 function receiveExpectedIncome(id){
  const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending')return;
+ const today=localDateISO();
  if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(record.account))){showAlertCard('Bu gelir için seçilen hesap artık mevcut değil. Önce hesabı güncelle.','Hesap bulunamadı','error');return}
  const transactionId='expected-income-realized-'+encodeURIComponent(String(record.id));
  const existing=(data.transactions||[]).find(t=>String(t.expectedIncomeId||'')===String(record.id)||String(t.id)===transactionId);
