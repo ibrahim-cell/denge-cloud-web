@@ -2069,7 +2069,7 @@ function syncNativeFinanceSchedule(){
   recurring:(data.recurring||[]).filter(r=>r&&r.active!==false).map(r=>({id:String(r.id),title:String(r.name||'Tekrarlayan ödeme'),amount:Number(r.amount)||0,amountLabel:fmtMoney(r.amount),type:String(r.type||'expense'),dayOfMonth:normalizeRecurringDay(r.dayOfMonth,1),statementDay:optionalRecurringDayValue(r.statementDay),paymentDueDay:optionalRecurringDayValue(r.paymentDueDay)})),
   debts:(data.debts||[]).filter(d=>d&&d.status!=='closed'&&d.dueDate&&debtOutstanding(d)>0).map(d=>({id:String(d.id),person:String(d.person||'Kişi'),direction:debtDirectionOf(d),remaining:Number(debtOutstanding(d))||0,remainingLabel:fmtMoney(debtOutstanding(d)),dueDate:String(d.dueDate).slice(0,10),reminderDays:Math.max(0,Number(d.reminderDays??data.settings.debtReminderDays??3)),closed:false})),
   spentToday:(data.transactions||[]).some(t=>String(t.date||'').slice(0,10)===localDateISO()&&t.type==='expense'&&Number(t.amount||0)<0),
-  spentDates:Array.from(new Set((data.transactions||[]).filter(t=>t&&t.type==='expense'&&Number(t.amount||0)<0).map(t=>String(t.date||'').slice(0,10)).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)))).slice(-730)
+  spentDates:Array.from(new Set((data.transactions||[]).filter(t=>t&&t.type==='expense'&&Number(t.amount||0)<0).map(t=>String(t.date||'').slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))).slice(-730)
  };
  try{AndroidBridge.syncFinanceReminderSchedule(JSON.stringify(payload))}catch(e){console.warn('Android hatırlatma takvimi aktarılamadı:',e)}
 }
