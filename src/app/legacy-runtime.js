@@ -2114,7 +2114,7 @@ async function syncReleaseNotifications(){
  finally{releaseInboxSyncInFlight=false}
 }
 function notificationCenter(){
- const items=(data.notifications||[]).filter(item=>item&&(notificationFilter==='all'||(notificationFilter==='unread'&&!item.readAt)||(notificationFilter==='finance'&&['budget','payment','income','goal','reminder','sync','security'].includes(item.type))||(notificationFilter==='updates'&&['update','release'].includes(item.type))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ const items=(data.notifications||[]).filter(item=>item&&(notificationFilter==='all'||(notificationFilter==='unread'&&!item.readAt)||(notificationFilter==='finance'&&['budget','payment','income','goal','reminder','sync','security'].includes(item.type))||(notificationFilter==='updates'&&['update','release'].includes(item.type)))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
  const unread=unreadNotificationCount(),total=(data.notifications||[]).length;
  const icons={budget:'chart',payment:'calendar',income:'income',goal:'target',reminder:'bell',sync:'cloud',security:'shield',update:'sparkles',release:'download',info:'bell'};
  const rows=items.map(item=>{
