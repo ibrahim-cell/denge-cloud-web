@@ -1950,3 +1950,29 @@ body > .settings-modal#styledSelectModal,
 body > .settings-modal.picker-modal {
   z-index: 2147483647 !important;
 }
+
+
+/* Notification center entry belongs to the home screen, not every page header. */
+.home-head{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"brand bell" "greeting greeting" "date date"!important;
+  align-items:center!important;
+  column-gap:12px!important;
+  row-gap:3px!important;
+}
+.home-head .brand-lockup{grid-area:brand;min-width:0}
+.home-head .home-greeting{grid-area:greeting}
+.home-head .home-date{grid-area:date}
+.home-notification-button{
+  grid-area:bell;position:relative;width:40px;height:40px;display:grid;place-items:center;
+  border:1px solid #e9e6f3;border-radius:14px;background:#fff;color:#6d61df;
+}
+.home-notification-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.home-notification-button i{
+  position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;
+  display:grid;place-items:center;border:2px solid #fff;border-radius:99px;
+  background:#e65d70;color:#fff;font-size:9px;font-style:normal;font-weight:850;
+}
+.dark .home-notification-button{background:#202232;border-color:#36394d;color:#b3a8ff}
+.dark .home-notification-button i{border-color:#171925}
