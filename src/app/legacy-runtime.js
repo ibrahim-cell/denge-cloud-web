@@ -2089,16 +2089,16 @@ function refreshSmartNotifications(){
  });
  if(data.settings.goalContributionReminders!==false)(data.goals||[]).filter(item=>item&&Number(item.autoContributionAmount)>0).forEach(item=>{
   const day=Math.min(28,Math.max(1,Number(item.autoContributionDay)||1));if(todayDate.getDate()!==day)return;
-  changed=recordAppNotification('goal|'+item.id+'|'+today,'goal','Finansal hedef katkı günü',(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.','budget')||changed;
+  const goalTitle='Finansal hedef katkı günü',goalBody=(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.';const goalAdded=recordAppNotification('goal|'+item.id+'|'+today,'goal',goalTitle,goalBody,'budget');changed=goalAdded||changed;if(goalAdded&&data.settings.notifications&&notificationPermissionGranted())sendFinanceNotification(goalTitle,goalBody,'goal-contribution-'+item.id+'-'+today);
  });
  if(changed)persistNotificationHistory();
 }
 
-let releaseInboxSyncInFlight=false;
+let releaseInboxSyncInFlight=false,releaseInboxLastSync=0;
 async function syncReleaseNotifications(){
- if(releaseInboxSyncInFlight||!window.DengeCloud||typeof window.DengeCloud.getAccessToken!=='function')return;
+ if(releaseInboxSyncInFlight||Date.now()-releaseInboxLastSync<300000||!window.DengeCloud||typeof window.DengeCloud.getAccessToken!=='function')return;
  const token=window.DengeCloud.getAccessToken();if(!token)return;
- releaseInboxSyncInFlight=true;
+ releaseInboxSyncInFlight=true;releaseInboxLastSync=Date.now();
  try{
   const response=await fetch('/api/notifications/inbox',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
   if(!response.ok)return;
