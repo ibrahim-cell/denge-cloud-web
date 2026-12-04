@@ -1901,3 +1901,44 @@ body:not(.dark) .quick-add-sheet .add-page .add-form{background:#fff!important;b
 }
 
 .header{grid-template-columns:42px minmax(0,1fr) auto!important}.header-actions{max-width:92px}
+
+
+/* Final modal-layer and duplicate-submit safeguards for recurring/reminder editors. */
+.form-editor-overlay{
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  isolation:isolate!important;
+  background:rgba(5,7,18,.82)!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+  backdrop-filter:blur(12px)!important;
+  pointer-events:auto!important;
+}
+.form-editor-overlay .form-editor-sheet{
+  position:relative!important;
+  z-index:1!important;
+  isolation:isolate!important;
+  max-height:min(86dvh,780px)!important;
+  overscroll-behavior:contain!important;
+  touch-action:pan-y!important;
+}
+.form-editor-overlay .form-editor-card{
+  position:relative!important;
+  z-index:1!important;
+  min-width:0!important;
+}
+.form-editor-overlay .form-editor-card input,
+.form-editor-overlay .form-editor-card select,
+.form-editor-overlay .form-editor-card textarea{
+  position:relative;
+  z-index:2;
+  max-width:100%;
+}
+.form-editor-overlay .form-editor-card button:disabled{
+  opacity:.65;
+  cursor:wait;
+}
+body:has(.form-editor-overlay){
+  overflow:hidden!important;
+  overscroll-behavior:none!important;
+}
