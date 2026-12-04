@@ -61,7 +61,7 @@ jobs:
             body="$INPUT_BODY"
             path="${INPUT_URL:-/}"
           elif [ "$EVENT_NAME" = "push" ]; then
-            json_file="$(printf '%s' "$PUSH_COMMITS" | jq -r '.[] | (.added[]?, .modified[]?)' | grep '^\\.github/denge-release-notify/.*\\.json$' | tail -n 1 || true)"
+            json_file="$(printf '%s' "$PUSH_COMMITS" | jq -r '.[] | (.added[]?, .modified[]?) | select(startswith(".github/denge-release-notify/") and endswith(".json"))' | tail -n 1)"
             if [ -n "$json_file" ]; then
               metadata="$(git show "HEAD:$json_file")"
               release_id="$(printf '%s' "$metadata" | jq -r '.release_id // empty')"
