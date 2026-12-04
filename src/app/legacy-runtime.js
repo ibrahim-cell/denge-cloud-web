@@ -232,7 +232,7 @@ function processRecurring(){
    const legacyId='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
    if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId)))){r.generatedMonths.push(ym);changed=true;return}
    const pendingId='expected-expense-recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   const existingPending=data.expectedIncomes.find(x=>x&&String(x.id)===pendingId);
+   const existingPending=data.expectedIncomes.find(x=>x&&((String(x.id)===pendingId)||(String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym&&x.status!=='cancelled')));
    if(existingPending){if(existingPending.status==='paid'||existingPending.status==='cancelled'){r.generatedMonths.push(ym);changed=true}return}
    createExpectedIncomeRecord({id:pendingId,kind:'expense',recurringId:r.id,recurringMonth:ym,name:r.name||'Tekrarlayan gider',amount:Math.abs(Number(r.amount)||0),category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',date:iso,status:'pending',source:'recurring-expense',createdAt:new Date().toISOString()});
    changed=true;
@@ -2967,6 +2967,7 @@ function showAddRecurring(existingRecord){
  document.querySelectorAll('[data-rec-type]').forEach(b=>b.onclick=()=>{type=b.dataset.recType;document.querySelectorAll('[data-rec-type]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(recKindSelect){recKindSelect.disabled=type==='income';if(type==='income')recKindSelect.value='other';syncStyledSelectLabel('recKind')}});
  document.getElementById('recCancel').onclick=()=>m.remove();
  document.getElementById('recSave').onclick=()=>{
+   if(m.dataset.saving==='1')return;
    const name=document.getElementById('recName').value.trim();
    const recurringKind=type==='income'?'other':(document.getElementById('recKind')?.value||'other');
    const amount=parseMoneyExpression(document.getElementById('recAmount').value);
@@ -2978,7 +2979,21 @@ function showAddRecurring(existingRecord){
    if(!name||!Number.isFinite(amount)||amount<=0){showAlertCard('Ad ve geçerli tutar girin.','Eksik bilgi','error');return}
    if(!Number.isInteger(dayOfMonth)||dayOfMonth<1||dayOfMonth>31){showAlertCard('Ayın günü 1 ile 31 arasında olmalıdır.','Geçersiz gün','error');return}
    if(Number.isNaN(statementDay)||Number.isNaN(paymentDueDay)){showAlertCard('Fatura kesim ve son ödeme günleri 1 ile 31 arasında olmalıdır.','Geçersiz fatura tarihi','error');return}
-   data.recurring=data.recurring||[];
+   data.recurring=Array.isArray(data.recurring)?data.recurring:[];
+   const normalizedName=name.toLocaleLowerCase('tr-TR').replace(/\\s+/g,' ').trim();
+   const duplicate=data.recurring.find(r=>{
+     if(!r|| (editing&&String(r.id)===String(record.id)))return false;
+     const sameName=String(r.name||'').toLocaleLowerCase('tr-TR').replace(/\\s+/g,' ').trim()===normalizedName;
+     return sameName&&String(r.type||'expense')===type&&Math.abs(Number(r.amount||0)-amount)<0.005&&String(r.category||'')===String(category||'')&&String(r.account||'')===String(account||'')&&Number(r.dayOfMonth||1)===dayOfMonth&&String(r.statementDay??'')===String(statementDay??'')&&String(r.paymentDueDay??'')===String(paymentDueDay??'')&&r.active!==false;
+   });
+   if(duplicate){
+     m.remove();
+     toast('Bu tekrarlayan işlem zaten kayıtlı. Aynı kayıt yeniden eklenmedi.');
+     return;
+   }
+   m.dataset.saving='1';
+   const saveButton=document.getElementById('recSave');
+   if(saveButton){saveButton.disabled=true;saveButton.textContent='Kaydediliyor…'}
    if(editing){
      // Cloud sync may replace the in-memory data object while this editor is open.
      // Re-find by stable ID; if the remote refresh temporarily omitted it, restore
@@ -2999,7 +3014,7 @@ function showAddRecurring(existingRecord){
       });
      }
    }else{
-     data.recurring.push({id:'rec-'+Date.now(),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[]});
+     data.recurring.push({id:'rec-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[],expectedMonths:[]});
    }
    save();m.remove();
    if(!editing||type==='income'){try{processRecurring()}catch(e){}}
