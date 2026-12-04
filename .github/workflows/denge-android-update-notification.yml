@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      - .github/denge-release-notify/*.json
       - .github/denge-release-notify/bottom-sheets-2026-12-04
   workflow_dispatch:
     inputs:
@@ -36,6 +37,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout release metadata
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
       - name: Prepare release notification
         id: payload
         env:
@@ -47,7 +53,8 @@ jobs:
           INPUT_TITLE: ${{ inputs.title }}
           INPUT_BODY: ${{ inputs.body }}
           INPUT_URL: ${{ inputs.url }}
-          PUSH_SHA: ${{ github.sha }}
+          PUSH_ADDED: ${{ toJson(github.event.head_commit.added) }}
+          PUSH_MODIFIED: ${{ toJson(github.event.head_commit.modified) }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             release_id="$INPUT_RELEASE_ID"
@@ -55,10 +62,22 @@ jobs:
             body="$INPUT_BODY"
             path="${INPUT_URL:-/}"
           elif [ "$EVENT_NAME" = "push" ]; then
-            release_id="denge-bottom-sheets-2026-12-04"
-            title="Denge güncellendi"
-            body="Bekleyen işlemler, düzenli ödemeler ve hatırlatma formlarının tasarımı yenilendi. Artık formlar mobilde daha kolay kullanılabilen alttan açılır pencerelerle sunuluyor."
-            path="/"
+            json_file="$(printf '%s\n%s\n' "$(printf '%s' "$PUSH_ADDED" | jq -r '.[]?')" "$(printf '%s' "$PUSH_MODIFIED" | jq -r '.[]?')" | grep '^\.github/denge-release-notify/.*\.json$' | head -n 1 || true)"
+            if [ -n "$json_file" ]; then
+              metadata="$(git show "HEAD:$json_file")"
+              release_id="$(printf '%s' "$metadata" | jq -r '.release_id // empty')"
+              title="$(printf '%s' "$metadata" | jq -r '.title // empty')"
+              body="$(printf '%s' "$metadata" | jq -r '.body // empty')"
+              path="$(printf '%s' "$metadata" | jq -r '.url // "/"')"
+              if [ -z "$release_id" ]; then release_id="$(basename "$json_file" .json)"; fi
+              test -n "$title"
+              test -n "$body"
+            else
+              release_id="denge-bottom-sheets-2026-12-04"
+              title="Denge güncellendi"
+              body="Bekleyen işlemler, düzenli ödemeler ve hatırlatma formlarının tasarımı yenilendi. Artık formlar mobilde daha kolay kullanılabilen alttan açılır pencerelerle sunuluyor."
+              path="/"
+            fi
           else
             release_id="$RELEASE_ID"
             title="${RELEASE_TITLE:-Denge güncellendi}"
