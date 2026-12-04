@@ -2980,10 +2980,10 @@ function showAddRecurring(existingRecord){
    if(!Number.isInteger(dayOfMonth)||dayOfMonth<1||dayOfMonth>31){showAlertCard('Ayın günü 1 ile 31 arasında olmalıdır.','Geçersiz gün','error');return}
    if(Number.isNaN(statementDay)||Number.isNaN(paymentDueDay)){showAlertCard('Fatura kesim ve son ödeme günleri 1 ile 31 arasında olmalıdır.','Geçersiz fatura tarihi','error');return}
    data.recurring=Array.isArray(data.recurring)?data.recurring:[];
-   const normalizedName=name.toLocaleLowerCase('tr-TR').replace(/\\s+/g,' ').trim();
+   const normalizedName=name.toLocaleLowerCase('tr-TR').replace(/\s+/g,' ').trim();
    const duplicate=data.recurring.find(r=>{
      if(!r|| (editing&&String(r.id)===String(record.id)))return false;
-     const sameName=String(r.name||'').toLocaleLowerCase('tr-TR').replace(/\\s+/g,' ').trim()===normalizedName;
+     const sameName=String(r.name||'').toLocaleLowerCase('tr-TR').replace(/\s+/g,' ').trim()===normalizedName;
      return sameName&&String(r.type||'expense')===type&&Math.abs(Number(r.amount||0)-amount)<0.005&&String(r.category||'')===String(category||'')&&String(r.account||'')===String(account||'')&&Number(r.dayOfMonth||1)===dayOfMonth&&String(r.statementDay??'')===String(statementDay??'')&&String(r.paymentDueDay??'')===String(paymentDueDay??'')&&r.active!==false;
    });
    if(duplicate){
