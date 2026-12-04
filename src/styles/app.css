@@ -1899,3 +1899,5 @@ body:not(.dark) .quick-add-sheet .add-page .add-form{background:#fff!important;b
  .notification-summary{padding:11px}
  .notification-row{padding:11px 10px;gap:9px}
 }
+
+.header{grid-template-columns:42px minmax(0,1fr) auto!important}.header-actions{max-width:92px}
