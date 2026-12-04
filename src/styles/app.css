@@ -1942,3 +1942,11 @@ body:has(.form-editor-overlay){
   overflow:hidden!important;
   overscroll-behavior:none!important;
 }
+
+
+/* Nested pickers opened from reminder/recurring bottom sheets must sit above the sheet. */
+body > .cal-modal,
+body > .settings-modal#styledSelectModal,
+body > .settings-modal.picker-modal {
+  z-index: 2147483647 !important;
+}
