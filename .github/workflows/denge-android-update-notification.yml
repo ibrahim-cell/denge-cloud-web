@@ -61,51 +61,7 @@ jobs:
             body="$INPUT_BODY"
             path="${INPUT_URL:-/}"
           elif [ "$EVENT_NAME" = "push" ]; then
-            json_file="$(printf '%s' "$PUSH_COMMITS" | jq -r '.[] | (.added[]?, .modified[]?)' | grep '^\.github/denge-release-notify/.*\.json
-            if [ -n "$json_file" ]; then
-              metadata="$(git show "HEAD:$json_file")"
-              release_id="$(printf '%s' "$metadata" | jq -r '.release_id // empty')"
-              title="$(printf '%s' "$metadata" | jq -r '.title // empty')"
-              body="$(printf '%s' "$metadata" | jq -r '.body // empty')"
-              path="$(printf '%s' "$metadata" | jq -r '.url // "/"')"
-              if [ -z "$release_id" ]; then release_id="$(basename "$json_file" .json)"; fi
-              test -n "$title"
-              test -n "$body"
-            else
-              release_id="denge-bottom-sheets-2026-12-04"
-              title="Denge güncellendi"
-              body="Bekleyen işlemler, düzenli ödemeler ve hatırlatma formlarının tasarımı yenilendi. Artık formlar mobilde daha kolay kullanılabilen alttan açılır pencerelerle sunuluyor."
-              path="/"
-            fi
-          else
-            release_id="$RELEASE_ID"
-            title="${RELEASE_TITLE:-Denge güncellendi}"
-            body="$RELEASE_BODY"
-            path="/"
-          fi
-          BODY_TEXT="$(printf '%s' "$body" | tr '\n' ' ' | cut -c1-240)"
-          TITLE_TEXT="$(printf '%s' "$title" | cut -c1-80)"
-          printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
-          printf 'title=%s\n' "$TITLE_TEXT" >> "$GITHUB_OUTPUT"
-          printf 'body=%s\n' "${BODY_TEXT:-Denge’ye yeni özellikler ve iyileştirmeler eklendi.}" >> "$GITHUB_OUTPUT"
-          printf 'url=%s\n' "$path" >> "$GITHUB_OUTPUT"
-
-      - name: Send FCM notification once for this release
-        env:
-          ADMIN_TOKEN: ${{ secrets.DENGE_RELEASE_ADMIN_TOKEN }}
-          RELEASE_ID: ${{ steps.payload.outputs.release_id }}
-          TITLE: ${{ steps.payload.outputs.title }}
-          MESSAGE_BODY: ${{ steps.payload.outputs.body }}
-          INTERNAL_URL: ${{ steps.payload.outputs.url }}
-        run: |
-          test -n "$ADMIN_TOKEN"
-          jq -n --arg releaseId "$RELEASE_ID" --arg title "$TITLE" --arg body "$MESSAGE_BODY" --arg url "$INTERNAL_URL" '{releaseId:$releaseId,title:$title,body:$body,url:$url}' > payload.json
-          curl --fail-with-body --silent --show-error \
-            -X POST "https://denge-cloud.vercel.app/api/notifications/send" \
-            -H "Content-Type: application/json" \
-            -H "x-denge-admin-token: $ADMIN_TOKEN" \
-            --data-binary @payload.json
- | tail -n 1 || true)"
+            json_file="$(printf '%s' "$PUSH_COMMITS" | jq -r '.[] | (.added[]?, .modified[]?)' | grep '^\\.github/denge-release-notify/.*\\.json$' | tail -n 1 || true)"
             if [ -n "$json_file" ]; then
               metadata="$(git show "HEAD:$json_file")"
               release_id="$(printf '%s' "$metadata" | jq -r '.release_id // empty')"
