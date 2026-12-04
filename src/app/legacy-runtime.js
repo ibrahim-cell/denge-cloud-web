@@ -3325,7 +3325,7 @@ render();
 // Restore the native alarm timeline from persisted local data at every Android launch.
 // This is important after reinstall/update, permission return, or a device restart.
 try{syncNativeFinanceSchedule();syncNativeHomeWidget()}catch(error){console.warn('Android finans takvimi başlatılamadı:',error)}
-window.__dengeCloudStateChanged=(state)=>{updateCloudPanel(state);if(state&&state.state==='error'&&data.settings.syncErrorReminders!==false){const key='sync-error|'+localDateISO()+'|'+String(state.message||'').slice(0,80);if(recordAppNotification(key,'sync','Veri eşitleme sorunu',state.message||'Denge Cloud eşitlemesi tamamlanamadı. İnternet bağlantını ve eşitleme durumunu kontrol et.','settings'))persistNotificationHistory()}};
+window.__dengeCloudStateChanged=(state)=>{updateCloudPanel(state);if(state&&state.userId)syncReleaseNotifications();if(state&&state.state==='error'&&data.settings.syncErrorReminders!==false){const key='sync-error|'+localDateISO()+'|'+String(state.message||'').slice(0,80);if(recordAppNotification(key,'sync','Veri eşitleme sorunu',state.message||'Denge Cloud eşitlemesi tamamlanamadı. İnternet bağlantını ve eşitleme durumunu kontrol et.','settings'))persistNotificationHistory()}};
 window.__dengeCloudAuthDismissed=false;
 window.__dengeMaybeShowCloudAuth=()=>{
  const s=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
