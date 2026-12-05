@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the exact production commit
-        uses: actions/checkout@11bd71901bbe5b1638b159d951e03b2a7c9d2d7c # v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.client_payload.git.sha }}
           persist-credentials: false
@@ -51,13 +51,19 @@ jobs:
           [[ "$release_id" =~ ^[A-Za-z0-9._:-]{5,100}$ ]]
           test -n "$title"
           test -n "$body"
-          [[ "$url" == /* && "$url" != //* && "$url" != *\\* ]]
+          case "$url" in
+            /*) ;;
+            *) echo "Release URL must be an internal absolute path."; exit 1 ;;
+          esac
+          case "$url" in
+            //*|*\\*) echo "External or backslash URL is not allowed."; exit 1 ;;
+          esac
 
           {
             echo "notify=true"
             echo "release_id=$release_id"
-            echo "title=$(printf '%s' "$title" | cut -c1-80)"
-            echo "body=$(printf '%s' "$body" | tr '\n' ' ' | cut -c1-240)"
+            echo "title=$(printf '%s' "$title" | tr '\r\n' '  ' | cut -c1-80)"
+            echo "body=$(printf '%s' "$body" | tr '\r\n' '  ' | cut -c1-240)"
             echo "url=$url"
           } >> "$GITHUB_OUTPUT"
 
