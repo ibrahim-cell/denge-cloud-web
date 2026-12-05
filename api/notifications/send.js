@@ -28,7 +28,7 @@ function safePath(value) {
 
 function isAdmin(req) {
   const expected = process.env.DENGE_RELEASE_ADMIN_TOKEN || '';
-  const provided = String(req.headers['x-denge-admin-token'] || (req.headers.authorization || '').replace(/^Bearer\\s+/i, ''));
+  const provided = String(req.headers['x-denge-admin-token'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
   if (!expected || !provided) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(provided);
@@ -53,7 +53,7 @@ async function getFcmAccessToken() {
   const signer = createSign('RSA-SHA256');
   signer.update(unsigned);
   signer.end();
-  const assertion = unsigned + '.' + signer.sign(String(account.private_key).replace(/\\\\n/g, '\n'), 'base64url');
+  const assertion = unsigned + '.' + signer.sign(String(account.private_key).replace(/\\n/g, '\n'), 'base64url');
 
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
