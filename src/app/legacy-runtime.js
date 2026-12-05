@@ -1663,25 +1663,25 @@ function debtOverview(){
 function profile(){
  const catCount=(data.categories?.income?.length||0)+(data.categories?.expense?.length||0);
  const pName=(data.settings.profileName||'').trim();
- const pInitials=pName?pName.split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase():'İS';
+ const pInitials=pName?pName.split(/\\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase():'İS';
  const openDebtCount=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&Number(d.remaining||0)>0).length;
- return '<div class="profile-head"><div><h1>Profil</h1><p>Hesabını ve Denge tercihlerini yönet</p></div><button class="profile-settings" data-nav="settings" aria-label="Ayarlar">'+navSvg('settings')+'</button></div>'
+ const activePlanCount=(data.creditPlans||[]).filter(p=>p&&p.status==='active').length;
+ const count=(value,label)=>'<span class="setright profile-meta"><b>'+value+'</b><span>'+label+'</span><i aria-hidden="true">›</i></span>';
+ return '<div class="profile-head"><div><h1>Profil</h1><p>Hesabını ve Denge tercihlerini yönet</p></div><button type="button" class="profile-settings" data-nav="settings" aria-label="Ayarlar"><span class="profile-settings-icon">'+navSvg('settings')+'</span><span>Ayarlar</span></button></div>'
  +'<section class="profile-hero"><div class="profile-identity"><button class="profile-avatar-wrap" id="profilePhotoBtn" type="button" aria-label="Profil fotoğrafını ayarla"><span class="profile-avatar">'+(data.settings.profilePhoto?'<img src="'+esc(data.settings.profilePhoto)+'" alt="Profil fotoğrafı">':esc(pInitials))+'</span><span class="profile-avatar-edit">'+sicon('edit')+'</span></button><div><b>'+esc(data.settings.profileName||'Denge Kullanıcısı')+'</b><span>Kişisel finans hesabın</span></div></div></section>'
  +'<div class="profile-section-title">Hesap yönetimi</div><div class="profile-menu"><div class="setting-group">'
- +'<button class="setting" data-nav="accounts"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Hesaplar</b></span></span><span class="setright">'+data.accounts.length+' hesap ›</span></button>'
- +'<button class="setting" data-nav="categories"><span class="setleft"><span class="seticon">'+sicon('tag')+'</span><span><b>Kategoriler</b></span></span><span class="setright">'+catCount+' kategori ›</span></button>'
- +'<button class="setting" data-nav="budget"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Bütçe & Hedefler</b></span></span><span class="setright">›</span></button>'
+ +'<button class="setting" data-nav="accounts"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Hesaplar</b></span></span>'+count(data.accounts.length,'hesap')+'</button>'
+ +'<button class="setting" data-nav="categories"><span class="setleft"><span class="seticon">'+sicon('tag')+'</span><span><b>Kategoriler</b></span></span>'+count(catCount,'kategori')+'</button>'
+ +'<button class="setting" data-nav="budget"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Bütçe & Hedefler</b></span></span><span class="setright profile-link-arrow">›</span></button>'
  +'</div></div>'
  +'<div class="profile-section-title">Finans araçları</div><div class="profile-menu"><div class="setting-group">'
- +'<button class="setting" data-nav="networth"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Net Varlık Geçmişi</b><small class="setting-sub">Varlık ve borç durumundaki değişimi geçmişten izle.</small></span></span><span class="setright">›</span></button>'
- +'<button class="setting" data-nav="debtOverview"><span class="setleft"><span class="seticon">'+sicon('debt')+'</span><span><b>Borç / Alacak</b><small class="setting-sub">Verdiğin ve aldığın borçları, tahsilat ve ödemeleri takip et.</small></span></span><span class="setright">'+openDebtCount+' açık kayıt ›</span></button>'
- +'<button class="setting" data-nav="creditCenter"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Kredi ve Borç Yönetim Merkezi</b><small class="setting-sub">Kredi anaparası, kart taksitleri ve ödeme planlarını yönet.</small></span></span><span class="setright">'+(data.creditPlans||[]).filter(p=>p&&p.status==='active').length+' plan ›</span></button>'
- +'<button class="setting" data-nav="reminders"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Hatırlatmalar</b></span></span><span class="setright">'+(data.reminders||[]).length+' kayıt ›</span></button>'
- +'<button class="setting" data-nav="recurring"><span class="setleft"><span class="seticon">'+sicon('calendar')+'</span><span><b>Tekrarlayan İşlemler</b></span></span><span class="setright">'+(data.recurring||[]).length+' kayıt ›</span></button>'
+ +'<button class="setting" data-nav="networth"><span class="setleft"><span class="seticon">'+sicon('chart')+'</span><span><b>Net Varlık Geçmişi</b><small class="setting-sub">Varlık ve borç durumundaki değişimi geçmişten izle.</small></span></span><span class="setright profile-link-arrow">›</span></button>'
+ +'<button class="setting" data-nav="debtOverview"><span class="setleft"><span class="seticon">'+sicon('debt')+'</span><span><b>Borç / Alacak</b><small class="setting-sub">Verdiğin ve aldığın borçları, tahsilat ve ödemeleri takip et.</small></span></span>'+count(openDebtCount,'açık kayıt')+'</button>'
+ +'<button class="setting" data-nav="creditCenter"><span class="setleft"><span class="seticon">'+sicon('card')+'</span><span><b>Kredi ve Borç Yönetim Merkezi</b><small class="setting-sub">Kredi anaparası, kart taksitleri ve ödeme planlarını yönet.</small></span></span>'+count(activePlanCount,'aktif plan')+'</button>'
+ +'<button class="setting" data-nav="reminders"><span class="setleft"><span class="seticon">'+sicon('bell')+'</span><span><b>Hatırlatmalar</b></span></span>'+count((data.reminders||[]).length,'kayıt')+'</button>'
+ +'<button class="setting" data-nav="recurring"><span class="setleft"><span class="seticon">'+sicon('calendar')+'</span><span><b>Tekrarlayan İşlemler</b></span></span>'+count((data.recurring||[]).length,'kayıt')+'</button>'
  +'</div></div>'
- +'<div class="profile-section-title">Uygulama</div><div class="profile-menu"><div class="setting-group">'
- +'<button class="setting" data-nav="settings"><span class="setleft"><span class="seticon">'+sicon('moon')+'</span><span><b>Ayarlar</b><small class="setting-sub">Görünüm, bildirimler, güvenlik ve veri yönetimi</small></span></span><span class="setright">›</span></button>'
- +'</div><button class="profile-about-card" data-nav="about"><img class="profile-about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge"><div><b>Denge hakkında</b><span>Sürüm ve uygulama bilgileri</span></div><span class="chev">›</span></button></div><div style="height:8px"></div>';
+ +'<div class="profile-section-title">Uygulama</div><div class="profile-menu"><button class="profile-about-card" data-nav="about"><img class="profile-about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge"><div><b>Denge hakkında</b><span>Sürüm ve uygulama bilgileri</span></div><span class="chev">›</span></button></div><div style="height:8px"></div>';
 }
 function about(){
  const webVersion='1.1.4';
