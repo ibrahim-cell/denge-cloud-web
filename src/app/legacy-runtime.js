@@ -5,6 +5,34 @@ import { mountAccessibleModal } from './modal-accessibility.js';
 const KEY='denge-v3';
 const initial={widgetNote:'',notifications:[],netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},debts:[],goals:[],recurring:[],reminders:[]};
 let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
+// Add the recommended core categories without replacing user data or reordering existing categories.
+const recommendedCategoryDefaults={
+ income:['Kurye Geliri','Bahşiş','Prim & Bonus','Kira Geliri','Satış Geliri','Hizmet Geliri','Faiz Geliri','Temettü','İade / Geri Ödeme'],
+ expense:['Yakıt','Motor Bakımı','Kurye Ekipmanı','Otopark & Geçiş','Kira','Ev & Yaşam','Telefon & İnternet','Giyim','Kişisel Bakım','Sigorta','Vergi & Harç','Abonelik','Eğitim','Seyahat','Hediye & Bağış']
+};
+const categoryKey=value=>String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+const categoryAliases={
+ 'yakıt':['akaryakit','yakit'],
+ 'motor bakimi':['arac bakimi','motor bakimi'],
+ 'telefon internet':['telefon','internet','telefon internet'],
+ 'otopark gecis':['otopark','kopru otoyol','otopark gecis'],
+ 'hediye bagis':['hediye','bagis','hediye bagis'],
+ 'prim bonus':['prim','bonus','prim bonus'],
+ 'faiz geliri':['faiz','temettu','faiz temettu'],
+ 'iade geri odeme':['iade','geri odeme','iade geri odeme']
+};
+for(const kind of ['income','expense']){
+ if(!Array.isArray(data.categories[kind]))data.categories[kind]=[];
+ const existing=new Set(data.categories[kind].map(categoryKey));
+ const existingAliases=new Set([...existing]);
+ for(const aliases of Object.values(categoryAliases))if(aliases.some(alias=>existing.has(alias)))aliases.forEach(alias=>existingAliases.add(alias));
+ for(const name of recommendedCategoryDefaults[kind]){
+  const key=categoryKey(name),aliases=categoryAliases[key]||[];
+  if(existingAliases.has(key)||aliases.some(alias=>existingAliases.has(alias)))continue;
+  data.categories[kind].push(name);existingAliases.add(key);aliases.forEach(alias=>existingAliases.add(alias));
+ }
+}
+
 // Geçersiz işlem tiplerini ve eski migration meta verisini temizle; borç/alacak korunur.
 if(Array.isArray(data.transactions)){data.transactions=data.transactions.filter(t=>t&&(['income','expense','transfer','debt'].includes(t.type)));}
 if(!Array.isArray(data.debts)) data.debts=[];
@@ -58,7 +86,7 @@ const CATEGORY_ICON_DEFAULTS={
 'Nakit':'cash','Maaş':'banknote','Prim':'award','İade':'receipt','Satış':'store',
 'Kira Geliri':'housePlus','Danışmanlık':'handCoins','Ek İş':'briefcaseBusiness','Kripto':'bitcoin','Döviz':'currency',
 'Temettü':'coins','Yatırım Getirisi':'chartLine','Faiz Geliri':'banknoteUp','Hediye':'gift','Bayram':'gift',
-'Maaş':'banknoteUp','Ek Gelir':'handCoins','Yatırım':'chartLine','Freelance':'briefcaseBusiness','Bonus':'award','Komisyon':'badgeLira','Kurye Geliri':'motorcycle','Kurye Ödemesi':'motorcycle','Satış Geliri':'store','Hizmet Geliri':'handshake','İş Geliri':'building','Kira':'housePlus','Banka Faizi':'banknoteUp','Temettü Geliri':'coins','İşletme Geliri':'store','Online Satış':'smartphoneNfc','İade Geliri':'receipt',
+'Maaş':'banknoteUp','Ek Gelir':'handCoins','Yatırım':'chartLine','Freelance':'briefcaseBusiness','Bonus':'award','Komisyon':'badgeLira','Kurye Geliri':'motorcycle','Kurye Ödemesi':'motorcycle','Kurye Ekipmanı':'motorcycle','Bahşiş':'coins','Prim & Bonus':'award','Faiz Geliri':'banknoteUp','Faiz & Temettü':'coins','İade / Geri Ödeme':'receipt','Satış Geliri':'store','Hizmet Geliri':'handshake','Otopark & Geçiş':'parking','Ev & Yaşam':'sofa','Telefon & İnternet':'internet','Vergi & Harç':'tax','Hediye & Bağış':'gift','İş Geliri':'building','Kira':'housePlus','Banka Faizi':'banknoteUp','Temettü Geliri':'coins','İşletme Geliri':'store','Online Satış':'smartphoneNfc','İade Geliri':'receipt',
 'Doğum Günü':'cake','Düğün':'gift','Kişisel Bakım':'health','Kuaför':'scissors'
 };
 const CATEGORY_ICON_KEYS=['home','apartment','bed','sofa','lightbulb','droplet','plug','wifi','phone','shoppingCart','market','shopping','shoppingBag','package','shirt','laundry','food','pizza','coffee','cake','transport','car','motorcycle','bike','bus','train','plane','fuel','parking','carwash','tool','hammer','wrench','briefcase','bank','wallet','card','cash','coins','piggyBank','banknote','receipt','invoice','percent','currency','bitcoin','chart','chartPie','calculator','trendUp','investment','tag','edit','bell','monitor','laptop','printer','book','graduation','baby','health','pharmacy','hospital','tooth','paw','gift','heart','dumbbell','football','music','film','game','ticket','travel','suitcase','map','leaf','tree','sun','umbrella','shield','key','lock','cleaning','water','internet','donation','tax','flame','scissors','handCoins','banknoteUp','chartLine','walletCards','handshake','store','building','smartphoneNfc','housePlus','award','badgeLira','briefcaseBusiness','arrowUpCircle','dots'];
