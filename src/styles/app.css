@@ -1976,3 +1976,121 @@ body > .settings-modal.picker-modal {
 }
 .dark .home-notification-button{background:#202232;border-color:#36394d;color:#b3a8ff}
 .dark .home-notification-button i{border-color:#171925}
+
+
+/* Settings refinement: calm hierarchy, shorter rows and compact Cloud controls */
+.cloud-panel{
+  padding:13px 14px;
+  margin:0 0 11px;
+  border-radius:19px;
+  box-shadow:0 5px 18px rgba(25,22,58,.045);
+}
+.cloud-panel-head{gap:9px;margin-bottom:7px}
+.cloud-panel-title{gap:8px;font-size:14px}
+.cloud-panel-title span:first-child{width:31px;height:31px;border-radius:10px}
+.cloud-state{padding:5px 8px;font-size:9px}
+.cloud-panel p{font-size:11px;line-height:1.4}
+.cloud-user{margin-top:4px;font-size:10px;line-height:1.3}
+.cloud-actions{gap:7px;margin-top:9px}
+.cloud-actions button{min-height:34px;padding:0 12px;border-radius:11px;font-size:10px}
+.cloud-sync-preferences{
+  gap:8px;
+  margin-top:9px;
+  padding-top:9px;
+  border-top-width:1px;
+}
+.cloud-sync-pref-row{gap:9px}
+.cloud-sync-pref-copy{gap:2px}
+.cloud-sync-pref-copy b{font-size:10.5px;line-height:1.25}
+.cloud-sync-pref-copy small{font-size:9px;line-height:1.25}
+.cloud-auto-switch{width:38px;height:22px;padding:2px}
+.cloud-auto-switch i{width:18px;height:18px}
+.cloud-sync-preferences .cloud-retry-pref{
+  grid-template-columns:minmax(0,1fr) 108px;
+  column-gap:10px;
+  align-items:center;
+}
+.cloud-sync-preferences .cloud-retry-label{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  min-width:0;
+  margin:0;
+  color:#e2e4f0;
+  font-size:10.5px;
+  line-height:1.2;
+  font-weight:800;
+  text-align:left;
+}
+.cloud-sync-preferences .cloud-retry-label small{
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  color:#a2a8bb;
+  font-size:9px;
+  line-height:1.2;
+  font-weight:500;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.cloud-sync-preferences .cloud-retry-select{
+  width:108px;
+  max-width:108px;
+  height:32px;
+  min-height:32px;
+  padding:0 9px;
+  border-radius:10px;
+  font-size:10px;
+}
+.cloud-last-sync{margin-top:8px!important;font-size:9px!important;line-height:1.3!important}
+
+/* Settings page-wide density: preserve comfortable tap targets while reducing bulk */
+.settings-section-label{
+  margin:14px 4px 6px;
+  font-size:10px;
+  line-height:1.2;
+  letter-spacing:.025em;
+}
+.setting-group{
+  margin-bottom:8px;
+  border-radius:16px;
+  box-shadow:none;
+}
+.setting{
+  min-height:54px;
+  padding:8px 12px;
+  gap:10px;
+}
+.setting .setleft{gap:9px}
+.setting .setleft>.seticon{
+  width:32px;
+  height:32px;
+  flex-basis:32px;
+  border-radius:10px;
+}
+.setting .setleft>b,
+.setting .setleft>span:not(.seticon)>b{
+  font-size:11.5px;
+  line-height:1.25;
+}
+.setting .setting-sub,
+.setting .setleft>span:not(.seticon)>small{
+  font-size:8.5px;
+  line-height:1.3;
+}
+.setting .switch{flex:0 0 40px;width:40px;height:23px}
+.setting .switch i{width:19px;height:19px}
+.budget-notifications-toggle{min-height:42px;padding:8px 12px;font-size:10.5px}
+.budget-notifications-panel .setting{min-height:52px;padding:8px 11px}
+.backup-row .setting{min-height:50px;padding:8px}
+.backup-row .setting .seticon{width:29px;height:29px;flex-basis:29px}
+.settings-note{padding:6px 10px 8px;font-size:8.5px;line-height:1.35}
+
+@media(max-width:480px){
+  .cloud-panel{padding:12px;border-radius:17px}
+  .cloud-sync-preferences .cloud-retry-pref{grid-template-columns:minmax(0,1fr) 100px;column-gap:8px}
+  .cloud-sync-preferences .cloud-retry-select{width:100px;max-width:100px}
+  .cloud-sync-pref-copy small{font-size:8.5px}
+  .setting{min-height:52px;padding:8px 10px}
+}
