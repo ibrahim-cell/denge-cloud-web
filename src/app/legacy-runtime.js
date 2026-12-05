@@ -48,7 +48,7 @@ const CATEGORY_ICON_DEFAULTS={
 'Spor':'heart','Pet':'heart','Teknoloji':'monitor','Seyahat':'transport','Vergi':'invoice',
 'Prim':'wallet','Bonus':'trendUp','Kira Geliri':'home','Faiz':'chart','Komisyon':'currency'
 };
-const CATEGORY_ICON_KEYS=['home','market','shopping','food','invoice','transport','game','health','wallet','chart','coffee','card','bank','fuel','tool','heart','currency','trendUp','tag','edit','bell','monitor','pharmacy','carwash','ticket','dots'];
+const CATEGORY_ICON_KEYS=['home','apartment','bed','sofa','lightbulb','droplet','plug','wifi','phone','shoppingCart','market','shopping','shoppingBag','package','shirt','laundry','food','pizza','coffee','cake','transport','car','motorcycle','bike','bus','train','plane','fuel','parking','carwash','tool','hammer','wrench','briefcase','bank','wallet','card','cash','coins','piggyBank','banknote','receipt','invoice','percent','currency','bitcoin','chart','chartPie','calculator','trendUp','investment','tag','edit','bell','monitor','laptop','printer','phone','book','graduation','baby','health','pharmacy','hospital','tooth','paw','gift','heart','dumbbell','football','music','film','game','ticket','travel','suitcase','map','leaf','tree','sun','umbrella','shield','key','lock','cleaning','water','internet','donation','tax','dots'];
 const FALLBACK_ICONS=['tag','home','shopping','food','transport','game','health','wallet','chart','coffee','card','bank','invoice','tool','heart','currency'];
 function getCategoryIconKey(name){
   const n=String(name||'').trim();
@@ -1554,6 +1554,67 @@ plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></
 'account':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M8 15h4"/></svg>'
 };
 a.wallet=a.account;a.chart=a.trendDown;a.coffee=a.food;a.heart=a.health;a.currency=a.debt;a.edit=a.tool;a.bell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';a.monitor=a.account;a.pharmacy=a.health;a.carwash=a.tool;a.trendUp=a.income;
+a.apartment='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M8 7h1M12 7h1M8 11h1M12 11h1M8 15h1M12 15h1M18 9h2v12"/></svg>';
+a.bed='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V5M3 16h18v4M3 12h18a2 2 0 0 1 2 2v2M7 12V9a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3"/></svg>';
+a.sofa='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M3 12a2 2 0 0 0-2 2v4h22v-4a2 2 0 0 0-2-2M5 18v3M19 18v3"/></svg>';
+a.lightbulb='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M8.2 14.5A7 7 0 1 1 15.8 14.5c-.9.7-1.3 1.5-1.5 2.5h-4.6c-.2-1-.6-1.8-1.5-2.5Z"/></svg>';
+a.droplet='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 7.2 7 12a7 7 0 0 1-14 0c0-4.8 7-12 7-12Z"/></svg>';
+a.plug='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-5 5v5M12 16v5"/></svg>';
+a.wifi='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M9.5 15.5a4 4 0 0 1 5 0M12 19h.01"/></svg>';
+a.phone='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M10 18h4"/></svg>';
+a.shoppingCart='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
+a.shoppingBag='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+a.package='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg>';
+a.shirt='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4 5-4Z"/></svg>';
+a.laundry='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M8 6h.01M11 6h.01"/></svg>';
+a.pizza='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16C17 7 11 3 4 4Z"/><path d="m4 4 9 17M9 10h.01M13 14h.01"/></svg>';
+a.cake='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v8H4zM3 12a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 6 0M8 4v3M12 3v4M16 4v3"/></svg>';
+a.car='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 2-5h10l2 5M3 11h18v7H3zM6 18v2M18 18v2M6 14h.01M18 14h.01"/></svg>';
+a.motorcycle='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="m6 17 4-7h4l4 7M10 10l-2-3H5M13 10l2-3h3"/></svg>';
+a.bike='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="m6 17 5-8 4 8H6M10 9h3M15 7h2"/></svg>';
+a.bus='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v12M5 10h14M5 16h14M8 21v-3M16 21v-3"/><circle cx="8" cy="14" r=".7"/><circle cx="16" cy="14" r=".7"/></svg>';
+a.train='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M9 19l-2 3M15 19l2 3M9 7h.01M15 7h.01"/></svg>';
+a.plane='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-7-7 18-3-8-8-3Z"/><path d="m11 14 5-5"/></svg>';
+a.parking='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3h7a6 6 0 0 1 0 12H6"/><path d="M10 7v4h3a2 2 0 0 0 0-4h-3"/></svg>';
+a.hammer='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M12 7l5-5 5 5-5 5M3 21l10-10"/></svg>';
+a.wrench='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a5 5 0 0 0 6 6L10 22l-4-4L17 7a5 5 0 0 0-6-6"/></svg>';
+a.briefcase='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>';
+a.cash='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 9h.01M17 15h.01M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>';
+a.coins='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3M3 11v5c0 1.7 2.7 3 6 3M15 10c3.3 0 6 1.3 6 3v5c0 1.7-2.7 3-6 3s-6-1.3-6-3v-5c0-1.7 2.7-3 6-3Z"/><path d="M9 13c0 1.7 2.7 3 6 3s6-1.3 6-3"/></svg>';
+a.piggyBank='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10a7 7 0 0 0-6-4H8a6 6 0 0 0-5 9l-1 3h4l1-2h7l1 2h3l-1-4a6 6 0 0 0 2-4Z"/><path d="M8 6V4M13 10h.01M19 8l2-2"/></svg>';
+a.banknote='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/></svg>';
+a.percent='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/><path d="m19 5-14 14"/></svg>';
+a.bitcoin='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v16M15 4v16M7 7h7a3 3 0 0 1 0 6H7h8a3 3 0 0 1 0 6H7"/></svg>';
+a.chartPie='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9A9 9 0 1 1 12 3Z"/><path d="M15 3.5A8 8 0 0 1 20.5 9H15V3.5Z"/></svg>';
+a.calculator='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8v4H8zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>';
+a.investment='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 17l5-5 3 3 7-8M15 7h5v5"/></svg>';
+a.laptop='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 20h20l-2-4H4l-2 4Z"/></svg>';
+a.printer='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>';
+a.book='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Z"/><path d="M4 17a3 3 0 0 1 3-3h13"/></svg>';
+a.graduation='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c4 3 8 3 12 0v-5M22 9v6"/></svg>';
+a.baby='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01M9 4l-1-2M15 4l1-2"/></svg>';
+a.hospital='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M10 21v-5h4v5"/><path d="M12 6v6M9 9h6"/></svg>';
+a.tooth='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3-2-7 0-7 4 0 6 3 14 5 14 1 0 1-5 2-5s1 5 2 5c2 0 5-8 5-14 0-4-4-6-7-4Z"/></svg>';
+a.paw='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5" cy="9" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="20" cy="9" r="2"/></svg>';
+a.gift='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M2 9h20v4H2zM12 9v12M12 9H8a2 2 0 1 1 2-2l2 2ZM12 9h4a2 2 0 1 0-2-2l-2 2Z"/></svg>';
+a.dumbbell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M7 6v12M17 6v12M21 9v6M7 12h10"/></svg>';
+a.football='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 7 3 2-1 4h-4l-1-4 3-2ZM8 4l1 5M16 4l-1 5M5 15l5-2M19 15l-5-2M9 20l2-7M15 20l-2-7"/></svg>';
+a.music='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+a.film='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>';
+a.travel='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 4 9-4-9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 12v9"/></svg>';
+a.suitcase='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>';
+a.map='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/></svg>';
+a.leaf='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 4 4 8 4 15a5 5 0 0 0 5 5c7 0 11-6 11-16Z"/><path d="M4 20c3-5 7-8 12-11"/></svg>';
+a.tree='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13M7 17h10M12 2 5 12h14L12 2ZM7 12l-3 5h16l-3-5"/></svg>';
+a.sun='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+a.umbrella='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0H3ZM12 12v7a2 2 0 0 0 4 0"/></svg>';
+a.key='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2 2M18 5l2 2"/></svg>';
+a.lock='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>';
+a.cleaning='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 8-8M10 6l8 8M14 4l6 6M3 21h7M5 3l3 3M4 7l4-4"/></svg>';
+a.water='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 7.2 7 12a7 7 0 0 1-14 0c0-4.8 7-12 7-12Z"/><path d="M9 16a3 3 0 0 0 3 2"/></svg>';
+a.internet='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
+a.donation='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10Z"/><path d="M12 9v6M9 12h6"/></svg>';
+a.tax='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M8 8h8M8 12h3M14 12h2M8 16h8"/></svg>';
 return a[name]||a.info}
 function debtDirectionOf(debt){return debt&&debt.direction==='payable'?'payable':'receivable'}
 function showDebtRecordModal(debtId){
