@@ -72,6 +72,24 @@ function getCategoryIconKey(name){
   let h=0; for(let i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
   return FALLBACK_ICONS[h%FALLBACK_ICONS.length];
 }
+function suggestCategoryIcon(name){
+ const raw=String(name||'').trim();
+ if(!raw)return null;
+ const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ const n=norm(raw);
+ const aliases={
+  elektrik:'lightbulb',elektrik faturasi:'lightbulb',su:'droplet',su faturasi:'droplet',dogalgaz:'flame',gaz:'flame',internet:'internet',wifi:'wifi',telefon:'phone',telefon faturasi:'phone',
+  kira:'home',konut:'home',ev:'home',apartman:'apartment',market:'market',alisveris:'shopping',gida:'food',yemek:'food',restoran:'food',kahve:'coffee',akaryakit:'fuel',yakit:'fuel',benzin:'fuel',mazot:'fuel',motor:'motorcycle',motosiklet:'motorcycle',ulasim:'transport',taksi:'car',otobus:'bus',ucak:'plane',
+  maas:'banknoteUp',prim:'award',bonus:'award',ek gelir:'handCoins',freelance:'briefcaseBusiness',yatirim:'chartLine',temettu:'coins',faiz:'banknoteUp',komisyon:'badgeLira',satis:'store',hediye:'gift',iade:'receipt',kurye:'motorcycle'
+ };
+ if(aliases[n])return aliases[n];
+ const exact=Object.keys(CATEGORY_ICON_DEFAULTS).find(k=>norm(k)===n);
+ if(exact)return CATEGORY_ICON_DEFAULTS[exact];
+ const partial=Object.keys(aliases).find(k=>k.startsWith(n)||n.startsWith(k));
+ if(partial)return aliases[partial];
+ const mapped=Object.keys(CATEGORY_ICON_DEFAULTS).find(k=>norm(k).startsWith(n));
+ return mapped?CATEGORY_ICON_DEFAULTS[mapped]:null;
+}
 function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
 function icoIcon(k){return getCategoryIcon(k);} // legacy helper
 function save(){invalidateTransactionSortCache();try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();try{refreshSmartNotifications({persist:false})}catch(e){console.warn('Bildirim merkezi güncellenemedi:',e)}localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
@@ -1077,13 +1095,28 @@ function budget(){
  +' </div>';
 }
 function openEditCategoryModal(type,oldName){
+  ensureCategorySuggestionStyles();
   const iconKeys=CATEGORY_ICON_KEYS;
   let selectedIcon=getCategoryIconKey(oldName);
-  const html='<div class="settings-modal form-editor-overlay" id="editCatModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Kategoriyi düzenle</h3><p>İsim veya ikonu değiştir.</p></div></div><div class="goal-field"><label>Kategori adı</label><input id="editCatName" value="'+esc(oldName)+'" autocomplete="off"></div><div class="goal-field"><label>İkon</label><div class="icon-picker-grid" id="editIconGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="editCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="editCatSave">Kaydet</button></div></div></section></div>'
+  const html='<div class="settings-modal form-editor-overlay" id="editCatModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Kategoriyi düzenle</h3><p>İsim veya ikonu değiştir.</p></div></div><div class="goal-field"><label>Kategori adı</label><input id="editCatName" value="'+esc(oldName)+'" autocomplete="off"><small class="category-icon-suggestion" id="editIconSuggestion" aria-live="polite">Yazdıkça uygun ikon otomatik önerilir.</small></div><div class="goal-field"><label>İkon</label><div class="icon-picker-grid" id="editIconGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="editCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="editCatSave">Kaydet</button></div></div></section></div>'
   document.getElementById('editCatModal')?.remove();
   document.body.insertAdjacentHTML('beforeend',html);
   const modal=document.getElementById('editCatModal');
-  const grid=document.getElementById('editIconGrid');
+  const grid=document.getElementById('editIconGrid'),nameInput=document.getElementById('editCatName'),suggestion=document.getElementById('editIconSuggestion');
+  const applySuggestion=value=>{
+    const key=suggestCategoryIcon(value);
+    if(!key)return;
+    const btn=grid.querySelector('[data-icon="'+key+'"]');
+    if(!btn)return;
+    selectedIcon=key;
+    grid.querySelectorAll('.icon-pick-btn').forEach(b=>{b.classList.remove('active','suggested-match');b.setAttribute('aria-pressed','false');b.style.boxShadow='';b.style.transform=''});
+    btn.classList.add('active','suggested-match');btn.setAttribute('aria-pressed','true');
+    btn.style.boxShadow='0 0 0 2px var(--accent),0 0 22px rgba(124,92,255,.55)';
+    btn.style.transform='translateY(-3px)';
+    btn.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});
+    if(suggestion)suggestion.textContent='Önerilen ikon: '+key;
+  };
+  nameInput.addEventListener('input',()=>applySuggestion(nameInput.value));
   grid.querySelectorAll('.icon-pick-btn').forEach(btn=>{
     btn.onclick=()=>{selectedIcon=btn.dataset.icon;grid.querySelectorAll('.icon-pick-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');};
   });
@@ -1110,6 +1143,12 @@ function openEditCategoryModal(type,oldName){
   setTimeout(()=>{const inp=document.getElementById('editCatName');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}},50);
 }
 
+function ensureCategorySuggestionStyles(){
+ if(document.getElementById('categorySuggestionStyles'))return;
+ const style=document.createElement('style');style.id='categorySuggestionStyles';
+ style.textContent='.category-icon-suggestion{display:block;margin-top:7px;font-size:11px;color:var(--muted,#999);min-height:16px}.icon-pick-btn.suggested-match{border-color:var(--accent,#8b5cf6)!important;background:rgba(124,92,255,.18)!important;z-index:2}';
+ document.head.appendChild(style);
+}
 function openCategoryActions(type,name){
  const html='<div class="settings-modal cat-action-modal" id="catActionModal"><div class="settings-modal-card cat-action-card"><div class="cat-action-heading"><span class="caticon">'+getCategoryIcon(name)+'</span><div><b>'+esc(name)+'</b><small>'+(type==='income'?'Gelir':'Gider')+' kategorisi</small></div></div><button type="button" class="cat-menu-option" id="catMenuEdit">'+sicon('edit')+'<span>Düzenle</span><i>›</i></button><button type="button" class="cat-menu-option danger" id="catMenuDelete">'+sicon('trash')+'<span>Sil</span><i>›</i></button><button type="button" class="modal-close" id="catMenuClose">Kapat</button></div></div>';
  document.getElementById('catActionModal')?.remove();document.body.insertAdjacentHTML('beforeend',html);
@@ -1181,14 +1220,29 @@ function confirmDeleteCategory(type,name){
   modal.onclick=e=>{if(e.target===modal)modal.remove();};
 }
 function openAddCategoryModal(type){
+  ensureCategorySuggestionStyles();
   const incomeIconPriority=['banknoteUp','handCoins','briefcaseBusiness','chartLine','walletCards','coins','award','housePlus','badgeLira','store','handshake','building','smartphoneNfc','arrowUpCircle','gift','receipt','motorcycle','bank','wallet','piggyBank'];
   const iconKeys=type==='income'?[...incomeIconPriority,...CATEGORY_ICON_KEYS.filter(k=>!incomeIconPriority.includes(k))]:CATEGORY_ICON_KEYS;
   let selectedIcon=type==='income'?'banknoteUp':'tag',viewportHandler=null,closed=false;
-  const html='<div class="settings-modal form-editor-overlay category-editor-overlay" id="addCatModal"><section class="quick-add-sheet form-editor-sheet category-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="addCatTitle"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3 id="addCatTitle">'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field category-name-field"><label for="newCatName">Kategori adı</label><input id="newCatName" maxlength="40" placeholder="Örn: Kira" autocomplete="off" enterkeyhint="done"></div><div class="goal-field category-icon-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'" aria-label="'+k+'" aria-pressed="'+(k===selectedIcon?'true':'false')+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions category-editor-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></section></div>';
+  const html='<div class="settings-modal form-editor-overlay category-editor-overlay" id="addCatModal"><section class="quick-add-sheet form-editor-sheet category-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="addCatTitle"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3 id="addCatTitle">'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field category-name-field"><label for="newCatName">Kategori adı</label><input id="newCatName" maxlength="40" placeholder="Örn: Elektrik, kira, yakıt" autocomplete="off" enterkeyhint="done"><small class="category-icon-suggestion" id="newIconSuggestion" aria-live="polite">Kategori adını yaz; uygun ikon otomatik öne çıksın.</small></div><div class="goal-field category-icon-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'" aria-label="'+k+'" aria-pressed="'+(k===selectedIcon?'true':'false')+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions category-editor-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></section></div>';
   document.getElementById('addCatModal')?.remove();
   document.body.insertAdjacentHTML('beforeend',html);
   const modal=document.getElementById('addCatModal'),sheet=modal.querySelector('.category-editor-sheet');
-  const grid=document.getElementById('iconPickerGrid'),input=document.getElementById('newCatName');
+  const grid=document.getElementById('iconPickerGrid'),input=document.getElementById('newCatName'),suggestion=document.getElementById('newIconSuggestion');
+  const applySuggestion=value=>{
+    const key=suggestCategoryIcon(value);
+    if(!key)return;
+    const btn=grid.querySelector('[data-icon="'+key+'"]');
+    if(!btn)return;
+    selectedIcon=key;
+    grid.querySelectorAll('.icon-pick-btn').forEach(b=>{b.classList.remove('active','suggested-match');b.setAttribute('aria-pressed','false');b.style.boxShadow='';b.style.transform=''});
+    btn.classList.add('active','suggested-match');btn.setAttribute('aria-pressed','true');
+    btn.style.boxShadow='0 0 0 2px var(--accent),0 0 22px rgba(124,92,255,.55)';
+    btn.style.transform='translateY(-3px)';
+    btn.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});
+    if(suggestion)suggestion.textContent='Önerilen ikon: '+key;
+  };
+  input.addEventListener('input',()=>applySuggestion(input.value));
   const close=()=>{if(closed)return;closed=true;if(window.visualViewport&&viewportHandler){window.visualViewport.removeEventListener('resize',viewportHandler);window.visualViewport.removeEventListener('scroll',viewportHandler)}modal.remove()};
   const syncKeyboardLayout=()=>{
     const vv=window.visualViewport;
