@@ -2617,3 +2617,35 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
   .category-editor-sheet .icon-pick-btn{border-radius:11px!important}
   .category-editor-sheet .picker-title h3{font-size:16px!important}
 }
+
+
+/* Category editor: expand the bottom sheet upward to use the empty upper area */
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet{
+  height:calc(var(--category-viewport-height,100dvh) - 24px)!important;
+  max-height:calc(var(--category-viewport-height,100dvh) - 24px)!important;
+  min-height:0!important;
+  flex:0 1 auto!important;
+}
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet .add-cat-card{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  height:100%!important;
+  max-height:100%!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet .category-icon-field{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet .icon-picker-grid{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  align-content:start!important;
+}
+.category-editor-overlay.keyboard-open .category-editor-sheet{
+  height:auto!important;
+}
