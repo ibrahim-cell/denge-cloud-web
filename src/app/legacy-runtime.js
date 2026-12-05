@@ -2016,7 +2016,7 @@ function cloudSettings(){
  const retryHint=prefs.autoSync!==false
   ?(en?'3 attempts · pauses if all fail':'3 deneme · başarısızsa duraklatılır')
   :(en?'Automatic sync off · manual sync only':'Otomatik kapalı · manuel eşitleme');
- const minutes=value=>en?value+' min':value+' dakika';
+ const minutes=value=>en?value+' min':value+' dk';
  return '<section class="cloud-panel" id="cloudPanel">'
   +'<div class="cloud-panel-head"><div class="cloud-panel-title"><span>'+sicon('cloud')+'</span><b>Denge Cloud</b></div><span class="cloud-state '+cls+'" id="cloudStatePill">'+esc(label)+'</span></div>'
   +'<p id="cloudMessage">'+esc(s.message||'Telefon ve bilgisayarındaki kayıtları ortak hesapta eşitle.')+'</p>'
