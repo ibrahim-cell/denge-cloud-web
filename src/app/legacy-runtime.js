@@ -10,9 +10,9 @@ const recommendedCategoryDefaults={
  income:['Kurye Geliri','Bahşiş','Prim & Bonus','Kira Geliri','Satış Geliri','Hizmet Geliri','Faiz Geliri','Temettü','İade / Geri Ödeme'],
  expense:['Yakıt','Motor Bakımı','Kurye Ekipmanı','Otopark & Geçiş','Kira','Ev & Yaşam','Telefon & İnternet','Giyim','Kişisel Bakım','Sigorta','Vergi & Harç','Abonelik','Eğitim','Seyahat','Hediye & Bağış']
 };
-const categoryKey=value=>String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+const categoryKey=value=>String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
 const categoryAliases={
- 'yakıt':['akaryakit','yakit'],
+ 'yakit':['akaryakit','yakit'],
  'motor bakimi':['arac bakimi','motor bakimi'],
  'telefon internet':['telefon','internet','telefon internet'],
  'otopark gecis':['otopark','kopru otoyol','otopark gecis'],
