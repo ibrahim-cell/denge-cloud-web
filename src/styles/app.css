@@ -2663,3 +2663,67 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .category-editor-overlay.keyboard-open .category-editor-sheet{
   height:auto!important;
 }
+
+
+/* Keyboard-open category editor: never compress icons; scroll the whole sheet */
+.category-editor-overlay.keyboard-open{
+  position:fixed!important;
+  inset:0!important;
+  height:var(--category-viewport-height,100dvh)!important;
+  max-height:var(--category-viewport-height,100dvh)!important;
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  padding:8px 12px 12px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+.category-editor-overlay.keyboard-open .category-editor-sheet{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:min(calc(100vw - 24px),620px)!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0 auto!important;
+  overflow:visible!important;
+  transform:none!important;
+  animation:none!important;
+}
+.category-editor-overlay.keyboard-open .category-editor-sheet .add-cat-card{
+  display:flex!important;
+  flex-direction:column!important;
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.category-editor-overlay.keyboard-open .category-icon-field{
+  display:block!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+}
+.category-editor-overlay.keyboard-open .icon-picker-grid{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-rows:auto!important;
+  gap:7px!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  align-content:start!important;
+}
+.category-editor-overlay.keyboard-open .icon-pick-btn{
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  aspect-ratio:1/1!important;
+  padding:7px!important;
+  flex-shrink:0!important;
+}
