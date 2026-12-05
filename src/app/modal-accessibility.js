@@ -31,13 +31,41 @@ const modalStack = [];
 const MODAL_LAYER_BASE = 10000;
 const MODAL_LAYER_STEP = 40;
 const originalInert = new WeakMap();
+const inertedElements = new Set();
 let titleSequence = 0;
 let originalBodyOverflow = null;
 
 function isModalRoot(element) {
   if (!(element instanceof Element) || !element.matches(MODAL_ROOT_SELECTOR)) return false;
-  // A nested dialog section must never become a competing overlay root.
   return !element.parentElement?.closest(MODAL_ROOT_SELECTOR);
+}
+
+function setInert(element, inert) {
+  if (!originalInert.has(element)) {
+    originalInert.set(element, element.inert);
+    inertedElements.add(element);
+  }
+  element.inert = inert;
+}
+
+function restoreInert() {
+  inertedElements.forEach(element => {
+    if (element.isConnected && originalInert.has(element)) {
+      element.inert = originalInert.get(element);
+    }
+    originalInert.delete(element);
+  });
+  inertedElements.clear();
+}
+
+function isolatePathToModal(container, modal) {
+  const pathChild = Array.from(container.children).find(child =>
+    child === modal || child.contains(modal)
+  );
+  Array.from(container.children).forEach(child => {
+    if (child !== pathChild) setInert(child, true);
+  });
+  if (pathChild && pathChild !== modal) isolatePathToModal(pathChild, modal);
 }
 
 function syncBackgroundInteraction() {
@@ -46,21 +74,11 @@ function syncBackgroundInteraction() {
     originalBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
   }
-  Array.from(document.body.children).forEach(child => {
-    if (!originalInert.has(child)) originalInert.set(child, child.inert);
-    child.inert = !!top && child !== top;
-  });
-  if (!top) {
-    Array.from(document.body.children).forEach(child => {
-      if (originalInert.has(child)) {
-        child.inert = originalInert.get(child);
-        originalInert.delete(child);
-      }
-    });
-    if (originalBodyOverflow !== null) {
-      document.body.style.overflow = originalBodyOverflow;
-      originalBodyOverflow = null;
-    }
+  restoreInert();
+  if (top && top.isConnected) isolatePathToModal(document.body, top);
+  if (!top && originalBodyOverflow !== null) {
+    document.body.style.overflow = originalBodyOverflow;
+    originalBodyOverflow = null;
   }
 }
 
