@@ -2782,7 +2782,7 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
   display:grid!important;
   grid-template-columns:repeat(6,minmax(0,1fr))!important;
   grid-auto-flow:row!important;
-  grid-auto-rows:72px!important;
+  grid-auto-rows:64px!important;
   align-items:stretch!important;
   align-content:start!important;
   gap:7px!important;
@@ -2798,8 +2798,8 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
   place-items:center!important;
   box-sizing:border-box!important;
   width:100%!important;
-  height:72px!important;
-  min-height:72px!important;
+  height:64px!important;
+  min-height:64px!important;
   max-height:none!important;
   aspect-ratio:auto!important;
   flex:none!important;
