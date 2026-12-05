@@ -8,10 +8,20 @@ export function mountAccessibleModal(markup) {
   return modal;
 }
 
-const MODAL_SELECTOR = '.settings-modal, .cal-modal, .profile-photo-modal, .photo-crop-modal, .cloud-auth-overlay, [role="dialog"][aria-modal="true"]';
+const MODAL_SELECTOR = '.settings-modal, .cal-modal, .profile-photo-modal, .photo-crop-modal, .cloud-auth-overlay, .alert-card-wrap, .tx-detail-modal, .export-modal-overlay, [role="dialog"][aria-modal="true"]';
 const FOCUSABLE_SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const modalStack = [];
+const MODAL_LAYER_BASE = 10000;
+const MODAL_LAYER_STEP = 20;
 let titleSequence = 0;
+
+function syncModalLayers() {
+  modalStack.forEach((entry, index) => {
+    if (!entry.modal.isConnected) return;
+    // Inline !important overrides legacy per-modal z-index rules.
+    entry.modal.style.setProperty('z-index', String(MODAL_LAYER_BASE + index * MODAL_LAYER_STEP), 'important');
+  });
+}
 
 function isVisible(element) {
   return !!element && element.isConnected && !element.hidden
@@ -36,6 +46,7 @@ function prepareModal(modal) {
   if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   modalStack.push({ modal, previous });
+  syncModalLayers();
   requestAnimationFrame(() => {
     if (!isVisible(modal)) return;
     const first = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).find(isVisible);
@@ -59,6 +70,7 @@ function removeNode(node) {
     const index = modalStack.indexOf(entry);
     if (index >= 0) modalStack.splice(index, 1);
   }
+  syncModalLayers();
   const restore = removed[removed.length - 1].previous;
   if (restore && restore.isConnected) requestAnimationFrame(() => restore.focus({ preventScroll: true }));
 }
