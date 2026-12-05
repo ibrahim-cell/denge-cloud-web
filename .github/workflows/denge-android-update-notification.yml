@@ -1,107 +1,101 @@
-name: Denge Android update notification
+name: Denge production release announcement
 
 on:
-  release:
-    types: [published]
-  push:
-    branches: [main]
-    paths:
-      - .github/denge-release-notify/*.json
-      - .github/denge-release-notify/bottom-sheets-2026-12-04
-  workflow_dispatch:
-    inputs:
-      release_id:
-        description: Unique release ID (for example denge-1.3.2)
-        required: true
-        type: string
-      title:
-        description: Notification title
-        required: true
-        type: string
-      body:
-        description: Short notification message
-        required: true
-        type: string
-      url:
-        description: Internal Denge path to open
-        required: false
-        default: /
-        type: string
+  repository_dispatch:
+    types:
+      - vercel.deployment.success
 
 permissions:
   contents: read
 
 jobs:
-  notify:
+  announce:
+    if: >
+      github.event.client_payload.environment == 'production' &&
+      github.event.client_payload.project.id == 'prj_UWGcu75DgBIri7HDstwTCKgoRZJm' &&
+      github.event.client_payload.state.type == 'success'
     environment: DENGE_RELEASE_ADMIN_TOKEN
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.release != null && github.event.release.prerelease == false && github.event.release.draft == false)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release metadata
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check out the exact production commit
+        uses: actions/checkout@11bd71901bbe5b1638b159d951e03b2a7c9d2d7c # v4.2.2
         with:
+          ref: ${{ github.event.client_payload.git.sha }}
           persist-credentials: false
 
-      - name: Prepare release notification
-        id: payload
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_ID: ${{ github.event.release.tag_name }}
-          RELEASE_TITLE: ${{ github.event.release.name }}
-          RELEASE_BODY: ${{ github.event.release.body }}
-          INPUT_RELEASE_ID: ${{ inputs.release_id }}
-          INPUT_TITLE: ${{ inputs.title }}
-          INPUT_BODY: ${{ inputs.body }}
-          INPUT_URL: ${{ inputs.url }}
-          PUSH_COMMITS: ${{ toJson(github.event.commits) }}
+      - name: Read important release metadata
+        id: release
+        shell: bash
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            release_id="$INPUT_RELEASE_ID"
-            title="$INPUT_TITLE"
-            body="$INPUT_BODY"
-            path="${INPUT_URL:-/}"
-          elif [ "$EVENT_NAME" = "push" ]; then
-            json_file="$(printf '%s' "$PUSH_COMMITS" | jq -r '.[] | (.added[]?, .modified[]?) | select(startswith(".github/denge-release-notify/") and endswith(".json"))' | tail -n 1)"
-            if [ -n "$json_file" ]; then
-              metadata="$(git show "HEAD:$json_file")"
-              release_id="$(printf '%s' "$metadata" | jq -r '.release_id // empty')"
-              title="$(printf '%s' "$metadata" | jq -r '.title // empty')"
-              body="$(printf '%s' "$metadata" | jq -r '.body // empty')"
-              path="$(printf '%s' "$metadata" | jq -r '.url // "/"')"
-              if [ -z "$release_id" ]; then release_id="$(basename "$json_file" .json)"; fi
-              test -n "$title"
-              test -n "$body"
-            else
-              release_id="denge-bottom-sheets-2026-12-04"
-              title="Denge güncellendi"
-              body="Bekleyen işlemler, düzenli ödemeler ve hatırlatma formlarının tasarımı yenilendi. Artık formlar mobilde daha kolay kullanılabilen alttan açılır pencerelerle sunuluyor."
-              path="/"
-            fi
-          else
-            release_id="$RELEASE_ID"
-            title="${RELEASE_TITLE:-Denge güncellendi}"
-            body="$RELEASE_BODY"
-            path="/"
+          set -euo pipefail
+          file=".github/denge-release.json"
+          if [ ! -f "$file" ]; then
+            echo "notify=false" >> "$GITHUB_OUTPUT"
+            echo "No release metadata is present in this production commit."
+            exit 0
           fi
-          BODY_TEXT="$(printf '%s' "$body" | tr '\n' ' ' | cut -c1-240)"
-          TITLE_TEXT="$(printf '%s' "$title" | cut -c1-80)"
-          printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
-          printf 'title=%s\n' "$TITLE_TEXT" >> "$GITHUB_OUTPUT"
-          printf 'body=%s\n' "${BODY_TEXT:-Denge’ye yeni özellikler ve iyileştirmeler eklendi.}" >> "$GITHUB_OUTPUT"
-          printf 'url=%s\n' "$path" >> "$GITHUB_OUTPUT"
 
-      - name: Send FCM notification once for this release
+          notify="$(jq -r '.notify // false' "$file")"
+          importance="$(jq -r '.importance // ""' "$file")"
+          if [ "$notify" != "true" ] || [ "$importance" != "important" ]; then
+            echo "notify=false" >> "$GITHUB_OUTPUT"
+            echo "This deployment is not marked as an important user-facing release."
+            exit 0
+          fi
+
+          release_id="$(jq -r '.release_id // ""' "$file")"
+          title="$(jq -r '.title // ""' "$file")"
+          body="$(jq -r '.body // ""' "$file")"
+          url="$(jq -r '.url // "/"' "$file")"
+
+          [[ "$release_id" =~ ^[A-Za-z0-9._:-]{5,100}$ ]]
+          test -n "$title"
+          test -n "$body"
+          [[ "$url" == /* && "$url" != //* && "$url" != *\\* ]]
+
+          {
+            echo "notify=true"
+            echo "release_id=$release_id"
+            echo "title=$(printf '%s' "$title" | cut -c1-80)"
+            echo "body=$(printf '%s' "$body" | tr '\n' ' ' | cut -c1-240)"
+            echo "url=$url"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify notification services
+        if: steps.release.outputs.notify == 'true'
         env:
           ADMIN_TOKEN: ${{ secrets.DENGE_RELEASE_ADMIN_TOKEN }}
-          RELEASE_ID: ${{ steps.payload.outputs.release_id }}
-          TITLE: ${{ steps.payload.outputs.title }}
-          MESSAGE_BODY: ${{ steps.payload.outputs.body }}
-          INTERNAL_URL: ${{ steps.payload.outputs.url }}
         run: |
+          set -euo pipefail
           test -n "$ADMIN_TOKEN"
-          jq -n --arg releaseId "$RELEASE_ID" --arg title "$TITLE" --arg body "$MESSAGE_BODY" --arg url "$INTERNAL_URL" '{releaseId:$releaseId,title:$title,body:$body,url:$url}' > payload.json
-          curl --fail-with-body --silent --show-error \
+          readiness="$(curl --fail-with-body --silent --show-error \
+            "https://denge-cloud.vercel.app/api/notifications/status")"
+          echo "$readiness" | jq '{webConfigured, pushConfigured, notificationCenter, androidPush}'
+          echo "$readiness" | jq -e '.webConfigured == true' >/dev/null
+          if [ "$(echo "$readiness" | jq -r '.pushConfigured')" != "true" ]; then
+            echo "::warning::Android push is not fully configured; the in-app announcement will still be published."
+          fi
+
+      - name: Publish the announcement once
+        if: steps.release.outputs.notify == 'true'
+        env:
+          ADMIN_TOKEN: ${{ secrets.DENGE_RELEASE_ADMIN_TOKEN }}
+          RELEASE_ID: ${{ steps.release.outputs.release_id }}
+          TITLE: ${{ steps.release.outputs.title }}
+          MESSAGE_BODY: ${{ steps.release.outputs.body }}
+          INTERNAL_URL: ${{ steps.release.outputs.url }}
+        run: |
+          set -euo pipefail
+          payload="$(jq -n \
+            --arg releaseId "$RELEASE_ID" \
+            --arg title "$TITLE" \
+            --arg body "$MESSAGE_BODY" \
+            --arg url "$INTERNAL_URL" \
+            '{releaseId:$releaseId,title:$title,body:$body,url:$url}')"
+          response="$(curl --fail-with-body --silent --show-error \
             -X POST "https://denge-cloud.vercel.app/api/notifications/send" \
             -H "Content-Type: application/json" \
             -H "x-denge-admin-token: $ADMIN_TOKEN" \
-            --data-binary @payload.json
+            --data-binary "$payload")"
+          echo "$response" | jq '{ok, duplicate, webPublished, releaseId, targetCount, sentCount, failedCount, pushStatus}'
+          echo "$response" | jq -e '(.ok == true) and ((.duplicate == true) or (.webPublished == true))' >/dev/null
