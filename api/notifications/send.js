@@ -3,6 +3,7 @@ import { createSign, timingSafeEqual } from 'node:crypto';
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://cwnydectkrthlcbvhdhh.supabase.co').replace(/\/$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const FCM_PROJECT_ID = process.env.FCM_PROJECT_ID || '';
+const FCM_SERVICE_ACCOUNT_JSON = process.env.FCM_SERVICE_ACCOUNT_JSON || '';
 
 function reply(res, status, payload) {
   res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -27,7 +28,7 @@ function safePath(value) {
 
 function isAdmin(req) {
   const expected = process.env.DENGE_RELEASE_ADMIN_TOKEN || '';
-  const provided = String(req.headers['x-denge-admin-token'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  const provided = String(req.headers['x-denge-admin-token'] || (req.headers.authorization || '').replace(/^Bearer\\s+/i, ''));
   if (!expected || !provided) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(provided);
@@ -36,7 +37,7 @@ function isAdmin(req) {
 
 async function getFcmAccessToken() {
   let account;
-  try { account = JSON.parse(process.env.FCM_SERVICE_ACCOUNT_JSON || '{}'); }
+  try { account = JSON.parse(FCM_SERVICE_ACCOUNT_JSON || '{}'); }
   catch (_) { throw new Error('FCM_SERVICE_ACCOUNT_JSON is not valid JSON'); }
   if (!account.client_email || !account.private_key) throw new Error('FCM service account is incomplete');
 
@@ -52,7 +53,7 @@ async function getFcmAccessToken() {
   const signer = createSign('RSA-SHA256');
   signer.update(unsigned);
   signer.end();
-  const assertion = unsigned + '.' + signer.sign(String(account.private_key).replace(/\\n/g, '\n'), 'base64url');
+  const assertion = unsigned + '.' + signer.sign(String(account.private_key).replace(/\\\\n/g, '\n'), 'base64url');
 
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -85,8 +86,7 @@ async function updateRelease(releaseId, values) {
 }
 
 async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url) {
-  const projectId = FCM_PROJECT_ID;
-  const response = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send', {
+  const response = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(FCM_PROJECT_ID) + '/messages:send', {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + accessToken,
@@ -120,9 +120,7 @@ async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url) 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { ok: false, error: 'method_not_allowed' });
   if (!isAdmin(req)) return reply(res, 401, { ok: false, error: 'admin_authentication_required' });
-
-  const missing = ['SUPABASE_SERVICE_ROLE_KEY', 'DENGE_RELEASE_ADMIN_TOKEN', 'FCM_PROJECT_ID', 'FCM_SERVICE_ACCOUNT_JSON'].filter((key) => !process.env[key]);
-  if (missing.length) return reply(res, 503, { ok: false, error: 'server_not_configured', missing });
+  if (!SUPABASE_SERVICE_ROLE_KEY) return reply(res, 503, { ok: false, error: 'release_store_not_configured' });
 
   let body = req.body;
   if (typeof body === 'string') {
@@ -141,33 +139,32 @@ export default async function handler(req, res) {
   let releaseClaimed = false;
   let sentCount = 0;
   let failedCount = 0;
-  try {
-    const devicesResponse = await fetch(
-      SUPABASE_URL + '/rest/v1/denge_push_devices?select=id,fcm_token&platform=eq.android&limit=1000',
-      { headers: serviceHeaders(), signal: AbortSignal.timeout(12000) }
-    );
-    if (!devicesResponse.ok) throw new Error('Unable to load registered Android devices');
-    const devices = await devicesResponse.json();
-    if (!Array.isArray(devices) || devices.length === 0) {
-      return reply(res, 409, { ok: false, error: 'no_registered_android_devices' });
-    }
+  let targetCount = 0;
+  let pushStatus = 'not_configured';
 
+  try {
+    // Claim the release before attempting FCM. The same persisted record feeds
+    // the in-app announcement center, even when no Android device is registered.
     const priorResponse = await fetch(
-      SUPABASE_URL + '/rest/v1/denge_push_releases?release_id=eq.' + encodeURIComponent(releaseId) + '&select=release_id,status,sent_count&limit=1',
+      SUPABASE_URL + '/rest/v1/denge_push_releases?release_id=eq.' + encodeURIComponent(releaseId) + '&select=release_id,status,sent_count,failed_count&limit=1',
       { headers: serviceHeaders(), signal: AbortSignal.timeout(10000) }
     );
     if (!priorResponse.ok) throw new Error('Unable to check duplicate release');
     const priorRows = await priorResponse.json();
     if (priorRows.length) {
       const previous = priorRows[0];
-      if (previous.status !== 'failed' || Number(previous.sent_count || 0) > 0 || body.retryFailed !== true) {
+      const retryable = body.retryFailed === true && previous.status === 'failed' && Number(previous.sent_count || 0) === 0;
+      if (!retryable) {
         return reply(res, 200, {
-          ok: true, duplicate: true, releaseId,
-          status: previous.status,
+          ok: true, duplicate: true, webPublished: previous.status === 'sent',
+          releaseId, status: previous.status,
           message: 'This release has already been processed; it will not be sent again.'
         });
       }
-      await updateRelease(releaseId, { status: 'sending', title, body: messageBody, deep_link: url, target_count: devices.length, failed_count: 0 });
+      await updateRelease(releaseId, {
+        status: 'sending', title, body: messageBody, deep_link: url,
+        failed_count: 0, target_count: 0
+      });
       releaseClaimed = true;
     } else {
       const claim = await fetch(SUPABASE_URL + '/rest/v1/denge_push_releases', {
@@ -175,7 +172,7 @@ export default async function handler(req, res) {
         headers: serviceHeaders({ Prefer: 'return=minimal' }),
         body: JSON.stringify({
           release_id: releaseId, title, body: messageBody, deep_link: url,
-          status: 'sending', target_count: devices.length, sent_count: 0, failed_count: 0
+          status: 'sending', target_count: 0, sent_count: 0, failed_count: 0
         }),
         signal: AbortSignal.timeout(10000)
       });
@@ -184,47 +181,81 @@ export default async function handler(req, res) {
       releaseClaimed = true;
     }
 
-    const accessToken = await getFcmAccessToken();
-    const invalidTokens = [];
-    for (const device of devices) {
-      const result = await sendToDevice(accessToken, device.fcm_token, title, messageBody, releaseId, url);
-      if (result.ok) sentCount += 1;
-      else {
-        failedCount += 1;
-        if (result.invalid) invalidTokens.push(device.fcm_token);
+    const missingPushConfig = ['FCM_PROJECT_ID', 'FCM_SERVICE_ACCOUNT_JSON'].filter((key) => !process.env[key]);
+    if (missingPushConfig.length) {
+      pushStatus = 'not_configured';
+    } else {
+      try {
+        const devicesResponse = await fetch(
+          SUPABASE_URL + '/rest/v1/denge_push_devices?select=id,fcm_token&platform=eq.android&limit=1000',
+          { headers: serviceHeaders(), signal: AbortSignal.timeout(12000) }
+        );
+        if (!devicesResponse.ok) throw new Error('Unable to load registered Android devices');
+        const devices = await devicesResponse.json();
+        targetCount = Array.isArray(devices) ? devices.length : 0;
+
+        if (!targetCount) {
+          pushStatus = 'no_devices';
+        } else {
+          const accessToken = await getFcmAccessToken();
+          const invalidTokens = [];
+          for (const device of devices) {
+            try {
+              const result = await sendToDevice(accessToken, device.fcm_token, title, messageBody, releaseId, url);
+              if (result.ok) sentCount += 1;
+              else {
+                failedCount += 1;
+                if (result.invalid) invalidTokens.push(device.fcm_token);
+              }
+            } catch (error) {
+              failedCount += 1;
+              console.warn('FCM device delivery failed:', error && error.message ? error.message : 'unknown');
+            }
+          }
+          if (invalidTokens.length) {
+            for (const token of invalidTokens) {
+              await fetch(SUPABASE_URL + '/rest/v1/denge_push_devices?fcm_token=eq.' + encodeURIComponent(token), {
+                method: 'DELETE', headers: serviceHeaders({ Prefer: 'return=minimal' }),
+                signal: AbortSignal.timeout(8000)
+              }).catch(() => {});
+            }
+          }
+          pushStatus = sentCount === targetCount ? 'sent' : sentCount > 0 ? 'partial' : 'failed';
+        }
+      } catch (error) {
+        pushStatus = 'error';
+        failedCount = Math.max(failedCount, targetCount || 0);
+        console.error('FCM delivery could not complete:', error && error.message ? error.message : 'unknown');
       }
     }
 
-    if (invalidTokens.length) {
-      for (const token of invalidTokens) {
-        await fetch(SUPABASE_URL + '/rest/v1/denge_push_devices?fcm_token=eq.' + encodeURIComponent(token), {
-          method: 'DELETE', headers: serviceHeaders({ Prefer: 'return=minimal' }),
-          signal: AbortSignal.timeout(8000)
-        }).catch(() => {});
-      }
-    }
+    // "sent" means the release is published to the in-app inbox. Push delivery
+    // is reported independently so web users still see the release if FCM is down.
     await updateRelease(releaseId, {
-      status: sentCount > 0 ? 'sent' : 'failed',
+      status: 'sent',
+      target_count: targetCount,
       sent_count: sentCount,
       failed_count: failedCount,
-      sent_at: sentCount > 0 ? new Date().toISOString() : null
+      sent_at: new Date().toISOString()
     });
     return reply(res, 200, {
-      ok: true, releaseId, targetCount: devices.length, sentCount, failedCount,
+      ok: true, webPublished: true, releaseId,
+      targetCount, sentCount, failedCount, pushStatus,
       duplicateProtection: 'release_id'
     });
   } catch (error) {
-    console.error('FCM release send failed:', error && error.message ? error.message : 'unknown');
+    console.error('Release publication failed:', error && error.message ? error.message : 'unknown');
     if (releaseClaimed) {
       try {
         await updateRelease(releaseId, {
-          status: sentCount > 0 ? 'sent' : 'failed',
+          status: 'failed',
           sent_count: sentCount,
           failed_count: Math.max(failedCount, 1),
-          sent_at: sentCount > 0 ? new Date().toISOString() : null
+          target_count: targetCount,
+          sent_at: null
         });
       } catch (_) {}
     }
-    return reply(res, 502, { ok: false, error: 'notification_dispatch_failed' });
+    return reply(res, 502, { ok: false, error: 'release_publication_failed' });
   }
 }
