@@ -3457,6 +3457,8 @@ if(window.DengeCloud&&typeof window.DengeCloud.init==='function'){
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./service-worker.js').then(reg=>reg.update()).catch(e=>console.warn('Çevrimdışı önbellek güncellenemedi:',e));}
 if(data.settings.security&&data.settings.pin){window.__pinBootDone=true;appLocked=true;setTimeout(()=>{window.__pinBootDone=false;showPinUnlock()},80)}
-setInterval(()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncReleaseNotifications()});
+window.addEventListener('online',()=>{releaseInboxLastSync=0;syncReleaseNotifications()});
+setInterval(()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}try{syncReleaseNotifications()}catch(_){}}},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{checkExpectedIncomeAlerts()}catch(_){}}const active=document.activeElement;const editingAddForm=page==='add'&&!!(active&&active.closest&&active.closest('.add-page')&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));if(document.visibilityState==='hidden'&&data.settings.security&&!editingAddForm){appLocked=true;setPinGateVisible(true)}if(document.visibilityState==='visible'&&data.settings.security&&appLocked&&!editingAddForm){setPinGateVisible(true);setTimeout(showPinUnlock,80)}});
 })();
