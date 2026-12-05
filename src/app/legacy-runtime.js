@@ -2345,7 +2345,7 @@ function updateCloudPanel(supplied){
  if(auth)auth.hidden=!!s.userId;if(sync)sync.hidden=!s.userId;if(out)out.hidden=!s.userId;if(options)options.hidden=!s.userId;
  if(toggle){toggle.classList.toggle('on',prefs.autoSync!==false);toggle.setAttribute('aria-checked',prefs.autoSync!==false?'true':'false')}
  if(retry){retry.value=String(prefs.retryMinutes||15);retry.disabled=prefs.autoSync===false}
- if(hint)hint.textContent=prefs.autoSync===false?(en?'Automatic sync is off. Pending changes stay on this device until you sync manually.':'Otomatik eşitleme kapalı. Bekleyen kayıtlar manuel eşitleme yapana kadar cihazda korunur.'): (en?'Up to 3 automatic retries. If all fail, retries pause until a new change or manual sync.':'En fazla 3 otomatik deneme yapılır. Hepsi başarısız olursa yeni değişiklik veya manuel eşitlemeye kadar duraklatılır.');
+ if(hint)hint.textContent=prefs.autoSync===false?(en?'Automatic off · manual sync only':'Otomatik kapalı · manuel eşitleme'):(en?'3 attempts · pauses if all fail':'3 deneme · başarısızsa duraklatılır');
  if(last)last.textContent=s.lastSyncAt?(en?'Last successful sync: ':'Son başarılı eşitleme: ')+new Date(s.lastSyncAt).toLocaleString(en?'en-US':'tr-TR'):'';
 }
 function showCloudAuthModal(initialMode='login'){
