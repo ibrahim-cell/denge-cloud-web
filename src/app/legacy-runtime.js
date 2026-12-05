@@ -1169,33 +1169,45 @@ function confirmDeleteCategory(type,name){
 }
 function openAddCategoryModal(type){
   const iconKeys=CATEGORY_ICON_KEYS;
-  let selectedIcon='tag';
-  const html='<div class="settings-modal form-editor-overlay" id="addCatModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3>'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field"><label>Kategori adı</label><input id="newCatName" placeholder="Örn: Kira" autocomplete="off"></div><div class="goal-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></section></div>'
+  let selectedIcon='tag',viewportHandler=null,closed=false;
+  const html='<div class="settings-modal form-editor-overlay category-editor-overlay" id="addCatModal"><section class="quick-add-sheet form-editor-sheet category-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="addCatTitle"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3 id="addCatTitle">'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field category-name-field"><label for="newCatName">Kategori adı</label><input id="newCatName" maxlength="40" placeholder="Örn: Kira" autocomplete="off" enterkeyhint="done"></div><div class="goal-field category-icon-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'" aria-label="'+k+'" aria-pressed="'+(k===selectedIcon?'true':'false')+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions category-editor-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></section></div>';
   document.getElementById('addCatModal')?.remove();
   document.body.insertAdjacentHTML('beforeend',html);
-  const modal=document.getElementById('addCatModal');
-  const grid=document.getElementById('iconPickerGrid');
+  const modal=document.getElementById('addCatModal'),sheet=modal.querySelector('.category-editor-sheet');
+  const grid=document.getElementById('iconPickerGrid'),input=document.getElementById('newCatName');
+  const close=()=>{if(closed)return;closed=true;if(window.visualViewport&&viewportHandler){window.visualViewport.removeEventListener('resize',viewportHandler);window.visualViewport.removeEventListener('scroll',viewportHandler)}modal.remove()};
+  const syncKeyboardLayout=()=>{
+    const vv=window.visualViewport;
+    const viewportHeight=vv&&vv.height?vv.height:window.innerHeight;
+    modal.style.setProperty('--category-viewport-height',Math.round(viewportHeight)+'px');
+    const keyboardOpen=!!(document.activeElement===input&&vv&&window.innerHeight-vv.height>100);
+    modal.classList.toggle('keyboard-open',keyboardOpen);
+    if(keyboardOpen)requestAnimationFrame(()=>input.scrollIntoView({block:'nearest',behavior:'smooth'}));
+  };
+  viewportHandler=syncKeyboardLayout;
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',viewportHandler);window.visualViewport.addEventListener('scroll',viewportHandler)}
+  input.addEventListener('focus',()=>{modal.classList.add('keyboard-open');syncKeyboardLayout()});
+  input.addEventListener('blur',()=>{setTimeout(()=>{if(!closed){modal.classList.remove('keyboard-open');syncKeyboardLayout()}},120)});
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}});
   grid.querySelectorAll('.icon-pick-btn').forEach(btn=>{
     btn.onclick=()=>{
       selectedIcon=btn.dataset.icon;
-      grid.querySelectorAll('.icon-pick-btn').forEach(b=>b.classList.remove('active'));
-      btn.classList.add('active');
+      grid.querySelectorAll('.icon-pick-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});
+      btn.classList.add('active');btn.setAttribute('aria-pressed','true');
     };
   });
-  document.getElementById('addCatCancel').onclick=()=>modal.remove();
+  document.getElementById('addCatCancel').onclick=close;
   document.getElementById('addCatSave').onclick=()=>{
-    const n=(document.getElementById('newCatName').value||'').trim();
-    if(!n){showAlertCard('Kategori adı girin.','Eksik bilgi','error');return;}
-    if(data.categories[type].includes(n)){showAlertCard('Bu kategori zaten var.','Kategori eklenemedi','error');return;}
+    const n=(input.value||'').trim();
+    if(!n){showAlertCard('Kategori adı girin.','Eksik bilgi','error');input.focus();return;}
+    if((data.categories[type]||[]).includes(n)){showAlertCard('Bu kategori zaten var.','Kategori eklenemedi','error');input.focus();return;}
     data.categories[type].unshift(n);
     data.categoryIcons=data.categoryIcons||{};
     data.categoryIcons[n]=selectedIcon;
-    save();
-    modal.remove();
-    render();
+    save();close();render();
   };
-  modal.onclick=e=>{if(e.target===modal)modal.remove();};
-  setTimeout(()=>{const inp=document.getElementById('newCatName');if(inp)inp.focus();},50);
+  modal.onclick=e=>{if(e.target===modal)close()};
+  syncKeyboardLayout();
 }
 function localDateISO(date=new Date()){
   const y=date.getFullYear();
