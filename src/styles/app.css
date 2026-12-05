@@ -2953,3 +2953,43 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
  .account-summary-grid>div{padding:8px 7px}
  .account-summary-grid b{font-size:10px}
 }
+
+
+/* One-time What's New guide */
+.whats-new-overlay{position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,9,20,.68);backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);animation:whatsNewFade .22s ease both}
+.whats-new-card{width:min(390px,100%);max-height:min(88dvh,720px);overflow-y:auto;padding:21px 19px 17px;border-radius:25px;background:linear-gradient(160deg,#fff 0%,#f8f7ff 100%);border:1px solid rgba(224,220,247,.9);box-shadow:0 24px 80px rgba(5,8,24,.3);color:#202438;text-align:center;animation:whatsNewRise .3s cubic-bezier(.2,.8,.2,1) both}
+.whats-new-kicker{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:#efedff;color:#7464df;font-size:9px;font-weight:900;letter-spacing:1px}
+.whats-new-kicker svg{width:13px;height:13px}
+.whats-new-art{height:102px;margin:13px auto 8px;position:relative;display:grid;place-items:center}
+.whats-new-art:before{content:"";position:absolute;width:88px;height:88px;border-radius:28px;background:linear-gradient(145deg,#e8e4ff,#dff8ef);transform:rotate(-8deg)}
+.whats-new-art-icon{position:relative;width:62px;height:62px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#7868ed,#4d9cdb);color:#fff;box-shadow:0 12px 25px rgba(100,89,220,.28)}
+.whats-new-art-icon svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.whats-new-art-dot{position:absolute;width:11px;height:11px;border-radius:50%;background:#52c99c;box-shadow:0 0 0 5px rgba(82,201,156,.13)}
+.whats-new-art-dot.dot-one{top:14px;right:calc(50% - 48px)}
+.whats-new-art-dot.dot-two{bottom:13px;left:calc(50% - 49px);width:8px;height:8px;background:#9c8cff}
+.whats-new-card h3{margin:5px 0 6px;font-size:21px;line-height:1.2;font-weight:900;letter-spacing:-.65px}
+.whats-new-card>p{max-width:290px;margin:0 auto 15px;color:#81879a;font-size:11px;line-height:1.5}
+.whats-new-points{display:grid;gap:7px;text-align:left}
+.whats-new-points>div{display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;column-gap:9px;align-items:center;padding:9px 10px;border:1px solid #eceaf5;border-radius:13px;background:rgba(255,255,255,.8)}
+.whats-new-points>div>span{grid-row:1/3;width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#f0edff;color:#7869e8}
+.whats-new-points>div>span svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.whats-new-points b{font-size:10px;line-height:1.25}
+.whats-new-points small{margin-top:2px;color:#8c92a3;font-size:9px;line-height:1.35}
+.whats-new-actions{display:grid;gap:7px;margin-top:15px}
+.whats-new-actions button{min-height:43px;border-radius:13px;font-size:11px;font-weight:850}
+.whats-new-primary{background:linear-gradient(100deg,#7666e8,#5e87e9);color:#fff;box-shadow:0 7px 16px rgba(105,99,224,.22)}
+.whats-new-dismiss{background:#f0f1f6;color:#747b8d}
+.whats-new-once{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:11px;color:#9a9eac;font-size:8px}
+.whats-new-once svg{width:12px;height:12px}
+@keyframes whatsNewFade{from{opacity:0}to{opacity:1}}
+@keyframes whatsNewRise{from{opacity:0;transform:translateY(13px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.dark .whats-new-card{background:linear-gradient(160deg,#1d2030 0%,#171a29 100%);border-color:#34374b;color:#f0f1fa}
+.dark .whats-new-kicker{background:#302b52;color:#c2b9ff}
+.dark .whats-new-art:before{background:linear-gradient(145deg,#302b52,#1d403b)}
+.dark .whats-new-card>p{color:#a7adbf}
+.dark .whats-new-points>div{background:#202335;border-color:#34374b}
+.dark .whats-new-points>div>span{background:#302b52;color:#c2b9ff}
+.dark .whats-new-points small{color:#a2a9bb}
+.dark .whats-new-dismiss{background:#303448;color:#c1c6d5}
+.dark .whats-new-once{color:#8f96aa}
+@media(max-width:390px){.whats-new-card{padding:17px 14px 14px;border-radius:22px}.whats-new-art{height:88px;margin:9px auto 5px}.whats-new-art:before{width:76px;height:76px}.whats-new-art-icon{width:55px;height:55px;border-radius:17px}.whats-new-card h3{font-size:19px}.whats-new-points>div{padding:8px 9px}}
