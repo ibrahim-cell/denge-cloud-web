@@ -1180,9 +1180,10 @@ function openAddCategoryModal(type){
     const vv=window.visualViewport;
     const viewportHeight=vv&&vv.height?vv.height:window.innerHeight;
     modal.style.setProperty('--category-viewport-height',Math.round(viewportHeight)+'px');
+    modal.style.setProperty('--category-viewport-offset-top',Math.round(vv&&Number.isFinite(vv.offsetTop)?vv.offsetTop:0)+'px');
     const keyboardOpen=!!(document.activeElement===input&&vv&&window.innerHeight-vv.height>100);
     modal.classList.toggle('keyboard-open',keyboardOpen);
-    if(keyboardOpen)requestAnimationFrame(()=>input.scrollIntoView({block:'nearest',behavior:'smooth'}));
+    if(keyboardOpen)requestAnimationFrame(()=>{input.scrollIntoView({block:'nearest',behavior:'instant'});});
   };
   viewportHandler=syncKeyboardLayout;
   if(window.visualViewport){window.visualViewport.addEventListener('resize',viewportHandler);window.visualViewport.addEventListener('scroll',viewportHandler)}
