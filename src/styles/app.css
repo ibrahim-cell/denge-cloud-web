@@ -2598,13 +2598,27 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .category-editor-overlay.keyboard-open .category-editor-sheet{
   max-height:min(calc(var(--category-viewport-height,100dvh) - 8px),560px)!important;
 }
+/* Keep icon tiles at their normal size while the keyboard is open.
+   The icon area scrolls independently; it must never collapse into a thin strip. */
 .category-editor-overlay.keyboard-open .icon-picker-grid{
   grid-template-columns:repeat(6,minmax(0,1fr))!important;
-  max-height:104px!important;
-  gap:5px!important;
+  max-height:208px!important;
+  min-height:0!important;
+  gap:7px!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
 }
-.category-editor-overlay.keyboard-open .icon-pick-btn{border-radius:10px!important;padding:5px!important}
-.category-editor-overlay.keyboard-open .icon-pick-btn svg{width:18px!important;height:18px!important}
+.category-editor-overlay.keyboard-open .icon-pick-btn{
+  min-height:0!important;
+  aspect-ratio:1/1!important;
+  height:auto!important;
+  padding:7px!important;
+  border-radius:14px!important;
+}
+.category-editor-overlay.keyboard-open .icon-pick-btn svg{
+  width:21px!important;
+  height:21px!important;
+}
 .category-editor-overlay.keyboard-open .category-editor-actions{padding-top:7px!important}
 @media(min-width:700px){
   .category-editor-overlay{align-items:center!important;padding:24px!important}
