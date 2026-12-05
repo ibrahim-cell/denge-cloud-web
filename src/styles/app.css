@@ -2443,3 +2443,24 @@ body:not(.dark) .profile-about-card{background:linear-gradient(135deg,#f2efff,#f
 .dark .denge-toast:before{background:#393254;color:#c5baff}
 .dark .denge-toast.error{background:rgba(57,34,46,.96);color:#ffeaf0;border-color:rgba(255,135,160,.25)}
 .dark .denge-toast.error:before{background:#633446;color:#ffc0ce}
+
+
+/* V12: theme-aware income/expense category picker */
+.picker-item-main{display:flex;align-items:center;gap:11px;min-width:0}
+.picker-item-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker-item-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#eeecff;color:#6758e8}
+.picker-item-icon svg{width:18px;height:18px;fill:none!important;stroke:currentColor!important;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.picker-kind-income .picker-modal-icon,.picker-kind-income .picker-item-icon{background:#e8f7ef;color:#168653}
+.picker-kind-income .picker-item.active{background:#eaf8f0;border-color:#35a875;color:#16774b}
+.picker-kind-income .picker-item.active .picker-check{background:#209765;color:#fff}
+.picker-kind-expense .picker-modal-icon,.picker-kind-expense .picker-item-icon{background:#fff0f1;color:#d84b5b}
+.picker-kind-expense .picker-item.active{background:#fff0f1;border-color:#e36a78;color:#bd3f50}
+.picker-kind-expense .picker-item.active .picker-check{background:#d94f60;color:#fff}
+.dark .picker-item-icon{background:#29253f;color:#aaa0ff}
+.dark .picker-kind-income .picker-modal-icon,.dark .picker-kind-income .picker-item-icon{background:#17372b;color:#68d6a6}
+.dark .picker-kind-income .picker-item.active{background:#1c3a2d;border-color:#32996c;color:#8ce0b8}
+.dark .picker-kind-income .picker-item.active .picker-check{background:#239b6b;color:#fff}
+.dark .picker-kind-expense .picker-modal-icon,.dark .picker-kind-expense .picker-item-icon{background:#3b2229;color:#ff9aa5}
+.dark .picker-kind-expense .picker-item.active{background:#40242b;border-color:#b95462;color:#ffabb4}
+.dark .picker-kind-expense .picker-item.active .picker-check{background:#c94e5d;color:#fff}
+.dark .picker-item-icon svg{stroke:currentColor!important;fill:none!important}
