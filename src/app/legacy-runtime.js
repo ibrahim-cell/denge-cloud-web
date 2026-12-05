@@ -1242,7 +1242,15 @@ function bindStyledSelects(root=document){
    if(!select||select.disabled)return;
    const options=Array.from(select.options).filter(option=>option.value!=='');
    const title=trigger.dataset.selectTitle||'Seçim yap',iconKey=trigger.dataset.selectIcon||'account';
-   const html='<div class="settings-modal picker-modal" id="styledSelectModal"><div class="settings-modal-card picker-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon(iconKey)+'</span><div><h3>'+esc(title)+'</h3><p>Bir seçim yap.</p></div></div><div class="picker-list">'+(options.length?options.map(option=>'<button type="button" class="picker-item '+(option.value===select.value?'active':'')+'" data-styled-value="'+esc(option.value)+'"><span>'+esc(option.textContent)+'</span><span class="picker-check">'+(option.value===select.value?'✓':'')+'</span></button>').join(''):'<div class="picker-empty">Seçilebilecek kayıt bulunamadı.</div>')+'</div><button type="button" class="modal-close" id="styledSelectClose">Kapat</button></div></div>';
+   const isCategory=/category|cat/i.test(select.id||'');
+   const activeKind=document.getElementById('incomeBtn')?.classList.contains('active')?'income':document.getElementById('expenseBtn')?.classList.contains('active')?'expense':'neutral';
+   const pickerKind=isCategory?' picker-kind-'+activeKind:'';
+   const itemMarkup=option=>{
+    const label=option.textContent;
+    const itemIcon=isCategory?getCategoryIcon(label):sicon(iconKey==='account'?'wallet':iconKey);
+    return '<button type="button" class="picker-item '+(option.value===select.value?'active':'')+'" data-styled-value="'+esc(option.value)+'"><span class="picker-item-main"><span class="picker-item-icon">'+itemIcon+'</span><span class="picker-item-label">'+esc(label)+'</span></span><span class="picker-check">'+(option.value===select.value?'✓':'')+'</span></button>';
+   };
+   const html='<div class="settings-modal picker-modal'+pickerKind+'" id="styledSelectModal"><div class="settings-modal-card picker-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon(isCategory?'category':iconKey)+'</span><div><h3>'+esc(title)+'</h3><p>Bir seçim yap.</p></div></div><div class="picker-list">'+(options.length?options.map(itemMarkup).join(''):'<div class="picker-empty">Seçilebilecek kayıt bulunamadı.</div>')+'</div><button type="button" class="modal-close" id="styledSelectClose">Kapat</button></div></div>';
    document.getElementById('styledSelectModal')?.remove();
    document.body.insertAdjacentHTML('beforeend',html);
    const modal=document.getElementById('styledSelectModal');
