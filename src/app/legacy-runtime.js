@@ -46,7 +46,19 @@ const CATEGORY_ICON_DEFAULTS={
 'Bakım':'tool','Yıkama':'carwash','Trafik cezası':'ticket','Kredi':'card','Banka':'bank',
 'Çamaşır':'home','Giyim':'shopping','Abonelik':'invoice','Eğitim':'invoice','Hediye':'heart',
 'Spor':'heart','Pet':'heart','Teknoloji':'monitor','Seyahat':'transport','Vergi':'invoice',
-'Prim':'wallet','Bonus':'trendUp','Kira Geliri':'home','Faiz':'chart','Komisyon':'currency'
+'Prim':'wallet','Bonus':'trendUp','Kira Geliri':'home','Faiz':'chart','Komisyon':'currency',
+'Elektrik':'lightbulb','Su':'droplet','Doğalgaz':'flame','İnternet':'internet','Telefon':'phone',
+'Ev Eşyası':'sofa','Mobilya':'sofa','Beyaz Eşya':'laundry','Temizlik':'cleaning','Ev Bakımı':'tool',
+'Akaryakıt':'fuel','Otopark':'parking','Araç Bakımı':'wrench','Motor Bakımı':'motorcycle','Toplu Taşıma':'bus',
+'Taksi':'car','Uçak':'plane','Tren':'train','Konaklama':'bed','Tatil':'travel',
+'Giyim':'shirt','Ayakkabı':'shoppingBag','Çocuk':'baby','Bebek':'baby','Veteriner':'paw','Evcil Hayvan':'paw',
+'Diş':'tooth','Hastane':'hospital','Spor':'dumbbell','Kitap':'book','Kırtasiye':'book','Okul':'graduation',
+'Ofis':'briefcase','Bilgisayar':'laptop','Elektronik':'monitor','Yazılım':'laptop','Müzik':'music','Sinema':'film',
+'Bağış':'donation','Vergi':'tax','Sigorta':'shield','Birikim':'piggyBank','Tasarruf':'piggyBank',
+'Nakit':'cash','Maaş':'banknote','Prim':'banknote','İade':'receipt','Satış':'shoppingCart',
+'Kira Geliri':'home','Danışmanlık':'briefcase','Ek İş':'briefcase','Kripto':'bitcoin','Döviz':'currency',
+'Temettü':'coins','Yatırım Getirisi':'investment','Faiz Geliri':'percent','Hediye':'gift','Bayram':'gift',
+'Doğum Günü':'cake','Düğün':'gift','Kişisel Bakım':'health','Kuaför':'scissors'
 };
 const CATEGORY_ICON_KEYS=['home','apartment','bed','sofa','lightbulb','droplet','plug','wifi','phone','shoppingCart','market','shopping','shoppingBag','package','shirt','laundry','food','pizza','coffee','cake','transport','car','motorcycle','bike','bus','train','plane','fuel','parking','carwash','tool','hammer','wrench','briefcase','bank','wallet','card','cash','coins','piggyBank','banknote','receipt','invoice','percent','currency','bitcoin','chart','chartPie','calculator','trendUp','investment','tag','edit','bell','monitor','laptop','printer','phone','book','graduation','baby','health','pharmacy','hospital','tooth','paw','gift','heart','dumbbell','football','music','film','game','ticket','travel','suitcase','map','leaf','tree','sun','umbrella','shield','key','lock','cleaning','water','internet','donation','tax','dots'];
 const FALLBACK_ICONS=['tag','home','shopping','food','transport','game','health','wallet','chart','coffee','card','bank','invoice','tool','heart','currency'];
