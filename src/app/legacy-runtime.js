@@ -1103,11 +1103,14 @@ function openEditCategoryModal(type,oldName){
   document.body.insertAdjacentHTML('beforeend',html);
   const modal=document.getElementById('editCatModal');
   const grid=document.getElementById('editIconGrid'),nameInput=document.getElementById('editCatName'),suggestion=document.getElementById('editIconSuggestion');
+  const originalIconOrder=Array.from(grid.querySelectorAll('.icon-pick-btn'));
+  const restoreIconOrder=()=>originalIconOrder.forEach(btn=>grid.appendChild(btn));
   const applySuggestion=value=>{
     const key=suggestCategoryIcon(value);
-    if(!key)return;
+    if(!key){restoreIconOrder();if(suggestion)suggestion.textContent='Uygun ikon için kategori adını yaz.';return;}
     const btn=grid.querySelector('[data-icon="'+key+'"]');
     if(!btn)return;
+    grid.prepend(btn);
     selectedIcon=key;
     grid.querySelectorAll('.icon-pick-btn').forEach(b=>{b.classList.remove('active','suggested-match');b.setAttribute('aria-pressed','false');b.style.boxShadow='';b.style.transform=''});
     btn.classList.add('active','suggested-match');btn.setAttribute('aria-pressed','true');
@@ -1229,11 +1232,14 @@ function openAddCategoryModal(type){
   document.body.insertAdjacentHTML('beforeend',html);
   const modal=document.getElementById('addCatModal'),sheet=modal.querySelector('.category-editor-sheet');
   const grid=document.getElementById('iconPickerGrid'),input=document.getElementById('newCatName'),suggestion=document.getElementById('newIconSuggestion');
+  const originalIconOrder=Array.from(grid.querySelectorAll('.icon-pick-btn'));
+  const restoreIconOrder=()=>originalIconOrder.forEach(btn=>grid.appendChild(btn));
   const applySuggestion=value=>{
     const key=suggestCategoryIcon(value);
-    if(!key)return;
+    if(!key){restoreIconOrder();if(suggestion)suggestion.textContent='Uygun ikon için kategori adını yaz.';return;}
     const btn=grid.querySelector('[data-icon="'+key+'"]');
     if(!btn)return;
+    grid.prepend(btn);
     selectedIcon=key;
     grid.querySelectorAll('.icon-pick-btn').forEach(b=>{b.classList.remove('active','suggested-match');b.setAttribute('aria-pressed','false');b.style.boxShadow='';b.style.transform=''});
     btn.classList.add('active','suggested-match');btn.setAttribute('aria-pressed','true');
