@@ -1090,6 +1090,18 @@ function accounts(){
  +'<div class="accounts" id="accountsList">'+(cards||'<div class="account-empty">Henüz hesap yok. Yeni hesap ekleyerek başlayabilirsin.</div>')+'</div>'
  +'<button type="button" class="account-info-trigger" id="accountInfoTrigger">'+sicon('info')+' Hesap ve kredi kartı bakiyesi nasıl hesaplanır?</button>';
 }
+function showWhatsNewAccounts(){
+ const key='denge-whats-new-accounts-v1';
+ try{if(localStorage.getItem(key)==='1'||appLocked)return}catch(_){return}
+ if(document.getElementById('whatsNewAccountsModal')||document.getElementById('pinLockModal')||document.getElementById('cloudAuthModal'))return;
+ const html='<div class="settings-modal whats-new-overlay" id="whatsNewAccountsModal"><section class="settings-modal-card whats-new-card" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle"><div class="whats-new-kicker"><span>'+sicon('sparkles')+'</span> DENGE’DE YENİ</div><div class="whats-new-art"><span class="whats-new-art-icon">'+sicon('wallet')+'</span><span class="whats-new-art-dot dot-one"></span><span class="whats-new-art-dot dot-two"></span></div><h3 id="whatsNewTitle">Hesaplar sayfası yenilendi</h3><p>Varlıklarını ve borçlarını artık daha kolay takip edebilirsin.</p><div class="whats-new-points"><div><span>'+sicon('chart-no-axes-combined')+'</span><b>Net varlık özeti</b><small>Varlık ve borçlarını tek bakışta gör.</small></div><div><span>'+sicon('credit-card')+'</span><b>Kart detayları</b><small>Kart borcu ve kullanılabilir limiti ayrı incele.</small></div><div><span>'+sicon('sliders-horizontal')+'</span><b>Kolay hesap yönetimi</b><small>Hesaplarını düzenle, sil ve sırala.</small></div></div><div class="whats-new-actions"><button type="button" class="whats-new-primary" id="whatsNewExplore">Hesapları keşfet</button><button type="button" class="whats-new-dismiss" id="whatsNewDismiss">Anladım</button></div><small class="whats-new-once">'+sicon('check-circle')+' Bu bilgilendirme yalnızca bir kez gösterilir.</small></section></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('whatsNewAccountsModal');
+ const finish=()=>{try{localStorage.setItem(key,'1')}catch(_){}modal.remove()};
+ modal.querySelector('#whatsNewDismiss').onclick=finish;
+ modal.querySelector('#whatsNewExplore').onclick=()=>{finish();page='accounts';render()};
+ modal.onclick=e=>{if(e.target===modal)finish()};
+}
 function showAccountInfoModal(){
  const html='<div class="settings-modal account-modal-overlay" id="accountInfoModal"><section class="settings-modal-card account-info-card" role="dialog" aria-modal="true"><div class="account-info-title">'+sicon('info')+'<h3>Hesap bakiyeleri</h3></div><p><b>Toplam varlık:</b> Nakit, banka, birikim, yatırım ve diğer pozitif hesap bakiyelerinin toplamıdır.</p><p><b>Kredi kartı:</b> Kullanılmayan kart limiti varlık sayılmaz. Kart borcu, toplam limitten kullanılabilir limit çıkarılarak hesaplanır ve net varlıktan düşülür.</p><p><b>Diğer borç:</b> Negatif hesap bakiyeleri borç olarak değerlendirilir.</p><p><b>Çifte gider önleme:</b> Daha önce gider kaydedilmiş kart alışverişinin kart borcu ödemesi ayrıca gider sayılmaz; ödeme hesaplar arasında transfer olarak kaydedilmelidir.</p><button type="button" class="account-action-cancel" id="accountInfoClose">Anladım</button></section></div>';
  const modal=mountAccessibleModal(html);modal.querySelector('#accountInfoClose').onclick=()=>modal.remove();modal.onclick=e=>{if(e.target===modal)modal.remove()};
@@ -3493,7 +3505,7 @@ function showPinUnlock(){
  document.body.insertAdjacentHTML('beforeend',html);
  const modal=document.getElementById('pinLockModal'),i=document.getElementById('unlockPin'),err=document.getElementById('unlockErr'),entry=document.getElementById('pinEntry');
  const revealPin=()=>{entry.hidden=false;document.getElementById('showPinEntry').hidden=true;if(i)i.focus()};
- const unlock=async()=>{const ok=await verifyPin(i.value);if(ok){appLocked=false;setPinGateVisible(false);modal.remove();if(window.__dengeMaybeShowCloudAuth)setTimeout(window.__dengeMaybeShowCloudAuth,120)}else{err.textContent='PIN yanlış. Tekrar deneyin.';i.value='';i.focus()}};
+ const unlock=async()=>{const ok=await verifyPin(i.value);if(ok){appLocked=false;setPinGateVisible(false);modal.remove();if(window.__dengeMaybeShowCloudAuth)setTimeout(window.__dengeMaybeShowCloudAuth,120);setTimeout(showWhatsNewAccounts,650)}else{err.textContent='PIN yanlış. Tekrar deneyin.';i.value='';i.focus()}};
  document.getElementById('unlockBtn').onclick=unlock;
  document.getElementById('showPinEntry').onclick=revealPin;
  i.onkeydown=e=>{if(e.key==='Enter')unlock()};
@@ -3649,6 +3661,8 @@ function showCurrency(){const options=['TRY','USD','EUR','GBP'];const labels={TR
 
 if(data.settings.security&&data.settings.pin){appLocked=true;window.__pinBootDone=true;setPinGateVisible(true)}
 render();
+// Show the latest feature guide once per installation; defer when the PIN gate is active.
+if(!appLocked)setTimeout(showWhatsNewAccounts,1100);
 // Restore the native alarm timeline from persisted local data at every Android launch.
 // This is important after reinstall/update, permission return, or a device restart.
 try{syncNativeFinanceSchedule();syncNativeHomeWidget()}catch(error){console.warn('Android finans takvimi başlatılamadı:',error)}
