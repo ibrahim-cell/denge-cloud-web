@@ -2573,7 +2573,28 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .dark .category-editor-sheet .icon-pick-btn{background:#242738!important;border-color:#3b3e52!important;color:#aaa0ff!important}
 .dark .category-editor-sheet .icon-pick-btn.active{background:linear-gradient(145deg,#6849ed,#9272ff)!important;color:#fff!important}
 .dark .category-editor-sheet .goal-cancel{background:#292c3b!important;color:#d5d7e3!important}
-.category-editor-overlay.keyboard-open{padding-bottom:4px!important}
+.category-editor-overlay.keyboard-open{
+  position:fixed!important;
+  inset:auto 0 auto 0!important;
+  top:var(--category-viewport-offset-top,0px)!important;
+  height:var(--category-viewport-height,100dvh)!important;
+  min-height:0!important;
+  max-height:var(--category-viewport-height,100dvh)!important;
+  box-sizing:border-box!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  padding:8px 12px 0!important;
+  overflow:hidden!important;
+}
+.category-editor-overlay.keyboard-open .category-editor-sheet{
+  flex:0 1 auto!important;
+  width:min(calc(100vw - 24px),620px)!important;
+  max-height:calc(var(--category-viewport-height,100dvh) - 16px)!important;
+  margin:0 auto!important;
+  border-radius:24px!important;
+  transform:none!important;
+  animation:none!important;
+}
 .category-editor-overlay.keyboard-open .category-editor-sheet{
   max-height:min(calc(var(--category-viewport-height,100dvh) - 8px),560px)!important;
 }
