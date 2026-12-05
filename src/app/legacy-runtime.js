@@ -1663,7 +1663,7 @@ function debtOverview(){
 function profile(){
  const catCount=(data.categories?.income?.length||0)+(data.categories?.expense?.length||0);
  const pName=(data.settings.profileName||'').trim();
- const pInitials=pName?pName.split(/\\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase():'İS';
+ const pInitials=pName?pName.split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase():'İS';
  const openDebtCount=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&Number(d.remaining||0)>0).length;
  const activePlanCount=(data.creditPlans||[]).filter(p=>p&&p.status==='active').length;
  const count=(value,label)=>'<span class="setright profile-meta"><b>'+value+'</b><span>'+label+'</span><i aria-hidden="true">›</i></span>';
