@@ -8,19 +8,72 @@ export function mountAccessibleModal(markup) {
   return modal;
 }
 
-const MODAL_SELECTOR = '.settings-modal, .cal-modal, .profile-photo-modal, .photo-crop-modal, .cloud-auth-overlay, .alert-card-wrap, .tx-detail-modal, .export-modal-overlay, [role="dialog"][aria-modal="true"]';
+// Only full-screen overlay roots belong to the stack. Nested [role=dialog]
+// panels are content, not separate layers; stacking them caused the form and
+// its picker to compete with one another in Android WebView.
+const MODAL_ROOT_SELECTOR = [
+  '.settings-modal',
+  '.quick-add-overlay',
+  '.form-editor-overlay',
+  '.cal-modal',
+  '.profile-photo-modal',
+  '.photo-crop-modal',
+  '.cloud-auth-overlay',
+  '.alert-card-wrap',
+  '.tx-detail-modal',
+  '.export-modal-overlay',
+  '.lock-premium-overlay',
+  '.pin-lock-overlay',
+  '[role="dialog"][aria-modal="true"]'
+].join(',');
 const FOCUSABLE_SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const modalStack = [];
 const MODAL_LAYER_BASE = 10000;
-const MODAL_LAYER_STEP = 20;
+const MODAL_LAYER_STEP = 40;
+const originalInert = new WeakMap();
 let titleSequence = 0;
+let originalBodyOverflow = null;
+
+function isModalRoot(element) {
+  if (!(element instanceof Element) || !element.matches(MODAL_ROOT_SELECTOR)) return false;
+  // A nested dialog section must never become a competing overlay root.
+  return !element.parentElement?.closest(MODAL_ROOT_SELECTOR);
+}
+
+function syncBackgroundInteraction() {
+  const top = modalStack.at(-1)?.modal || null;
+  if (top && originalBodyOverflow === null) {
+    originalBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  Array.from(document.body.children).forEach(child => {
+    if (!originalInert.has(child)) originalInert.set(child, child.inert);
+    child.inert = !!top && child !== top;
+  });
+  if (!top) {
+    Array.from(document.body.children).forEach(child => {
+      if (originalInert.has(child)) {
+        child.inert = originalInert.get(child);
+        originalInert.delete(child);
+      }
+    });
+    if (originalBodyOverflow !== null) {
+      document.body.style.overflow = originalBodyOverflow;
+      originalBodyOverflow = null;
+    }
+  }
+}
 
 function syncModalLayers() {
   modalStack.forEach((entry, index) => {
     if (!entry.modal.isConnected) return;
-    // Inline !important overrides legacy per-modal z-index rules.
+    // The overlay root owns the layer. Do not put z-index on its inner dialog.
+    entry.modal.style.setProperty('position', 'fixed', 'important');
     entry.modal.style.setProperty('z-index', String(MODAL_LAYER_BASE + index * MODAL_LAYER_STEP), 'important');
+    entry.modal.style.setProperty('isolation', 'isolate', 'important');
+    entry.modal.style.setProperty('pointer-events', 'auto', 'important');
   });
+  syncBackgroundInteraction();
 }
 
 function isVisible(element) {
@@ -30,39 +83,43 @@ function isVisible(element) {
 }
 
 function prepareModal(modal) {
-  if (!modal || modal.dataset.dengeA11yReady === '1') return;
+  if (!isModalRoot(modal) || modal.dataset.dengeA11yReady === '1') return;
   modal.dataset.dengeA11yReady = '1';
-  if (!modal.hasAttribute('role')) modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  if (!modal.hasAttribute('aria-labelledby') && !modal.hasAttribute('aria-label')) {
-    const heading = modal.querySelector('[data-modal-title],h1,h2,h3');
+  const dialog = modal.matches('[role="dialog"]') ? modal : modal.querySelector('[role="dialog"]');
+  const accessibleTarget = dialog || modal;
+  if (!accessibleTarget.hasAttribute('role')) accessibleTarget.setAttribute('role', 'dialog');
+  accessibleTarget.setAttribute('aria-modal', 'true');
+  if (!accessibleTarget.hasAttribute('aria-labelledby') && !accessibleTarget.hasAttribute('aria-label')) {
+    const heading = accessibleTarget.querySelector('[data-modal-title],h1,h2,h3');
     if (heading) {
       if (!heading.id) heading.id = 'denge-dialog-title-' + (++titleSequence);
-      modal.setAttribute('aria-labelledby', heading.id);
+      accessibleTarget.setAttribute('aria-labelledby', heading.id);
     } else {
-      modal.setAttribute('aria-label', 'Denge iletişim penceresi');
+      accessibleTarget.setAttribute('aria-label', 'Denge iletişim penceresi');
     }
   }
-  if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
+  if (!accessibleTarget.hasAttribute('tabindex')) accessibleTarget.setAttribute('tabindex', '-1');
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  modalStack.push({ modal, previous });
+  modalStack.push({ modal, dialog: accessibleTarget, previous });
   syncModalLayers();
   requestAnimationFrame(() => {
     if (!isVisible(modal)) return;
-    const first = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).find(isVisible);
-    (first || modal).focus({ preventScroll: true });
+    const first = Array.from(accessibleTarget.querySelectorAll(FOCUSABLE_SELECTOR)).find(isVisible);
+    (first || accessibleTarget).focus({ preventScroll: true });
   });
 }
 
 function inspectNode(node) {
   if (!(node instanceof Element)) return;
-  if (node.matches(MODAL_SELECTOR)) prepareModal(node);
-  node.querySelectorAll(MODAL_SELECTOR).forEach(prepareModal);
+  if (isModalRoot(node)) prepareModal(node);
+  node.querySelectorAll(MODAL_ROOT_SELECTOR).forEach(candidate => {
+    if (isModalRoot(candidate)) prepareModal(candidate);
+  });
 }
 
 function removeNode(node) {
   if (!(node instanceof Element)) return;
-  const removed = modalStack.filter((entry) =>
+  const removed = modalStack.filter(entry =>
     entry.modal === node || (typeof node.contains === 'function' && node.contains(entry.modal))
   );
   if (!removed.length) return;
@@ -71,21 +128,30 @@ function removeNode(node) {
     if (index >= 0) modalStack.splice(index, 1);
   }
   syncModalLayers();
-  const restore = removed[removed.length - 1].previous;
-  if (restore && restore.isConnected) requestAnimationFrame(() => restore.focus({ preventScroll: true }));
+  const restore = removed[0].previous;
+  if (restore && restore.isConnected && !modalStack.length) {
+    requestAnimationFrame(() => restore.focus({ preventScroll: true }));
+  } else if (modalStack.length) {
+    const top = modalStack.at(-1);
+    requestAnimationFrame(() => {
+      if (!isVisible(top.modal)) return;
+      const first = Array.from(top.dialog.querySelectorAll(FOCUSABLE_SELECTOR)).find(isVisible);
+      (first || top.dialog).focus({ preventScroll: true });
+    });
+  }
 }
 
 function activeModal() {
   for (let index = modalStack.length - 1; index >= 0; index--) {
-    if (isVisible(modalStack[index].modal)) return modalStack[index].modal;
+    const entry = modalStack[index];
+    if (isVisible(entry.modal)) return entry.dialog;
   }
-  return Array.from(document.querySelectorAll(MODAL_SELECTOR)).filter(isVisible).at(-1) || null;
+  return null;
 }
 
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Tab') return;
+document.addEventListener('keydown', event => {
   const modal = activeModal();
-  if (!modal) return;
+  if (!modal || event.key !== 'Tab') return;
   const focusables = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isVisible);
   if (!focusables.length) {
     event.preventDefault();
@@ -104,7 +170,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 if (typeof MutationObserver !== 'undefined' && document.body) {
-  const observer = new MutationObserver((records) => {
+  const observer = new MutationObserver(records => {
     for (const record of records) {
       record.addedNodes.forEach(inspectNode);
       record.removedNodes.forEach(removeNode);
