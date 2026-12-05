@@ -78,9 +78,9 @@ function suggestCategoryIcon(name){
  const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
  const n=norm(raw);
  const aliases={
-  elektrik:'lightbulb',elektrik faturasi:'lightbulb',su:'droplet',su faturasi:'droplet',dogalgaz:'flame',gaz:'flame',internet:'internet',wifi:'wifi',telefon:'phone',telefon faturasi:'phone',
+  elektrik:'lightbulb','elektrik faturasi':'lightbulb',su:'droplet','su faturasi':'droplet',dogalgaz:'flame',gaz:'flame',internet:'internet',wifi:'wifi',telefon:'phone','telefon faturasi':'phone',
   kira:'home',konut:'home',ev:'home',apartman:'apartment',market:'market',alisveris:'shopping',gida:'food',yemek:'food',restoran:'food',kahve:'coffee',akaryakit:'fuel',yakit:'fuel',benzin:'fuel',mazot:'fuel',motor:'motorcycle',motosiklet:'motorcycle',ulasim:'transport',taksi:'car',otobus:'bus',ucak:'plane',
-  maas:'banknoteUp',prim:'award',bonus:'award',ek gelir:'handCoins',freelance:'briefcaseBusiness',yatirim:'chartLine',temettu:'coins',faiz:'banknoteUp',komisyon:'badgeLira',satis:'store',hediye:'gift',iade:'receipt',kurye:'motorcycle'
+  maas:'banknoteUp',prim:'award',bonus:'award','ek gelir':'handCoins',freelance:'briefcaseBusiness',yatirim:'chartLine',temettu:'coins',faiz:'banknoteUp',komisyon:'badgeLira',satis:'store',hediye:'gift',iade:'receipt',kurye:'motorcycle'
  };
  if(aliases[n])return aliases[n];
  const exact=Object.keys(CATEGORY_ICON_DEFAULTS).find(k=>norm(k)===n);
