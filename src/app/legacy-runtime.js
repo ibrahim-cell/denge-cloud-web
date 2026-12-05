@@ -55,12 +55,13 @@ const CATEGORY_ICON_DEFAULTS={
 'Diş':'tooth','Hastane':'hospital','Spor':'dumbbell','Kitap':'book','Kırtasiye':'book','Okul':'graduation',
 'Ofis':'briefcase','Bilgisayar':'laptop','Elektronik':'monitor','Yazılım':'laptop','Müzik':'music','Sinema':'film',
 'Bağış':'donation','Vergi':'tax','Sigorta':'shield','Birikim':'piggyBank','Tasarruf':'piggyBank',
-'Nakit':'cash','Maaş':'banknote','Prim':'banknote','İade':'receipt','Satış':'shoppingCart',
-'Kira Geliri':'home','Danışmanlık':'briefcase','Ek İş':'briefcase','Kripto':'bitcoin','Döviz':'currency',
-'Temettü':'coins','Yatırım Getirisi':'investment','Faiz Geliri':'percent','Hediye':'gift','Bayram':'gift',
+'Nakit':'cash','Maaş':'banknote','Prim':'award','İade':'receipt','Satış':'store',
+'Kira Geliri':'housePlus','Danışmanlık':'handCoins','Ek İş':'briefcaseBusiness','Kripto':'bitcoin','Döviz':'currency',
+'Temettü':'coins','Yatırım Getirisi':'chartLine','Faiz Geliri':'banknoteUp','Hediye':'gift','Bayram':'gift',
+'Maaş':'banknoteUp','Ek Gelir':'handCoins','Yatırım':'chartLine','Freelance':'briefcaseBusiness','Bonus':'award','Komisyon':'badgeLira','Kurye Geliri':'motorcycle','Kurye Ödemesi':'motorcycle','Satış Geliri':'store','Hizmet Geliri':'handshake','İş Geliri':'building','Kira':'housePlus','Banka Faizi':'banknoteUp','Temettü Geliri':'coins','İşletme Geliri':'store','Online Satış':'smartphoneNfc','İade Geliri':'receipt',
 'Doğum Günü':'cake','Düğün':'gift','Kişisel Bakım':'health','Kuaför':'scissors'
 };
-const CATEGORY_ICON_KEYS=['home','apartment','bed','sofa','lightbulb','droplet','plug','wifi','phone','shoppingCart','market','shopping','shoppingBag','package','shirt','laundry','food','pizza','coffee','cake','transport','car','motorcycle','bike','bus','train','plane','fuel','parking','carwash','tool','hammer','wrench','briefcase','bank','wallet','card','cash','coins','piggyBank','banknote','receipt','invoice','percent','currency','bitcoin','chart','chartPie','calculator','trendUp','investment','tag','edit','bell','monitor','laptop','printer','book','graduation','baby','health','pharmacy','hospital','tooth','paw','gift','heart','dumbbell','football','music','film','game','ticket','travel','suitcase','map','leaf','tree','sun','umbrella','shield','key','lock','cleaning','water','internet','donation','tax','flame','scissors','dots'];
+const CATEGORY_ICON_KEYS=['home','apartment','bed','sofa','lightbulb','droplet','plug','wifi','phone','shoppingCart','market','shopping','shoppingBag','package','shirt','laundry','food','pizza','coffee','cake','transport','car','motorcycle','bike','bus','train','plane','fuel','parking','carwash','tool','hammer','wrench','briefcase','bank','wallet','card','cash','coins','piggyBank','banknote','receipt','invoice','percent','currency','bitcoin','chart','chartPie','calculator','trendUp','investment','tag','edit','bell','monitor','laptop','printer','book','graduation','baby','health','pharmacy','hospital','tooth','paw','gift','heart','dumbbell','football','music','film','game','ticket','travel','suitcase','map','leaf','tree','sun','umbrella','shield','key','lock','cleaning','water','internet','donation','tax','flame','scissors','handCoins','banknoteUp','chartLine','walletCards','handshake','store','building','smartphoneNfc','housePlus','award','badgeLira','briefcaseBusiness','arrowUpCircle','dots'];
 const FALLBACK_ICONS=['tag','home','shopping','food','transport','game','health','wallet','chart','coffee','card','bank','invoice','tool','heart','currency'];
 function getCategoryIconKey(name){
   const n=String(name||'').trim();
@@ -1180,8 +1181,9 @@ function confirmDeleteCategory(type,name){
   modal.onclick=e=>{if(e.target===modal)modal.remove();};
 }
 function openAddCategoryModal(type){
-  const iconKeys=CATEGORY_ICON_KEYS;
-  let selectedIcon='tag',viewportHandler=null,closed=false;
+  const incomeIconPriority=['banknoteUp','handCoins','briefcaseBusiness','chartLine','walletCards','coins','award','housePlus','badgeLira','store','handshake','building','smartphoneNfc','arrowUpCircle','gift','receipt','motorcycle','bank','wallet','piggyBank'];
+  const iconKeys=type==='income'?[...incomeIconPriority,...CATEGORY_ICON_KEYS.filter(k=>!incomeIconPriority.includes(k))]:CATEGORY_ICON_KEYS;
+  let selectedIcon=type==='income'?'banknoteUp':'tag',viewportHandler=null,closed=false;
   const html='<div class="settings-modal form-editor-overlay category-editor-overlay" id="addCatModal"><section class="quick-add-sheet form-editor-sheet category-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="addCatTitle"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card add-cat-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('tag')+'</span><div><h3 id="addCatTitle">'+(type==='income'?'Gelir':'Gider')+' kategorisi ekle</h3><p>İsim ve ikon seç.</p></div></div><div class="goal-field category-name-field"><label for="newCatName">Kategori adı</label><input id="newCatName" maxlength="40" placeholder="Örn: Kira" autocomplete="off" enterkeyhint="done"></div><div class="goal-field category-icon-field"><label>İkon</label><div class="icon-picker-grid" id="iconPickerGrid">'+iconKeys.map(k=>'<button type="button" class="icon-pick-btn'+(k===selectedIcon?' active':'')+'" data-icon="'+k+'" aria-label="'+k+'" aria-pressed="'+(k===selectedIcon?'true':'false')+'">'+sicon(k)+'</button>').join('')+'</div></div><div class="goal-actions category-editor-actions"><button type="button" class="goal-cancel" id="addCatCancel">Vazgeç</button><button type="button" class="goal-primary" id="addCatSave">Ekle</button></div></div></section></div>';
   document.getElementById('addCatModal')?.remove();
   document.body.insertAdjacentHTML('beforeend',html);
@@ -1628,6 +1630,19 @@ a.internet='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" 
 a.donation='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10Z"/><path d="M12 9v6M9 12h6"/></svg>';a.flame='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-11-2 2-3 4-3 6-2-1-3-3-3-5-3 3-4 6-4 10a7 7 0 0 0 7 7Z"/><path d="M12 22a3 3 0 0 0 3-3c0-2-2-3-3-5-1 2-3 3-3 5a3 3 0 0 0 3 3Z"/></svg>';
 a.scissors='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.2 8.2 12 12M8.2 15.8 20 4M14 10l-3 3"/></svg>';
 a.tax='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M8 8h8M8 12h3M14 12h2M8 16h8"/></svg>';
+a.handCoins='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h3"/><path d="M8 14h5l2-2a2 2 0 0 1 3 0l3 3-5 5H9l-5-4a2 2 0 0 1 2-3h2Z"/><circle cx="16" cy="7" r="3"/></svg>';
+a.banknoteUp='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M12 17V3m-4 4 4-4 4 4M6 11h.01M18 17h.01"/></svg>';
+a.chartLine='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-5 4 3 6-7M16 6h5v5"/></svg>';
+a.walletCards='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M7 14h4M7 3h10"/></svg>';
+a.handshake='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 4-4 4 1 2-1 4 1 4 4-3 3-3-2-3 2-4-2-2 2-3-4Z"/><path d="m7 8 3-3 4 1 2 2M9 14l3 2M13 13l3 2"/></svg>';
+a.store='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2-6H5l-2 6ZM5 10v10h14V10M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>';
+a.building='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M8 7h1M12 7h1M8 11h1M12 11h1M8 15h1M12 15h1M18 10h2v11"/></svg>';
+a.smartphoneNfc='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6M9 7a4 4 0 0 1 0 6M12 5a7 7 0 0 1 0 10"/></svg>';
+a.housePlus='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6M7 21v-7h6v7M17 15h6M20 12v6"/></svg>';
+a.award='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="m8 13-2 9 6-3 6 3-2-9M9 8l2 2 4-4"/></svg>';
+a.badgeLira='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 6v12l-8 4-8-4V6l8-4Z"/><path d="M10 6v12M8 9l7-3M8 12h7M8 15h6"/></svg>';
+a.briefcaseBusiness='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>';
+a.arrowUpCircle='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17V7m-4 4 4-4 4 4"/></svg>';
 return a[name]||a.info}
 function debtDirectionOf(debt){return debt&&debt.direction==='payable'?'payable':'receivable'}
 function showDebtRecordModal(debtId){
