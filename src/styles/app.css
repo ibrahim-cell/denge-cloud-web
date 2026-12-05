@@ -2343,3 +2343,103 @@ body:not(.dark) .profile-about-card{background:linear-gradient(135deg,#f2efff,#f
   .profile-menu .setting .setleft>.seticon{width:32px;height:32px;flex-basis:32px}
   .profile-menu .setting .setright.profile-meta{gap:4px}
 }
+
+
+/* Denge visual polish — reminder controls and native-style toast */
+.reminder-icon svg,
+.reminder-action svg{
+  display:block;
+  width:19px;
+  height:19px;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.reminder-icon{
+  background:#eeeaff;
+  color:#6658e8;
+  border:1px solid #e0dcff;
+}
+.reminder-action{
+  width:34px;
+  height:34px;
+  border-radius:11px;
+  background:#f1efff;
+  color:#6256df;
+  border-color:#e2defb;
+  transition:transform .16s ease,background .16s ease;
+}
+.reminder-action:active{transform:scale(.94)}
+.reminder-action.delete{color:#d95770;background:#fff0f2;border-color:#f8d9df}
+.dark .reminder-icon{
+  background:#292541;
+  color:#b3a6ff;
+  border-color:#3b365b;
+}
+.dark .reminder-action{
+  background:#29263f;
+  color:#b9adff;
+  border-color:#403a60;
+}
+.dark .reminder-action.delete{
+  color:#ff91a2;
+  background:#382632;
+  border-color:#593342;
+}
+.denge-toast{
+  top:calc(env(safe-area-inset-top) + 12px);
+  bottom:auto;
+  left:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  width:max-content;
+  max-width:min( calc(100vw - 28px), 430px );
+  min-height:48px;
+  padding:11px 17px;
+  border:1px solid rgba(122,112,190,.22);
+  border-radius:17px;
+  background:rgba(250,249,255,.94);
+  color:#28243e;
+  box-shadow:0 10px 30px rgba(25,20,55,.16),inset 0 1px 0 rgba(255,255,255,.8);
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+  backdrop-filter:blur(18px) saturate(1.35);
+  font-size:13px;
+  font-weight:700;
+  line-height:1.35;
+  text-align:left;
+  transform:translate(-50%,-12px);
+  transition:opacity .22s ease,transform .22s cubic-bezier(.2,.8,.2,1);
+}
+.denge-toast:before{
+  content:"✓";
+  display:grid;
+  place-items:center;
+  width:23px;
+  height:23px;
+  flex:none;
+  border-radius:50%;
+  background:#e8e3ff;
+  color:#6253dc;
+  font-size:14px;
+  font-weight:900;
+}
+.denge-toast.show{transform:translate(-50%,0)}
+.denge-toast.error{
+  background:rgba(255,246,247,.96);
+  color:#8e263c;
+  border-color:rgba(220,75,103,.24);
+}
+.denge-toast.error:before{content:"!";background:#ffe2e7;color:#bd3452}
+.dark .denge-toast{
+  background:rgba(31,32,49,.94);
+  color:#f1efff;
+  border-color:rgba(167,151,255,.22);
+  box-shadow:0 12px 34px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.dark .denge-toast:before{background:#393254;color:#c5baff}
+.dark .denge-toast.error{background:rgba(57,34,46,.96);color:#ffeaf0;border-color:rgba(255,135,160,.25)}
+.dark .denge-toast.error:before{background:#633446;color:#ffc0ce}
