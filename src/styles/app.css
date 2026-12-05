@@ -2094,3 +2094,62 @@ body > .settings-modal.picker-modal {
   .cloud-sync-pref-copy small{font-size:8.5px}
   .setting{min-height:52px;padding:8px 10px}
 }
+
+
+/* Cloud retry picker: show the selected short value in one complete line */
+.cloud-sync-preferences .cloud-retry-pref .native-select-control{
+  display:block;
+  width:108px;
+  min-width:108px;
+  max-width:108px;
+  margin:0;
+  justify-self:end;
+}
+.cloud-sync-preferences .cloud-retry-pref .themed-picker-trigger[data-styled-select="cloudRetryMinutes"]{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  box-sizing:border-box!important;
+  width:108px!important;
+  min-width:108px!important;
+  max-width:108px!important;
+  height:32px!important;
+  min-height:32px!important;
+  padding:0 25px 0 10px!important;
+  border-radius:10px!important;
+  font-size:10px!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+}
+.cloud-sync-preferences .cloud-retry-pref .themed-picker-trigger[data-styled-select="cloudRetryMinutes"] .picker-value{
+  display:block;
+  flex:0 0 auto;
+  min-width:max-content;
+  max-width:none;
+  overflow:visible;
+  padding:0;
+  text-overflow:clip;
+  white-space:nowrap;
+  font-size:10px;
+  line-height:1;
+}
+.cloud-sync-preferences .cloud-retry-pref .themed-picker-trigger[data-styled-select="cloudRetryMinutes"] .chevron{
+  right:8px!important;
+}
+.dark .cloud-sync-preferences .cloud-retry-pref .themed-picker-trigger[data-styled-select="cloudRetryMinutes"]{
+  background:#222536!important;
+  border-color:#3a3e53!important;
+  color:#eef0fa!important;
+}
+@media(max-width:480px){
+  .cloud-sync-preferences .cloud-retry-pref .native-select-control{
+    width:100px;
+    min-width:100px;
+    max-width:100px;
+  }
+  .cloud-sync-preferences .cloud-retry-pref .themed-picker-trigger[data-styled-select="cloudRetryMinutes"]{
+    width:100px!important;
+    min-width:100px!important;
+    max-width:100px!important;
+  }
+}
