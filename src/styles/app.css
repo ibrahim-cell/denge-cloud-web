@@ -2862,3 +2862,94 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
  .category-page .cat-add{padding:0 9px;font-size:9px;max-width:60%}
  .category-page .cat-head>div>small{font-size:9px}
 }
+
+
+/* Accounts page — compact premium layout, clear balances and theme-aware details */
+.accounts{gap:8px;margin:0 0 12px}
+.account{min-height:64px;padding:9px 10px;border-radius:17px;gap:10px;cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.account:active{transform:scale(.992)}
+.account:focus-visible{outline:2px solid #8878f5;outline-offset:2px}
+.account-icon{width:40px;height:40px;border-radius:13px}
+.account-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.account-copy>b{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-type-label{font-size:9px!important;margin:0!important;padding:2px 6px;max-width:100%;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-balance{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.account-balance strong{font-size:14px;line-height:1.15;white-space:nowrap;letter-spacing:-.25px}
+.account-balance small{font-size:8px;color:#9299aa}
+.account-action.more{width:32px;height:32px;flex:none;background:#f0eff8;color:#77718f}
+.account-action.more svg{width:17px;height:17px}
+.account-net-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;margin:2px 0 9px;border-radius:19px;background:linear-gradient(125deg,#eeebff,#f8f6ff);border:1px solid #e4dfff}
+.account-net-hero>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.account-net-hero small{font-size:9px;letter-spacing:.7px;font-weight:850;color:#79719e}
+.account-net-hero strong{font-size:25px;line-height:1.15;letter-spacing:-.7px;color:#159b70}
+.account-net-hero span:not(.account-net-icon){font-size:9px;color:#89859e}
+.account-net-icon{width:40px;height:40px;border-radius:13px;background:#e1dcff;color:#7463ed;display:grid;place-items:center;flex:none}
+.account-net-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.account-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 13px}
+.account-summary-grid>div{padding:9px 10px;border-radius:13px}
+.account-summary-grid small{font-size:8px;line-height:1.25;min-height:20px}
+.account-summary-grid b{font-size:12px;margin-top:3px;white-space:nowrap;letter-spacing:-.2px}
+.account-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:13px 2px 8px}
+.account-section-head>b{font-size:13px;font-weight:850}
+.account-section-head>small{font-size:9px;color:#9299aa}
+.account-info-trigger{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;margin:8px 0 4px;border:1px solid #e9e7f2;border-radius:13px;background:#fff;color:#7c7895;font-size:10px;font-weight:700}
+.account-info-trigger svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.account-empty{padding:25px 14px;text-align:center;border:1px dashed #d9d5e9;border-radius:16px;color:#9299aa;font-size:11px}
+.account-modal-overlay{position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,10,20,.62);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.account-detail-card,.account-actions-card,.account-info-card{width:min(390px,100%);padding:18px;border-radius:22px;background:#fff;border:1px solid #e9e7f2;box-shadow:0 20px 65px rgba(9,11,25,.25);color:#1b2031}
+.account-detail-head{display:flex;align-items:center;gap:11px}
+.account-detail-head>div{flex:1;min-width:0}
+.account-detail-head h3,.account-actions-card h3,.account-info-title h3{margin:0;font-size:16px;font-weight:850}
+.account-detail-head small{display:block;margin-top:3px;color:#9299aa;font-size:10px}
+.account-detail-close{width:32px;height:32px;border-radius:10px;background:#f1f0f7;color:#7f8494;font-size:21px}
+.account-detail-primary{margin:15px 0 10px;padding:14px;border-radius:15px;background:#f2efff}
+.account-detail-primary small,.account-detail-grid small{display:block;font-size:9px;color:#827ba2}
+.account-detail-primary strong{display:block;margin-top:4px;font-size:24px;letter-spacing:-.5px;color:#6557df}
+.account-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.account-detail-grid>div{padding:11px;border:1px solid #eceaf3;border-radius:13px}
+.account-detail-grid b{display:block;margin-top:4px;font-size:13px}
+.account-detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.account-detail-actions button,.account-actions-card>button:not(.account-action-cancel){min-height:42px;padding:0 12px;border-radius:12px;background:#f0edff;color:#6758df;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px}
+.account-detail-actions button svg,.account-actions-card>button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.account-detail-actions button.danger,.account-actions-card>button.danger{background:#fff0f2;color:#d65364}
+.account-actions-card{display:flex;flex-direction:column;gap:7px}
+.account-actions-card h3{padding:2px 2px 7px}
+.account-actions-card>button:not(.account-action-cancel){justify-content:flex-start;min-height:43px}
+.account-action-cancel{min-height:41px;border-radius:12px;background:#f0f1f6;color:#72798b;font-size:11px;font-weight:800;margin-top:4px}
+.account-info-card p{font-size:11px;line-height:1.55;color:#737b8e;margin:11px 0}
+.account-info-card p b{color:#272d40}
+.account-info-title{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.account-info-title svg{width:20px;height:20px;color:#7463ed}
+.account-info-card .account-action-cancel{width:100%;margin-top:8px}
+.dark .account-net-hero{background:linear-gradient(125deg,#24213d,#172d27);border-color:#39345b}
+.dark .account-net-hero small,.dark .account-net-hero span:not(.account-net-icon){color:#bcb8d4}
+.dark .account-net-hero strong{color:#55d6a5}
+.dark .account-net-icon{background:#302b58;color:#b9afff}
+.dark .account-summary-grid>div{background:#181a27;border-color:#292c3c}
+.dark .account-summary-grid small,.dark .account-section-head small{color:#a1a7b8}
+.dark .account-summary-grid b{color:#eef0fa}
+.dark .account-balance small{color:#9da3b4}
+.dark .account-action.more{background:#292541;color:#b9afff}
+.dark .account-info-trigger{background:#181a27;border-color:#303345;color:#aeb4c6}
+.dark .account-empty{border-color:#38364e;color:#a4a9bb}
+.dark .account-detail-card,.dark .account-actions-card,.dark .account-info-card{background:#181a27;border-color:#303345;color:#eef0fa}
+.dark .account-detail-head small,.dark .account-info-card p{color:#a4a9bb}
+.dark .account-detail-close,.dark .account-action-cancel{background:#292c3c;color:#c2c7d4}
+.dark .account-detail-primary{background:#292541}
+.dark .account-detail-primary small,.dark .account-detail-grid small{color:#b6addd}
+.dark .account-detail-primary strong{color:#b8adff}
+.dark .account-detail-grid>div{border-color:#303345;background:#1d2030}
+.dark .account-detail-actions button,.dark .account-actions-card>button:not(.account-action-cancel){background:#292541;color:#c0b6ff}
+.dark .account-detail-actions button.danger,.dark .account-actions-card>button.danger{background:#402127;color:#ff9aa5}
+.dark .account-info-card p b{color:#eef0fa}
+@media(max-width:390px){
+ .account{gap:8px;padding:8px 9px;min-height:60px}
+ .account-icon{width:36px;height:36px;border-radius:11px}
+ .account-copy>b{font-size:12px}
+ .account-balance strong{font-size:12px}
+ .account-action.more{width:29px;height:29px}
+ .account-net-hero{padding:13px 14px}
+ .account-net-hero strong{font-size:22px}
+ .account-summary-grid>div{padding:8px 7px}
+ .account-summary-grid b{font-size:10px}
+}
