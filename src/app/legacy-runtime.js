@@ -2722,14 +2722,29 @@ function showBalanceWarning(message,onContinue,title='Bakiye uyarısı'){
  if(document.activeElement&&typeof document.activeElement.blur==='function')document.activeElement.blur();
  const html='<div class="settings-modal" id="balanceWarningModal"><div class="confirm-card"><div class="confirm-icon">'+sicon('alert')+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="balanceWarningCancel">Vazgeç</button><button type="button" class="goal-primary" id="balanceWarningContinue">Yine de devam et</button></div></div></div>';
  document.getElementById('balanceWarningModal')?.remove();
- document.body.insertAdjacentHTML('beforeend',html);
- const modal=document.getElementById('balanceWarningModal');
+ const modal=mountAccessibleModal(html);
  document.getElementById('balanceWarningCancel').onclick=()=>modal.remove();
  document.getElementById('balanceWarningContinue').onclick=()=>{modal.remove();if(typeof onContinue==='function')onContinue()};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
-function showAlertCard(message,title='Bilgi',type='info'){message=appText(message);title=appText(title);const icon=type==='error'?'alert':type==='success'?'check':'info';const html='<div class="alert-card-wrap" id="alertCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon(icon)+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="alert-actions"><button class="alert-primary" id="alertOk">'+appText('Tamam')+'</button></div></div></div>';document.body.insertAdjacentHTML('beforeend',html);const w=document.getElementById('alertCardWrap');const close=()=>w&&w.remove();document.getElementById('alertOk').onclick=close;w.onclick=e=>{if(e.target===w)close()};setTimeout(()=>document.getElementById('alertOk')?.focus(),0)}
-function showInputCard(title,description,placeholder,callback){const html='<div class="alert-card-wrap" id="inputCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon('edit')+'</div><h3>'+esc(title)+'</h3><p>'+esc(description||'')+'</p><input id="alertInput" class="alert-input" autocomplete="off" placeholder="'+esc(placeholder||'')+'"><div class="alert-actions"><button class="alert-cancel" id="inputCancel">Vazgeç</button><button class="alert-primary" id="inputOk">Devam</button></div></div></div>';document.body.insertAdjacentHTML('beforeend',html);const w=document.getElementById('inputCardWrap'),i=document.getElementById('alertInput');const close=()=>w&&w.remove();document.getElementById('inputCancel').onclick=close;document.getElementById('inputOk').onclick=()=>{const v=i.value;close();callback(v)};i.onkeydown=e=>{if(e.key==='Enter')document.getElementById('inputOk').click()};i.focus()}
+function showAlertCard(message,title='Bilgi',type='info'){
+ message=appText(message);title=appText(title);
+ const icon=type==='error'?'alert':type==='success'?'check':'info';
+ document.getElementById('alertCardWrap')?.remove();
+ const html='<div class="alert-card-wrap" id="alertCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon(icon)+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="alert-actions"><button class="alert-primary" id="alertOk">'+appText('Tamam')+'</button></div></div></div>';
+ const w=mountAccessibleModal(html),close=()=>w.remove();
+ w.querySelector('#alertOk').onclick=close;
+ w.onclick=e=>{if(e.target===w)close()};
+}
+function showInputCard(title,description,placeholder,callback){
+ document.getElementById('inputCardWrap')?.remove();
+ const html='<div class="alert-card-wrap" id="inputCardWrap"><div class="alert-card"><div class="alert-icon">'+sicon('edit')+'</div><h3>'+esc(title)+'</h3><p>'+esc(description||'')+'</p><input id="alertInput" class="alert-input" autocomplete="off" placeholder="'+esc(placeholder||'')+'"><div class="alert-actions"><button class="alert-cancel" id="inputCancel">Vazgeç</button><button class="alert-primary" id="inputOk">Devam</button></div></div></div>';
+ const w=mountAccessibleModal(html),i=w.querySelector('#alertInput'),close=()=>w.remove();
+ w.querySelector('#inputCancel').onclick=close;
+ w.querySelector('#inputOk').onclick=()=>{const v=i.value;close();callback(v)};
+ i.onkeydown=e=>{if(e.key==='Enter')w.querySelector('#inputOk').click()};
+ i.focus();
+}
 const appAlert=(message,title='Bilgi')=>showAlertCard(message,title,message.toLowerCase().includes('geçerli')||message.toLowerCase().includes('geçersiz')?'error':'info');
 
 function findTx(id){return data.transactions.find(t=>String(t.id)===String(id))}
