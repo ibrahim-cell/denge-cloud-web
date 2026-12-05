@@ -2480,3 +2480,119 @@ body:not(.dark) .profile-about-card{background:linear-gradient(135deg,#f2efff,#f
 .dark .picker-kind-expense .picker-category-icon{background:#3b2229;color:#ff9aa5}
 .dark .picker-kind-income .picker-item.active{background:#1c3a2d;border-color:#32996c;color:#8ce0b8}
 .dark .picker-kind-expense .picker-item.active{background:#40242b;border-color:#b95462;color:#ffabb4}
+
+
+/* Category editor refresh: compact icon grid, theme-aware surfaces, keyboard-safe sheet */
+.category-editor-overlay{
+  align-items:flex-end!important;
+  padding:8px 12px max(8px,env(safe-area-inset-bottom))!important;
+}
+.category-editor-sheet{
+  width:min(calc(100vw - 24px),620px)!important;
+  max-height:min(calc(var(--category-viewport-height,100dvh) - 16px),780px)!important;
+  overflow:hidden!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.category-editor-sheet .add-cat-card{
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom))!important;
+}
+.category-editor-sheet .picker-title{margin:0 0 12px!important;gap:11px!important}
+.category-editor-sheet .picker-title h3{font-size:18px!important;line-height:1.2!important}
+.category-editor-sheet .picker-title p{font-size:12px!important;margin-top:4px!important}
+.category-editor-sheet .picker-modal-icon{width:48px!important;height:48px!important;border-radius:15px!important}
+.category-editor-sheet .goal-field{margin:0 0 10px!important}
+.category-editor-sheet .goal-field label{display:block;margin:0 0 6px!important;font-size:12px!important}
+.category-editor-sheet #newCatName{width:100%;height:48px!important;margin:0!important;padding:0 14px!important;border-radius:15px!important;font-size:15px!important}
+.category-editor-sheet .icon-picker-grid{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  gap:7px!important;
+  max-height:208px!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  padding:2px 2px 5px!important;
+  scrollbar-width:thin;
+}
+.category-editor-sheet .icon-pick-btn{
+  width:100%!important;
+  min-width:0!important;
+  aspect-ratio:1/1!important;
+  min-height:0!important;
+  height:auto!important;
+  display:grid!important;
+  place-items:center!important;
+  padding:7px!important;
+  margin:0!important;
+  border:1px solid #e6e3f0!important;
+  border-radius:14px!important;
+  background:#f1eff8!important;
+  color:#796ce8!important;
+  box-shadow:none!important;
+}
+.category-editor-sheet .icon-pick-btn svg{width:21px!important;height:21px!important;max-width:100%;max-height:100%;display:block}
+.category-editor-sheet .icon-pick-btn.active{
+  color:#fff!important;
+  border-color:#7657f5!important;
+  background:linear-gradient(145deg,#6849ed,#9272ff)!important;
+  box-shadow:0 5px 14px rgba(111,79,239,.28)!important;
+}
+.category-editor-sheet .category-editor-actions{
+  position:sticky!important;
+  bottom:-1px!important;
+  z-index:2!important;
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:9px!important;
+  margin:8px -1px -1px!important;
+  padding:12px 1px 1px!important;
+  background:linear-gradient(180deg,transparent 0%,var(--category-sheet-bg,#fbfaff) 24%)!important;
+}
+.category-editor-sheet .category-editor-actions button{
+  min-height:48px!important;
+  margin:0!important;
+  border-radius:15px!important;
+  font-size:13px!important;
+}
+body:not(.dark) .category-editor-sheet{--category-sheet-bg:#fbfaff}
+body:not(.dark) .category-editor-sheet .add-cat-card{background:#fbfaff!important;color:#252b3b!important}
+body:not(.dark) .category-editor-sheet #newCatName{background:#f2f1f8!important;border-color:#ded9ee!important;color:#252b3b!important}
+body:not(.dark) .category-editor-sheet .icon-pick-btn{background:#f0eef7!important;border-color:#e5e1ef!important;color:#7467df!important}
+body:not(.dark) .category-editor-sheet .icon-pick-btn.active{background:linear-gradient(145deg,#6849ed,#9272ff)!important;color:#fff!important}
+body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important;color:#596174!important}
+.dark .category-editor-sheet{--category-sheet-bg:#181a27}
+.dark .category-editor-sheet .add-cat-card{background:#181a27!important;color:#f0efff!important}
+.dark .category-editor-sheet .picker-title h3{color:#f0efff!important}
+.dark .category-editor-sheet .picker-title p{color:#a6abc0!important}
+.dark .category-editor-sheet #newCatName{background:#222536!important;border-color:#3a3e53!important;color:#f0efff!important}
+.dark .category-editor-sheet .icon-pick-btn{background:#242738!important;border-color:#3b3e52!important;color:#aaa0ff!important}
+.dark .category-editor-sheet .icon-pick-btn.active{background:linear-gradient(145deg,#6849ed,#9272ff)!important;color:#fff!important}
+.dark .category-editor-sheet .goal-cancel{background:#292c3b!important;color:#d5d7e3!important}
+.category-editor-overlay.keyboard-open{padding-bottom:4px!important}
+.category-editor-overlay.keyboard-open .category-editor-sheet{
+  max-height:min(calc(var(--category-viewport-height,100dvh) - 8px),560px)!important;
+}
+.category-editor-overlay.keyboard-open .icon-picker-grid{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  max-height:104px!important;
+  gap:5px!important;
+}
+.category-editor-overlay.keyboard-open .icon-pick-btn{border-radius:10px!important;padding:5px!important}
+.category-editor-overlay.keyboard-open .icon-pick-btn svg{width:18px!important;height:18px!important}
+.category-editor-overlay.keyboard-open .category-editor-actions{padding-top:7px!important}
+@media(min-width:700px){
+  .category-editor-overlay{align-items:center!important;padding:24px!important}
+  .category-editor-sheet{max-height:min(82dvh,760px)!important;border-radius:26px!important}
+  .category-editor-sheet .add-cat-card{padding:18px 24px 20px!important}
+  .category-editor-sheet .icon-picker-grid{max-height:270px!important}
+}
+@media(max-width:380px){
+  .category-editor-sheet .icon-picker-grid{gap:5px!important}
+  .category-editor-sheet .icon-pick-btn{border-radius:11px!important}
+  .category-editor-sheet .picker-title h3{font-size:16px!important}
+}
