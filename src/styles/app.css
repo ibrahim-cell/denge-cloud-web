@@ -2727,3 +2727,98 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
   padding:7px!important;
   flex-shrink:0!important;
 }
+
+
+/* Final category editor layout: full-size icon tiles and one continuous vertical scroll */
+.category-editor-overlay{
+  position:fixed!important;
+  inset:0!important;
+  height:var(--category-viewport-height,100dvh)!important;
+  max-height:var(--category-viewport-height,100dvh)!important;
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  padding:8px 12px 14px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+.category-editor-sheet,
+.category-editor-overlay.keyboard-open .category-editor-sheet,
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:min(calc(100vw - 24px),620px)!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0 auto!important;
+  overflow:visible!important;
+  transform:none!important;
+  animation:none!important;
+}
+.category-editor-sheet .add-cat-card,
+.category-editor-overlay.keyboard-open .category-editor-sheet .add-cat-card,
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet .add-cat-card{
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.category-editor-sheet .category-icon-field,
+.category-editor-overlay.keyboard-open .category-icon-field{
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.category-editor-sheet .icon-picker-grid,
+.category-editor-overlay.keyboard-open .icon-picker-grid,
+.category-editor-overlay:not(.keyboard-open) .category-editor-sheet .icon-picker-grid{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  grid-auto-rows:72px!important;
+  align-items:stretch!important;
+  align-content:start!important;
+  gap:7px!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  padding:2px 2px 5px!important;
+}
+.category-editor-sheet .icon-pick-btn,
+.category-editor-overlay.keyboard-open .icon-pick-btn{
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:72px!important;
+  min-height:72px!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+  flex:none!important;
+  margin:0!important;
+  padding:7px!important;
+  position:relative!important;
+  transform:none!important;
+}
+.category-editor-sheet .icon-pick-btn svg{
+  width:22px!important;
+  height:22px!important;
+}
+.category-editor-sheet .category-editor-actions{
+  position:sticky!important;
+  bottom:0!important;
+  z-index:5!important;
+  padding:12px 0 max(8px,env(safe-area-inset-bottom))!important;
+  margin-top:8px!important;
+}
+.category-editor-overlay.keyboard-open .category-editor-sheet{
+  margin-top:8px!important;
+}
