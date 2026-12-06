@@ -2376,8 +2376,18 @@ function recordAppNotification(key,type,title,body,deepLink){
  const id='notice-'+String(key);
  if(data.notifications.some(item=>item&&String(item.id)===id))return false;
  const now=new Date().toISOString();
- data.notifications.unshift({id,key:String(key),type:String(type||'info'),title:String(title||'Denge bildirimi').slice(0,100),body:String(body||'').slice(0,320),deepLink:String(deepLink||'/').slice(0,160),createdAt:now,updatedAt:now,readAt:null});
+ const notice={id,key:String(key),type:String(type||'info'),title:String(title||'Denge bildirimi').slice(0,100),body:String(body||'').slice(0,320),deepLink:String(deepLink||'/').slice(0,160),createdAt:now,updatedAt:now,readAt:null};
+ data.notifications.unshift(notice);
  data.notifications=data.notifications.slice(0,250);
+ // Mirror each newly-created inbox event into Android's native notification center.
+ try{
+  if(isNativeAndroidBridge()&&typeof AndroidBridge.logNotificationEvent==='function'&&data.settings.notifications!==false){
+   const nativeCategory=['update','release'].includes(String(type))?'app':String(type)==='sync'?'system':String(type)==='security'?'security':'financial';
+   const routeMap={budget:'budget',payment:'transactions',income:'transactions',goal:'budget',reminder:'reminders',sync:'settings',security:'profile',update:'home',release:'home'};
+   const route=String(deepLink||routeMap[String(type)]||'home');
+   AndroidBridge.logNotificationEvent(id,nativeCategory,notice.title,notice.body,route);
+  }
+ }catch(error){console.warn('Android bildirim aktarımı başarısız:',error)}
  return true;
 }
 function unreadNotificationCount(){return (data.notifications||[]).filter(item=>item&&!item.readAt).length}
@@ -2423,7 +2433,7 @@ function refreshSmartNotifications(options={}){
  });
  if(data.settings.goalContributionReminders!==false)(data.goals||[]).filter(item=>item&&Number(item.autoContributionAmount)>0).forEach(item=>{
   const day=Math.min(28,Math.max(1,Number(item.autoContributionDay)||1));if(todayDate.getDate()!==day)return;
-  const goalTitle='Finansal hedef katkı günü',goalBody=(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.';const goalAdded=recordAppNotification('goal|'+item.id+'|'+today,'goal',goalTitle,goalBody,'budget');changed=goalAdded||changed;if(goalAdded&&data.settings.notifications&&notificationPermissionGranted())sendFinanceNotification(goalTitle,goalBody,'goal-contribution-'+item.id+'-'+today);
+  const goalTitle='Finansal hedef katkı günü',goalBody=(item.name||'Finansal hedef')+' için planlanan aylık katkı: '+fmt(item.autoContributionAmount)+'.';const goalAdded=recordAppNotification('goal|'+item.id+'|'+today,'goal',goalTitle,goalBody,'budget');changed=goalAdded||changed;
  });
  if(changed&&options.persist!==false)persistNotificationHistory();
 }
@@ -2538,6 +2548,14 @@ function syncNativeFinanceSchedule(){
   dailyRoutineMorningTime:data.settings.dailyRoutineMorningTime||'09:00',
   dailyRoutineEveningEnabled:data.settings.dailyRoutineEveningEnabled!==false,
   dailyRoutineEveningTime:data.settings.dailyRoutineEveningTime||'21:00',
+  expectedPaymentReminders:data.settings.expectedPaymentReminders!==false,
+  goalContributionReminders:data.settings.goalContributionReminders!==false,
+  quietHoursEnabled:data.settings.quietHoursEnabled!==false,
+  quietHoursStart:data.settings.quietHoursStart||'22:00',
+  quietHoursEnd:data.settings.quietHoursEnd||'08:00',
+  notificationCategories:data.settings.notificationCategories||{},
+  expectedIncomes:(data.expectedIncomes||[]).filter(r=>r&&r.status==='pending').map(r=>({id:String(r.id),name:String(r.name||'Beklenen işlem'),date:String(r.date||''),kind:String(r.kind||'income'),amount:Number(r.amount)||0,amountLabel:fmtMoney(r.amount),account:String(r.account||'')})),
+  goals:(data.goals||[]).filter(g=>g&&Number(g.autoContributionAmount)>0).map(g=>({id:String(g.id),name:String(g.name||'Finansal hedef'),autoContributionAmount:Number(g.autoContributionAmount)||0,amountLabel:fmtMoney(g.autoContributionAmount),autoContributionDay:Math.min(28,Math.max(1,Number(g.autoContributionDay)||1))})),
   recurringReminders:data.settings.recurringReminders!==false,
   recurringReminderDays:Number(data.settings.recurringReminderDays??1),
   recurringReminderTime:data.settings.recurringReminderTime||'09:00',
