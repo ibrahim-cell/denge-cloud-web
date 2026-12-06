@@ -85,7 +85,9 @@ async function updateRelease(releaseId, values) {
   if (!response.ok) throw new Error('Unable to update release dispatch state');
 }
 
-async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url) {
+async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url, category = 'app') {
+  const allowed = ['app', 'system', 'security', 'financial'];
+  const safeCategory = allowed.includes(String(category)) ? String(category) : 'app';
   const response = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(FCM_PROJECT_ID) + '/messages:send', {
     method: 'POST',
     headers: {
@@ -95,17 +97,15 @@ async function sendToDevice(accessToken, fcmToken, title, body, releaseId, url) 
     body: JSON.stringify({
       message: {
         token: fcmToken,
-        notification: { title, body },
-        android: {
-          priority: 'HIGH',
-          notification: {
-            channel_id: 'denge_updates',
-            click_action: 'com.denge.app.OPEN_NOTIFICATION',
-            tag: 'denge-release-' + releaseId,
-            sound: 'default'
-          }
-        },
-        data: { releaseId, url, type: 'app_update' }
+        android: { priority: 'HIGH' },
+        data: {
+          releaseId: String(releaseId),
+          url: String(url || '/'),
+          type: 'denge_notification',
+          category: safeCategory,
+          title: String(title),
+          body: String(body)
+        }
       }
     }),
     signal: AbortSignal.timeout(15000)
@@ -132,6 +132,8 @@ export default async function handler(req, res) {
   const title = String(body.title || '').trim().slice(0, 80);
   const messageBody = String(body.body || '').trim().slice(0, 240);
   const url = safePath(body.url || '/');
+  const category = ['app', 'system', 'security', 'financial'].includes(String(body.category || 'app'))
+    ? String(body.category || 'app') : 'app';
   if (!/^[A-Za-z0-9._:-]{5,100}$/.test(releaseId) || !title || !messageBody) {
     return reply(res, 400, { ok: false, error: 'release_id_title_and_body_required' });
   }
@@ -201,7 +203,7 @@ export default async function handler(req, res) {
           const invalidTokens = [];
           for (const device of devices) {
             try {
-              const result = await sendToDevice(accessToken, device.fcm_token, title, messageBody, releaseId, url);
+              const result = await sendToDevice(accessToken, device.fcm_token, title, messageBody, releaseId, url, category);
               if (result.ok) sentCount += 1;
               else {
                 failedCount += 1;
