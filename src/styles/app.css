@@ -3012,3 +3012,22 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .dark .migration-notice p{color:#a7a7ba}
 .dark .migration-notice .secondary{background:#22213a;border-color:#454064;color:#c4baff}
 .dark .quiet-hours-preferences{border-color:#303044}
+
+/* Notification history/preferences is a separate profile subpage */
+.notification-preferences-page .quick-add-fab{display:none!important}
+.notification-preferences-intro{margin:10px 0 18px;color:var(--muted,#8b90a0);font-size:12px;line-height:1.5}
+.notification-preference-row{min-height:64px}
+.notification-quiet-card{padding-bottom:12px}
+.notification-quiet-times{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px 4px}
+.notification-quiet-times label{display:grid;gap:6px;color:var(--muted,#858a9a);font-size:11px;font-weight:700}
+.notification-quiet-times .field{width:100%;min-width:0}
+.notification-quiet-card .settings-note{padding:0 14px;margin:5px 0 0;font-size:10px;line-height:1.5}
+.notification-preferences-item{display:grid;gap:4px;padding:12px 14px;border-bottom:1px solid var(--line,#eeedf4)}
+.notification-preferences-item:last-child{border-bottom:0}
+.notification-preferences-item b{font-size:12px;color:var(--text,#25283a)}
+.notification-preferences-item small,.notification-preferences-empty{font-size:10px;color:var(--muted,#8b90a0)}
+.notification-preferences-empty{padding:14px}
+.notification-open-inbox{margin:10px 0 20px;width:100%;min-height:42px;border-radius:13px}
+.dark .notification-preferences-item{border-color:#2a2c3d}
+.dark .notification-preferences-item b{color:#e9eaf1}
+.dark .notification-quiet-times label{color:#a2a6b6}
