@@ -55,6 +55,7 @@ try{processRecurring()}catch(e){}
 try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
 let page='home',addOriginPage='home',hide=false,q='',filter='all',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
 let notificationCenterOrigin={page:'home',scrollY:0};
+let notificationHistoryOrigin='notificationCenter';
 let reportPeriod='month';
 let reportWeekStart=(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 let reportDrilldown=null;
@@ -736,6 +737,7 @@ function __applyImportedBackup(raw){try{
 window.__dengeRestoreFromText=__applyImportedBackup;
 function nav(p){
  const requested=p;
+ if(p==='notificationHistory'&&page!=='notificationHistory')notificationHistoryOrigin=page;
  if(p==='add'){
   if(page!=='add')addOriginPage=page;
  }else if(p==='home'&&page==='add'){
@@ -2463,7 +2465,7 @@ function notificationHistory(){
  const items=(data.notifications||[]).filter(item=>item&&item.readAt).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
  const icons={budget:'chart',payment:'calendar',income:'income',goal:'target',reminder:'bell',sync:'cloud',security:'shield',update:'sparkles',release:'download',info:'bell'};
  const rows=items.map(item=>{const stamp=item.createdAt?new Date(item.createdAt).toLocaleString('tr-TR',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';return '<div class="notification-row is-read"><span class="notification-row-icon '+esc(item.type)+'">'+sicon(icons[item.type]||'bell')+'</span><span class="notification-row-copy"><b>'+esc(item.title||'Denge bildirimi')+'</b><span>'+esc(item.body||'')+'</span><small>'+esc(stamp)+'</small></span><span class="notification-history-read">Okundu</span></div>'}).join('');
- return header('Bildirim Geçmişi','notificationCenter')
+ return header('Bildirim Geçmişi',notificationHistoryOrigin||'notificationCenter')
  +'<div class="notification-page-actions"><span class="notification-history-count">'+items.length+' kayıtlı bildirim</span><button type="button" class="secondary danger" id="clearNotificationHistory" '+(items.length?'':'disabled')+'>'+sicon('trash')+' Geçmişi temizle</button></div>'
  +'<section class="notification-list">'+(rows||'<div class="notification-empty"><span>'+sicon('historyBell')+'</span><b>Geçmiş boş</b><small>Okundu olarak işaretlediğin bildirimler burada saklanır.</small></div>')+'</section>';
 }
