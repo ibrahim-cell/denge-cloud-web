@@ -2592,7 +2592,7 @@ async function setNotificationsEnabled(enabled){
 }
 function settings(){
  const legacyCreatedAtCount=(data.transactions||[]).filter(t=>t&&(!t.createdAt||!Number.isFinite(Date.parse(t.createdAt)))).length;
- const legacyLimitCount=(data.accounts||[]).filter(a=>a&&accountTypeOf(a)==='credit'&&a.creditLimit!=null&&a.creditLimitInitial===undefined&&!Array.isArray(a.creditLimitHistory)).length;
+ const legacyLimitCount=(data.accounts||[]).filter(a=>a&&accountTypeOf(a)==='credit'&&a.creditLimit!=null&&a.creditLimitInitial===undefined&&(!Array.isArray(a.creditLimitHistory)||a.creditLimitHistory.length===0)).length;
  const migrationNotice=(legacyCreatedAtCount||legacyLimitCount)?'<section class="migration-notice" role="note"><div class="migration-notice-title">'+sicon('info')+' Eski veri kontrolü</div><p>'+(legacyCreatedAtCount?legacyCreatedAtCount+' işlemde oluşturulma zamanı bulunmuyor. Bu kayıtların saatini otomatik tahmin etmiyoruz. ':'')+(legacyLimitCount?legacyLimitCount+' kredi hesabında geçmiş limit kaydı bulunmuyor. Eski limit hareketleri tahmin edilmeyecek. ':'')+'Mevcut kayıtlar korunur. Veri taşımadan önce yedek almanı öneririz.</p><button type="button" class="secondary" id="migrationBackupInfo">Yedekleme seçenekleri</button></section>':'';
  return header('Ayarlar','profile')+cloudSettings()+migrationNotice
  +'<div class="settings-section-label">Görünüm</div><div class="setting-group">'
