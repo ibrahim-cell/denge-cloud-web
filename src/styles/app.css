@@ -3031,3 +3031,16 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .dark .notification-preferences-item{border-color:#2a2c3d}
 .dark .notification-preferences-item b{color:#e9eaf1}
 .dark .notification-quiet-times label{color:#a2a6b6}
+
+
+/* Notification inbox, preferences and read-history separation */
+.notification-page-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
+.notification-page-actions button{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 11px;border:1px solid var(--line,#e9e6f3);border-radius:12px;background:var(--card,#fff);color:var(--accent,#695ce5);font-size:10px;font-weight:800}
+.notification-page-actions button svg,.notification-open-inbox svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.notification-page-actions button:disabled{opacity:.45;cursor:default}
+.notification-history-count{font-size:11px;font-weight:750;color:var(--muted,#858ba0)}
+.notification-history-read{flex:none;align-self:center;font-size:9px;font-weight:800;color:#7d8496}
+.dark .notification-page-actions button{background:#1a1c29;border-color:#34364a;color:#b8adff}
+.dark .notification-history-read{color:#9da4b8}
+.notification-history-page .quick-add-fab{display:none!important}
+.notification-history-page .notification-row{cursor:default}
