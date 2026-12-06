@@ -2477,7 +2477,7 @@ function notificationPreferences(){
  ];
  const rows=categories.map(([key,title,description,icon])=>'<button type="button" class="setting notification-preference-row" data-notification-category="'+key+'"><span class="setleft"><span class="seticon">'+sicon(icon)+'</span><span><b>'+title+'</b><small class="setting-sub">'+description+'</small></span></span><span class="switch '+(data.settings.notificationCategories[key]!==false?'on':'')+'"><i></i></span></button>').join('');
  const start=esc(data.settings.quietHoursStart||'22:00'),end=esc(data.settings.quietHoursEnd||'08:00');
- return header('Bildirim Ayarları',notificationCenterOrigin.page||'settings')
+ return header('Bildirim Ayarları',notificationCenterOrigin.page==='settings'?'settings':'notificationCenter')
  +'<p class="notification-preferences-intro">Hangi bildirimleri alacağını ve sessiz saatlerini buradan yönet.</p>'
  +'<div class="settings-section-label">Bildirim kategorileri</div><div class="setting-group">'+rows+'</div>'
  +'<div class="settings-section-label">Sessiz saatler</div><div class="setting-group notification-quiet-card">'
