@@ -54,6 +54,7 @@ const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.g
 try{processRecurring()}catch(e){}
 try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
 let page='home',addOriginPage='home',hide=false,q='',filter='all',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
+let notificationCenterOrigin={page:'home',scrollY:0};
 let reportPeriod='month';
 let reportWeekStart=(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 let reportDrilldown=null;
@@ -740,9 +741,21 @@ function nav(p){
  }else if(p==='home'&&page==='add'){
   p=addOriginPage||'home';
  }
+ if(p==='notificationCenter'&&page!=='notificationCenter'){
+  notificationCenterOrigin={
+   page:page==='add'?(addOriginPage||'home'):page,
+   scrollY:typeof window!=='undefined'?(window.scrollY||window.pageYOffset||0):0
+  };
+ }
+ const returningFromNotificationCenter=page==='notificationCenter'&&p===notificationCenterOrigin.page;
+ const restoreNotificationScroll=returningFromNotificationCenter?notificationCenterOrigin.scrollY:0;
  const leavingAdd=page==='add'&&p!=='add';
  page=p;render(true);
- if(requested!=='add'&&!leavingAdd)scrollTo(0,0);
+ if(requested!=='add'&&!leavingAdd){
+  if(returningFromNotificationCenter){
+   requestAnimationFrame(()=>window.scrollTo(0,restoreNotificationScroll));
+  }else scrollTo(0,0);
+ }
 }
 function txRow(t,del=false){
  const isTransfer=t.type==='transfer',isDebt=t.type==='debt';
@@ -2438,7 +2451,7 @@ function notificationCenter(){
   const stamp=item.createdAt?new Date(item.createdAt).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   return '<button type="button" class="notification-row '+(item.readAt?'is-read':'is-unread')+'" data-notification-read="'+esc(item.id)+'"><span class="notification-row-icon '+esc(item.type)+'">'+sicon(icons[item.type]||'bell')+'</span><span class="notification-row-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(stamp)+'</small></span>'+(item.readAt?'':'<i class="notification-unread-dot" aria-label="Okunmadı"></i>')+'</button>';
  }).join('');
- return header('Bildirim Merkezi','home')
+ return header('Bildirim Merkezi',notificationCenterOrigin.page||'home')
  +'<section class="notification-summary"><div><small>Toplam bildirim</small><b>'+total+'</b></div><div><small>Okunmamış</small><b>'+unread+'</b></div><button type="button" id="markAllNotificationsRead" '+(unread?'':'disabled')+'>Tümünü okundu işaretle</button></section>'
  +'<div class="notification-filters"><button type="button" data-notification-filter="all" class="'+(notificationFilter==='all'?'active':'')+'">Tümü</button><button type="button" data-notification-filter="unread" class="'+(notificationFilter==='unread'?'active':'')+'">Okunmamış</button><button type="button" data-notification-filter="finance" class="'+(notificationFilter==='finance'?'active':'')+'">Finans</button><button type="button" data-notification-filter="updates" class="'+(notificationFilter==='updates'?'active':'')+'">Güncellemeler</button></div>'
  +'<section class="notification-list">'+(rows||'<div class="notification-empty"><span>'+sicon('bell')+'</span><b>Henüz bildirim yok</b><small>Ödeme, bütçe, hedef ve güncelleme bildirimlerin burada görünecek.</small></div>')+'</section>';
