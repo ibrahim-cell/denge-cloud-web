@@ -2993,3 +2993,22 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .dark .whats-new-dismiss{background:#303448;color:#c1c6d5}
 .dark .whats-new-once{color:#8f96aa}
 @media(max-width:390px){.whats-new-card{padding:17px 14px 14px;border-radius:22px}.whats-new-art{height:88px;margin:9px auto 5px}.whats-new-art:before{width:76px;height:76px}.whats-new-art-icon{width:55px;height:55px;border-radius:17px}.whats-new-card h3{font-size:19px}.whats-new-points>div{padding:8px 9px}}
+
+/* Settings refinements: legacy data notice, notification-history icon and no add FAB */
+.settings-page .quick-add-fab{display:none!important}
+.migration-notice{margin:12px 0 16px;padding:13px 14px;border:1px solid #e6defb;border-radius:17px;background:#f8f6ff;color:#35334a}
+.migration-notice-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#6e5bc5}
+.migration-notice-title svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.migration-notice p{margin:7px 0 10px;color:#77798b;font-size:11px;line-height:1.55}
+.migration-notice .secondary{min-height:34px;padding:7px 11px;border:1px solid #ded8f4;border-radius:10px;background:#fff;color:#6554bd;font-size:11px;font-weight:700}
+.quiet-hours-preferences{padding:12px 14px;border-top:1px solid #f0eff4}
+.quiet-hours-preferences>b{display:block;font-size:12px;color:var(--text,#20243a)}
+.quiet-hours-preferences>small{display:block;margin:3px 0 9px;color:#9295a2;font-size:10px}
+.quiet-hours-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quiet-hours-fields label{display:grid;gap:5px;color:#77798b;font-size:10px}
+.quiet-hours-fields .field{width:100%;min-width:0}
+.seticon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dark .migration-notice{background:#17172a;border-color:#34304f;color:#e7e5f4}
+.dark .migration-notice p{color:#a7a7ba}
+.dark .migration-notice .secondary{background:#22213a;border-color:#454064;color:#c4baff}
+.dark .quiet-hours-preferences{border-color:#303044}
