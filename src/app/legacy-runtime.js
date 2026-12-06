@@ -764,7 +764,7 @@ function sortTransactionsNewestFirst(records){
  const dateKey=value=>String(value&&value.date||'').slice(0,10);
  const timeKey=value=>{
   const explicit=String(value&&value.time||'').trim();
-  if(/^([01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/.test(explicit))return explicit.slice(0,8).padEnd(8,':00');
+  if(/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(explicit))return explicit.slice(0,8).padEnd(8,':00');
   const stamp=Date.parse(value&&value.createdAt||'');
   if(Number.isFinite(stamp)){const d=new Date(stamp);return [String(d.getHours()).padStart(2,'0'),String(d.getMinutes()).padStart(2,'0'),String(d.getSeconds()).padStart(2,'0')].join(':')}
   return '';
@@ -2319,7 +2319,7 @@ window.__dengeAndroidBiometricResult=function(success,message){
 function sendFinanceNotification(title,body,tag){
  if(!data.settings.notifications)return false;
  const start=String(data.settings.quietHoursStart||'').trim(),end=String(data.settings.quietHoursEnd||'').trim();
- if(/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start)&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end)&&start!==end){
+ if(/^([01]\d|2[0-3]):[0-5]\d$/.test(start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(end)&&start!==end){
   const now=new Date(),minutes=now.getHours()*60+now.getMinutes(),from=Number(start.slice(0,2))*60+Number(start.slice(3)),to=Number(end.slice(0,2))*60+Number(end.slice(3));
   const quiet=from<to?(minutes>=from&&minutes<to):(minutes>=from||minutes<to);
   if(quiet)return false;
@@ -2802,8 +2802,8 @@ function appLanguage(){return data.settings.language==='en'?'en':'tr'}
 function appText(value){
  const raw=String(value==null?'':value);if(appLanguage()!=='en')return raw;
  const trimmed=raw.trim();let translated=APP_EN[trimmed]||trimmed;
- let match=trimmed.match(/^(\\d+)\\s+hesap\\s+›$/);if(match)translated=match[1]+' accounts ›';
- match=trimmed.match(/^(\\d+)\\s+kategori\\s+›$/);if(match)translated=match[1]+' categories ›';
+ let match=trimmed.match(/^(\d+)\\s+hesap\\s+›$/);if(match)translated=match[1]+' accounts ›';
+ match=trimmed.match(/^(\d+)\\s+kategori\\s+›$/);if(match)translated=match[1]+' categories ›';
  if(trimmed.startsWith('Son eşitleme: '))translated='Last sync: '+trimmed.slice('Son eşitleme: '.length);
  return raw.replace(trimmed,translated);
 }
