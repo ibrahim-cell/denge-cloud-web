@@ -771,13 +771,13 @@ function nav(p){
  }
 }
 function txRow(t,del=false){
- const isTransfer=t.type==='transfer',isDebt=t.type==='debt';
- const cls=isTransfer?'transfer':isDebt?'debt':(t.amount>0?'income':'expense');
- const icon=isTransfer?'⇄':isDebt?'₺':getCategoryIcon(t.category);
+ const isTransfer=t.type==='transfer',isDebt=t.type==='debt',isYsWallet=t.type==='ys_wallet';
+ const cls=isTransfer?'transfer':isDebt?'debt':isYsWallet?'ys-wallet':(t.amount>0?'income':'expense');
+ const icon=isTransfer?'⇄':isDebt?'₺':isYsWallet?'YS':getCategoryIcon(t.category);
  const accounts=isTransfer?transferAccountsOf(t):null;
- const meta=isTransfer?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')):(isDebt?(esc(t.person||'')+' · '+esc(t.debtTypeLabel||'Borç/Alacak')):(esc(t.category||'')+' · '+esc(t.time||'')));
+ const meta=isTransfer?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')):(isDebt?(esc(t.person||'')+' · '+esc(t.debtTypeLabel||'Borç/Alacak')):(isYsWallet?('Fiziksel '+money(t.physicalCash)+' · YS tahsilatı '+money(t.ysCashAmount)):(esc(t.category||'')+' · '+esc(t.time||''))));
  const amountLabel=isTransfer?money(transferAmountOf(t)):money(Math.abs(Number(t.amount)||0));
- return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(t.name||t.category||'Transfer')+'</b><span>'+meta+'</span></div><strong class="'+cls+'">'+(isTransfer?'':(t.amount>0?'+':'-'))+amountLabel+'</strong></div></div>';
+ return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(t.name||t.category||'Transfer')+'</b><span>'+meta+'</span></div><strong class="'+cls+'">'+(isTransfer?'':(t.amount>0?'+':'−'))+amountLabel+'</strong></div></div>';
 }
 function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1><span class="header-actions">'+(add?'<button class="round" data-nav="add">＋</button>':'')+'</span></div>'}
 function quickAddFab(){return '<button type="button" class="quick-add-fab" id="quickAddFab" aria-label="Hızlı işlem ekle" title="Hızlı işlem ekle">'+sicon('plus')+'</button>'}
@@ -832,11 +832,12 @@ function transactions(){
  const searchTerm=q?q.toLocaleLowerCase('tr-TR'):'';
  let arr=sortTransactionsNewestFirst(data.transactions).filter(t=>{
   if(searchTerm&&!Object.values(t||{}).map(v=>String(v??'')).join(' ').toLocaleLowerCase('tr-TR').includes(searchTerm))return false;
-  if(filter==='activity'&&(t.type==='transfer'||t.type==='debt'||Number(t.amount||0)===0))return false;
-  if(filter==='income'&&!(t.type!=='transfer'&&t.type!=='debt'&&Number(t.amount||0)>0))return false;
-  if(filter==='expense'&&!(t.type!=='transfer'&&t.type!=='debt'&&Number(t.amount||0)<0))return false;
+  if(filter==='activity'&&(t.type==='transfer'||t.type==='debt'||t.type==='ys_wallet'||Number(t.amount||0)===0))return false;
+  if(filter==='income'&&!(t.type!=='transfer'&&t.type!=='debt'&&t.type!=='ys_wallet'&&Number(t.amount||0)>0))return false;
+  if(filter==='expense'&&!(t.type!=='transfer'&&t.type!=='debt'&&t.type!=='ys_wallet'&&Number(t.amount||0)<0))return false;
   if(filter==='transfer'&&t.type!=='transfer')return false;
   if(filter==='debt'&&t.type!=='debt')return false;
+  if(filter==='ys_wallet'&&t.type!=='ys_wallet')return false;
   const txDate=String(t.date||'');
   if(transactionDateFrom&&txDate<transactionDateFrom)return false;
   if(transactionDateTo&&txDate>transactionDateTo)return false;
@@ -862,10 +863,11 @@ function transactions(){
  const pager=totalMatches>0&&totalMatches>30?'<div class="transaction-pager">'+(transactionLimit>30?'<button type="button" data-transactions-less>Daha az <span aria-hidden="true">↑</span></button>':'')+(transactionLimit<totalMatches?'<button type="button" data-transactions-more>Daha fazla <span aria-hidden="true">↓</span></button>':'')+'</div>':'';
  const viewSwitch='<div class="transactions-view-switch" role="tablist" aria-label="İşlem bölümü"><button type="button" role="tab" aria-selected="'+(transactionsView==='history'?'true':'false')+'" class="'+(transactionsView==='history'?'active':'')+'" data-transactions-view="history"><span class="transactions-view-icon">'+sicon('transactions')+'</span><span>İşlem Geçmişi</span></button><button type="button" role="tab" aria-selected="'+(transactionsView==='expected'?'true':'false')+'" class="'+(transactionsView==='expected'?'active':'')+'" data-transactions-view="expected"><span class="transactions-view-icon">'+sicon('calendar')+'</span><span>Bekleyen İşlemler</span></button><button type="button" role="tab" aria-selected="'+(transactionsView==='recurring'?'true':'false')+'" class="'+(transactionsView==='recurring'?'active':'')+'" data-transactions-view="recurring"><span class="transactions-view-icon">'+sicon('calendar')+'</span><span>Düzenli Ödemeler</span></button></div>';
  const pageTitle=transactionsView==='recurring'?'Düzenli Ödemeler':transactionsView==='expected'?'Bekleyen İşlemler':'İşlemler';
- const pageTop='<div class="header transactions-header"><button class="iconbtn" data-nav="home">‹</button><h1>'+pageTitle+'</h1><div class="transactions-header-actions">'+(transactionsView==='history'?searchButton:'')+(transactionsView==='history'?'<button type="button" class="desktop-new-transaction" data-nav="add"><span>'+sicon('plus')+'</span>Yeni işlem</button>':'')+'</div></div>';
+ const hasYsWallet=(data.accounts||[]).some(isYsCourierAccount);
+ const pageTop='<div class="header transactions-header"><button class="iconbtn" data-nav="home">‹</button><h1>'+pageTitle+'</h1><div class="transactions-header-actions">'+(transactionsView==='history'?searchButton:'')+(transactionsView==='history'&&hasYsWallet?'<button type="button" class="ys-reconcile-trigger" data-ys-reconcile="'+esc(String((data.accounts||[]).find(isYsCourierAccount)?.name||''))+'">'+sicon('bike')+' YS Mutabakatı</button>':'')+(transactionsView==='history'?'<button type="button" class="desktop-new-transaction" data-nav="add"><span>'+sicon('plus')+'</span>Yeni işlem</button>':'')+'</div></div>';
  if(transactionsView==='recurring')return pageTop+viewSwitch+recurring(true);
  if(transactionsView==='expected')return pageTop+viewSwitch+expectedIncomePage(true);
- return pageTop+viewSwitch+search+'<div class="seg transaction-filter-seg" aria-label="İşlem türü filtresi"><button class="'+(filter==='activity'?'on':'')+'" data-filter="activity">Gelir + Gider</button><button class="'+(filter==='income'?'on':'')+'" data-filter="income">Gelir</button><button class="'+(filter==='expense'?'on':'')+'" data-filter="expense">Gider</button><button class="'+(filter==='transfer'?'on':'')+'" data-filter="transfer">Transfer</button><button class="'+(filter==='debt'?'on':'')+'" data-filter="debt">Borç</button><button class="'+(filter==='all'?'on':'')+'" data-filter="all">Tümü</button></div>'+advancedFilters+dateFilter+body+pager;
+ return pageTop+viewSwitch+search+'<div class="seg transaction-filter-seg" aria-label="İşlem türü filtresi"><button class="'+(filter==='activity'?'on':'')+'" data-filter="activity">Gelir + Gider</button><button class="'+(filter==='income'?'on':'')+'" data-filter="income">Gelir</button><button class="'+(filter==='expense'?'on':'')+'" data-filter="expense">Gider</button><button class="'+(filter==='transfer'?'on':'')+'" data-filter="transfer">Transfer</button><button class="'+(filter==='ys_wallet'?'on':'')+'" data-filter="ys_wallet">YS Cüzdan</button><button class="'+(filter==='debt'?'on':'')+'" data-filter="debt">Borç</button><button class="'+(filter==='all'?'on':'')+'" data-filter="all">Tümü</button></div>'+advancedFilters+dateFilter+body+pager;
 }
 function parseMoneyExpression(raw){
  const input=String(raw==null?'':raw).replace(/[₺\s]/g,'').replace(/[×xX]/g,'*').replace(/[÷]/g,'/');
@@ -1261,10 +1263,11 @@ function showAccountDetailModal(accountName){
  const guidancePanel='<section class="account-guidance-panel"><div class="account-guidance-title">'+sicon('info')+'<b>Bu hesap nasıl kullanılır?</b></div><p>'+esc(accountGuidance(account))+'</p></section>';
  const html='<div class="settings-modal account-modal-overlay" id="accountDetailModal"><section class="settings-modal-card account-detail-card" role="dialog" aria-modal="true"><div class="account-detail-head"><span class="account-icon '+type+'">'+accountSvg(type)+'</span><div><h3>'+esc(account.name)+'</h3><small>'+accountTypeLabel(type)+'</small></div><button type="button" class="account-detail-close" id="accountDetailClose" aria-label="Kapat">×</button></div>'
  +(credit?'<div class="account-detail-primary"><small>Güncel kart borcu</small><strong>'+money(debt)+'</strong></div><div class="account-detail-grid"><div><small>Kullanılabilir limit</small><b>'+money(available)+'</b></div><div><small>Toplam limit</small><b>'+money(limit)+'</b></div></div>':'<div class="account-detail-primary"><small>Güncel bakiye</small><strong>'+money(balance)+'</strong></div>')
- +guidancePanel+ysPanel+fuelPanel+'<div class="account-detail-actions"><button type="button" id="accountDetailEdit">'+sicon('edit')+' Düzenle</button><button type="button" class="danger" id="accountDetailDelete">'+sicon('trash')+' Hesabı sil</button></div></section></div>';
+ +guidancePanel+ysPanel+fuelPanel+(ysWallet?'<button type="button" class="ys-reconcile-detail-btn" id="accountDetailYsReconcile">'+sicon('bike')+' YS Nakit Mutabakatı</button>':'')+'<div class="account-detail-actions"><button type="button" id="accountDetailEdit">'+sicon('edit')+' Düzenle</button><button type="button" class="danger" id="accountDetailDelete">'+sicon('trash')+' Hesabı sil</button></div></section></div>';
  const modal=mountAccessibleModal(html);
  const ysSignButtons=modal.querySelectorAll('[data-ys-sign]');ysSignButtons.forEach(button=>button.onclick=()=>{ysSignButtons.forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))})});const ysBalanceSave=modal.querySelector('#ysBalanceSave');if(ysBalanceSave)ysBalanceSave.onclick=()=>{const rawValue=parseMoneyInput(modal.querySelector('#ysAppBalanceInput').value);if(!Number.isFinite(rawValue)||rawValue<0){showAlertCard('YS uygulamasındaki bakiye tutarını sıfır veya daha büyük gir. İşaretini + / − düğmesinden seç.','Geçersiz bakiye','error');return}const sign=Number(modal.querySelector('[data-ys-sign].active')?.dataset.ysSign||1)<0?-1:1;account.ysAppBalance=Math.round(Math.abs(rawValue)*sign*100)/100;account.ysAppBalanceUpdatedAt=new Date().toISOString();save();modal.remove();showAccountDetailModal(accountName);toast('YS bakiye kontrolü güncellendi.')};
  modal.querySelector('#accountDetailClose').onclick=()=>modal.remove();
+ const ysReconcileButton=modal.querySelector('#accountDetailYsReconcile');if(ysReconcileButton)ysReconcileButton.onclick=()=>{modal.remove();showYsReconciliationModal(accountName)};
  modal.querySelector('#accountDetailEdit').onclick=()=>{modal.remove();showAccountEditModal(accountName)};
  modal.querySelector('#accountDetailDelete').onclick=()=>{modal.remove();deleteAccountByName(accountName)};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
@@ -3278,6 +3281,7 @@ function showDebtTransactionDetail(id,tx,debt){
 }
 function showTransactionDetail(id){
  const t=findTx(id);if(!t)return;
+ if(t.type==='ys_wallet'||t.ysReconciliationId){showYsReconciliationDetail(id,t);return}
  if(t.creditPlanId!=null){showCreditPaymentDetail(t);return}
  if(t.type==='debt'){
   const debt=findDebtForTransaction(t);
@@ -3334,8 +3338,14 @@ async function deleteTransactionAndSync(id){
  const deletedTx=(data.transactions||[]).find(item=>String(item.id)===String(id));
  if(!deletedTx)return;
  if(deletedTx.creditPlanId!=null){deleteCreditPaymentTransaction(id);return}
+ const isYsReconciliation=deletedTx.type==='ys_wallet'||!!deletedTx.ysReconciliationId;
  const debt=deletedTx.type==='debt'?findDebtForTransaction(deletedTx):null;
- if(debt){
+ if(isYsReconciliation){
+  const reconciliationId=String(deletedTx.ysReconciliationId||deletedTx.reconciliationId||'');
+  const linked=(data.transactions||[]).filter(item=>item.type==='ys_wallet'&&String(item.ysReconciliationId||item.reconciliationId||'')===reconciliationId||item.ysReconciliationId&&String(item.ysReconciliationId)===reconciliationId);
+  linked.forEach(item=>markTransactionDeleted(item.id));
+  data.transactions=(data.transactions||[]).filter(item=>!(item.type==='ys_wallet'&&String(item.ysReconciliationId||item.reconciliationId||'')===reconciliationId||item.ysReconciliationId&&String(item.ysReconciliationId)===reconciliationId));
+ }else if(debt){
   const isOrigin=String(debt.openingTransactionId||'')===String(deletedTx.id)||!isDebtPaymentTransaction(deletedTx);
   if(isOrigin){
    const origin=findDebtOriginTransaction(debt);
@@ -3670,7 +3680,8 @@ const profilePhotoBtn=document.getElementById('profilePhotoBtn');if(profilePhoto
  document.querySelectorAll('[data-goal-contribute]').forEach(b=>b.onclick=()=>showGoalContributionModal(b.dataset.goalContribute));
  document.querySelectorAll('[data-goal-auto]').forEach(b=>b.onclick=()=>toggleGoalAutoContribution(b.dataset.goalAuto));
  document.querySelectorAll('[data-goal-edit]').forEach(b=>b.onclick=()=>showGoalEditModal(b.dataset.goalEdit));
- document.querySelectorAll('[data-goal-delete]').forEach(b=>b.onclick=()=>deleteGoalRecord(b.dataset.goalDelete));const addBudget=document.getElementById('addBudget');if(addBudget)addBudget.onclick=()=>showBudgetModal();document.querySelectorAll('[data-budget-cat]').forEach(b=>b.onclick=()=>showBudgetModal(b.dataset.budgetCat));document.querySelectorAll('[data-home-add]').forEach(b=>b.onclick=()=>{window.homeAddType=b.dataset.homeAdd;nav('add')});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;transactionLimit=30;render()});const dateFrom=document.getElementById('transactionDateFrom'),dateTo=document.getElementById('transactionDateTo'),accountFilterSelect=document.getElementById('transactionAccountFilter'),categoryFilterSelect=document.getElementById('transactionCategoryFilter');if(dateFrom)dateFrom.onchange=()=>{transactionDateFrom=dateFrom.value;transactionLimit=30;render()};if(dateTo)dateTo.onchange=()=>{transactionDateTo=dateTo.value;transactionLimit=30;render()};if(accountFilterSelect)accountFilterSelect.onchange=()=>{transactionAccountFilter=accountFilterSelect.value;transactionLimit=30;render()};if(categoryFilterSelect)categoryFilterSelect.onchange=()=>{transactionCategoryFilter=categoryFilterSelect.value;transactionLimit=30;render()};document.querySelectorAll('[data-date-clear]').forEach(b=>b.onclick=()=>{filter='activity';transactionDateFrom='';transactionDateTo='';transactionAccountFilter='all';transactionCategoryFilter='all';q='';searchOpen=false;transactionLimit=30;render()});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteTransactionAndSync(b.dataset.del));document.querySelectorAll('[data-cat-type]').forEach(b=>b.onclick=()=>{window.catType=b.dataset.catType;render()});const addCategory=document.getElementById('addCategory');if(addCategory)addCategory.onclick=()=>openAddCategoryModal(addCategory.dataset.categoryAdd||window.catType||'expense');document.querySelectorAll('[data-category-empty-add]').forEach(b=>b.onclick=()=>openAddCategoryModal(b.dataset.categoryEmptyAdd||window.catType||'expense'));
+ document.querySelectorAll('[data-goal-delete]').forEach(b=>b.onclick=()=>deleteGoalRecord(b.dataset.goalDelete));const addBudget=document.getElementById('addBudget');if(addBudget)addBudget.onclick=()=>showBudgetModal();document.querySelectorAll('[data-budget-cat]').forEach(b=>b.onclick=()=>showBudgetModal(b.dataset.budgetCat));document.querySelectorAll('[data-home-add]').forEach(b=>b.onclick=()=>{window.homeAddType=b.dataset.homeAdd;nav('add')});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;transactionLimit=30;render()});
+ document.querySelectorAll('[data-ys-reconcile]').forEach(b=>b.onclick=()=>showYsReconciliationModal(b.dataset.ysReconcile));const dateFrom=document.getElementById('transactionDateFrom'),dateTo=document.getElementById('transactionDateTo'),accountFilterSelect=document.getElementById('transactionAccountFilter'),categoryFilterSelect=document.getElementById('transactionCategoryFilter');if(dateFrom)dateFrom.onchange=()=>{transactionDateFrom=dateFrom.value;transactionLimit=30;render()};if(dateTo)dateTo.onchange=()=>{transactionDateTo=dateTo.value;transactionLimit=30;render()};if(accountFilterSelect)accountFilterSelect.onchange=()=>{transactionAccountFilter=accountFilterSelect.value;transactionLimit=30;render()};if(categoryFilterSelect)categoryFilterSelect.onchange=()=>{transactionCategoryFilter=categoryFilterSelect.value;transactionLimit=30;render()};document.querySelectorAll('[data-date-clear]').forEach(b=>b.onclick=()=>{filter='activity';transactionDateFrom='';transactionDateTo='';transactionAccountFilter='all';transactionCategoryFilter='all';q='';searchOpen=false;transactionLimit=30;render()});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteTransactionAndSync(b.dataset.del));document.querySelectorAll('[data-cat-type]').forEach(b=>b.onclick=()=>{window.catType=b.dataset.catType;render()});const addCategory=document.getElementById('addCategory');if(addCategory)addCategory.onclick=()=>openAddCategoryModal(addCategory.dataset.categoryAdd||window.catType||'expense');document.querySelectorAll('[data-category-empty-add]').forEach(b=>b.onclick=()=>openAddCategoryModal(b.dataset.categoryEmptyAdd||window.catType||'expense'));
 document.querySelectorAll('[data-cat-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openEditCategoryModal(window.catType||'expense',b.dataset.catEdit);});
 document.querySelectorAll('[data-cat-delete]').forEach(b=>b.onclick=e=>{e.stopPropagation();confirmDeleteCategory(window.catType||'expense',b.dataset.catDelete);});
 bindCategoryReorder();
