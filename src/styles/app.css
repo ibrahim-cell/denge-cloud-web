@@ -3168,3 +3168,21 @@ html.keyboard-visible .confirm-card {
 .dark .fuel-card-topup b{color:#8be0b8}
 .dark .fuel-card-topup small{color:#9bbdaa}
 @media(max-width:390px){.fuel-card-analytics{padding:11px}.fuel-card-metrics>div{padding:8px}.fuel-card-metrics b{font-size:12px}}
+
+
+/* Accounts page: visible create action and separated asset/liability groups */
+.account-main-head{align-items:center;margin:14px 2px 10px}
+.account-main-head>b{display:flex;align-items:baseline;gap:8px}
+.account-main-head>b small{font-size:9px;font-weight:600;color:#9299aa}
+.account-add-primary{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:1px solid #dcd7fa;border-radius:11px;background:#eeeaff;color:#6557d8;font-size:10px;font-weight:850;white-space:nowrap}
+.account-add-primary svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.account-group{margin:0 0 12px}
+.account-group .account-section-head{margin:10px 2px 7px}
+.account-group .account-section-head>strong{font-size:11px;color:#159b70}
+.account-group.account-liabilities .account-section-head>strong{color:#df6573}
+.account-group .accounts{display:grid;gap:7px}
+.account-group .account{margin:0}
+.dark .account-add-primary{background:#292541;border-color:#403a67;color:#c0b6ff}
+.dark .account-group .account-section-head>strong{color:#66d7a8}
+.dark .account-group.account-liabilities .account-section-head>strong{color:#ff8997}
+@media(max-width:390px){.account-add-primary{min-height:32px;padding:0 9px;font-size:9px}.account-main-head>b{font-size:12px}}
