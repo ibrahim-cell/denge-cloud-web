@@ -329,9 +329,12 @@ function accountBalanceSummary(){
 }
 function budgetMetricsForMonth(ym){
  const tx=(data.transactions||[]).filter(t=>String(t.date||'').slice(0,7)===ym&&t.type!=='transfer'&&t.type!=='debt');
- const income=tx.filter(t=>Number(t.amount||0)>0).reduce((s,t)=>s+Number(t.amount||0),0);
- const expense=-tx.filter(t=>Number(t.amount||0)<0).reduce((s,t)=>s+Number(t.amount||0),0);
- const byCategory={};tx.filter(t=>Number(t.amount||0)<0).forEach(t=>{const k=String(t.category||'Diğer');byCategory[k]=(byCategory[k]||0)+Math.abs(Number(t.amount)||0)});
+ const income=tx.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0).reduce((s,t)=>s+Number(t.amount||0),0);
+ const expenseGross=-tx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0).reduce((s,t)=>s+Number(t.amount||0),0);
+ const refundTotal=tx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0).reduce((s,t)=>s+Number(t.amount||0),0);
+ const expense=Math.max(0,expenseGross-refundTotal);
+ const byCategory={};tx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0).forEach(t=>{const k=String(t.category||'Diğer');byCategory[k]=(byCategory[k]||0)+Math.abs(Number(t.amount)||0)});
+ tx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0).forEach(t=>{const k=String(t.category||'Diğer');byCategory[k]=Math.max(0,(byCategory[k]||0)-Number(t.amount||0))});
  const entries=Object.entries(data.budgets||{}).filter(([,v])=>Number(v)>0);
  const budgetRemaining=entries.reduce((s,[k,v])=>s+(Number(v||0)-Number(byCategory[k]||0)),0);
  const cashflowRemaining=income-expense;
@@ -709,7 +712,7 @@ function sanitizeDengeData(src){
      return {id:'fix-import-'+i,type:kind==='Gelir'?'income':'expense',name:String(x[5]||x[0]||'İşlem').trim()||'İşlem',category:String(x[0]||'Diğer'),amount:Number(x[1])||0,date,time,account};
    });
  }else{
-   tx=(Array.isArray(src.transactions)?src.transactions:[]).filter(t=>{const type=t&&t.type;return type==='income'||type==='expense'||type==='transfer'||type==='debt';}).map(t=>{
+   tx=(Array.isArray(src.transactions)?src.transactions:[]).filter(t=>{const type=t&&t.type;return type==='income'||type==='expense'||type==='refund'||type==='transfer'||type==='debt';}).map(t=>{
      const x=Object.assign({},t);
      if(x.type==='transfer'){x.amount=0;x.transferAmount=Math.abs(Number(x.transferAmount!==undefined?x.transferAmount:0))||0;}
      else{x.amount=Number(x.amount)||0;}
@@ -956,8 +959,12 @@ function analysis(){
  const metrics=(from,to)=>{
   const all=(data.transactions||[]).filter(t=>{const d=String(t.date||'').slice(0,10);return d>=from&&d<=to});
   const tx=all.filter(t=>t.type!=='transfer'&&t.type!=='debt'&&Number(t.amount||0)!==0);
-  const incomeTx=tx.filter(t=>Number(t.amount||0)>0),expenseTx=tx.filter(t=>Number(t.amount||0)<0);
-  const income=creditRound(incomeTx.reduce((a,t)=>a+Number(t.amount||0),0)),expense=creditRound(-expenseTx.reduce((a,t)=>a+Number(t.amount||0),0));
+  const refundTx=tx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0);
+  const incomeTx=tx.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0),grossExpenseTx=tx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0);
+  const refundTotal=refundTx.reduce((a,t)=>a+Number(t.amount||0),0);
+  const expenseGross=-grossExpenseTx.reduce((a,t)=>a+Number(t.amount||0),0);
+  const income=creditRound(incomeTx.reduce((a,t)=>a+Number(t.amount||0),0)),expense=creditRound(Math.max(0,expenseGross-refundTotal));
+  const expenseTx=grossExpenseTx.concat(refundTx);
   const principalTx=all.filter(t=>t.creditPaymentKind==='loanPrincipal'),cardTx=all.filter(t=>t.creditPaymentKind==='card');
   const principal=creditRound(principalTx.reduce((a,t)=>a+Math.abs(Number(t.amount)||0),0)),cardPay=creditRound(cardTx.reduce((a,t)=>a+Math.abs(Number(t.transferAmount)||0),0));
   return {income,expense,net:creditRound(income-expense),incomeTx,expenseTx,tx,principalTx,cardTx,principal,cardPay,count:tx.length};
@@ -966,8 +973,8 @@ function analysis(){
  const active=metrics(range.a,range.b);
  const priorRange=reportPeriod==='year'?{a:(year-1)+'-01-01',b:(year-1)+'-12-31'}:reportPeriod==='week'?{a:day(ws,-7),b:day(we,-7)}:(()=>{const k=month(ym,-1),p=k.split('-').map(Number);return {a:k+'-01',b:k+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0')}})();
  const prior=metrics(priorRange.a,priorRange.b);
- const summarize=tx=>Object.entries(tx.reduce((a,t)=>{const k=t.category||'Diğer';if(!a[k])a[k]={amount:0,count:0,tx:[]};a[k].amount+=Math.abs(Number(t.amount)||0);a[k].count++;a[k].tx.push(t);return a},{})).map(([category,v])=>({category,amount:creditRound(v.amount),count:v.count,tx:v.tx})).sort((a,b)=>b.amount-a.amount);
- const incomes=summarize(active.incomeTx),expenses=summarize(active.expenseTx);
+ const summarize=(tx,isExpense=false)=>{const grouped=tx.reduce((a,t)=>{const k=t.category||'Diğer';if(!a[k])a[k]={amount:0,count:0,tx:[]};a[k].amount+=(isExpense&&t.type==='refund'?-1:1)*Math.abs(Number(t.amount)||0);a[k].count++;a[k].tx.push(t);return a},{});return Object.entries(grouped).map(([category,v])=>({category,amount:creditRound(Math.max(0,v.amount)),count:v.count,tx:v.tx})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount)};
+ const incomes=summarize(active.incomeTx),expenses=summarize(active.expenseTx,true);
  const colors=['#6d5dfc','#ef6b77','#55c7a0','#f1b55b','#7b9cf5','#d48bdc','#6bc4d4','#9d8af2','#d88f5c','#4da9a0'];
  const total=analysisMode==='income'?active.income:analysisMode==='expense'?active.expense:active.net;
  const modeLabel=analysisMode==='income'?'Gelir kaynakları':analysisMode==='expense'?'Gider kategorileri':'Gelir / gider dengesi';
