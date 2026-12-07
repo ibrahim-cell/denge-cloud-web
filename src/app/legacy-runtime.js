@@ -3371,7 +3371,10 @@ function showEditTransaction(id){
   if(!Number.isFinite(n)||n<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}
   if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}
   if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(account))){showAlertCard('İşlemin bağlı olacağı hesabı seçin.','Hesap seçilmedi','error');return}
-  const nextAmount=Math.round((type==='income'?n:-n)*100)/100,currentBalance=Number(computedAccountBalances()[account]||0);
+  const nextAmount=Math.round((type==='income'?n:-n)*100)/100;
+  const linkedRefundTotal=(data.transactions||[]).filter(x=>x.type==='refund'&&String(x.refundOfTransactionId||'')===String(t.id)).reduce((sum,x)=>sum+Math.max(0,Number(x.amount)||0),0);
+  if(linkedRefundTotal>0&&(type!=='expense'||Math.abs(nextAmount)+0.009<linkedRefundTotal)){showAlertCard('Gider tutarı, daha önce kaydedilen iade toplamından düşük olamaz. Önce bağlı iadeleri kontrol et.','İşlem güncellenemedi','error');return}
+  const currentBalance=Number(computedAccountBalances()[account]||0);
   const oldContribution=String(t.account||'')===String(account)?Number(t.amount||0):0;
   const afterBalance=Math.round((currentBalance-oldContribution+nextAmount)*100)/100;
   const commitTransactionEdit=()=>{
