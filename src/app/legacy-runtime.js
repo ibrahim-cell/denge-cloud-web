@@ -3178,13 +3178,19 @@ function showTransactionDetail(id){
  const detailGrid=isTransfer
   ?'<div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Hedef hesap</small><b>'+esc(accounts.to||'—')+'</b></div><div class="tx-detail-cell"><small>Tarih</small><b>'+esc(t.date||'—')+'</b></div><div class="tx-detail-cell"><small>Saat</small><b>'+esc(t.time||'—')+'</b></div></div>'
   :'<div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kategori</small><b>'+esc(t.category||'—')+'</b></div><div class="tx-detail-cell"><small>Hesap</small><b>'+esc(t.account||'—')+'</b></div><div class="tx-detail-cell"><small>Tarih</small><b>'+esc(t.date||'—')+'</b></div><div class="tx-detail-cell"><small>Saat</small><b>'+esc(t.time||'—')+'</b></div></div>';
- const html='<div class="tx-detail-modal" id="txDetailModal"><div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon(isTransfer?'transfer':(t.amount>=0?'wallet':'tag'))+'</span><div><h3>'+esc(t.name||headerCategory)+'</h3><p>'+esc(headerCategory)+' · '+esc(t.date||'')+' · '+esc(t.time||'')+'</p></div><button class="tx-close" id="txDetailClose">×</button></div><div class="tx-detail-amount '+amountClass+'">'+amountPrefix+money(amount)+'</div>'+detailGrid+'<div class="tx-modal-actions"><button class="tx-edit-btn" id="txEditBtn">'+sicon('edit')+' Düzenle</button><button class="tx-delete-btn" id="txDeleteBtn">'+sicon('trash')+' Sil</button></div></div></div>';
+ const refundable=!isTransfer&&t.type==='expense'&&Number(t.amount)<0;
+ const linkedRefunds=(data.transactions||[]).filter(x=>x.type==='refund'&&String(x.refundOfTransactionId||'')===String(t.id));
+ const refunded=linkedRefunds.reduce((sum,x)=>sum+Math.max(0,Number(x.amount)||0),0);
+ const refundInfo=refundable?'<div class="tx-detail-grid"><div class="tx-detail-cell"><small>İade edilen</small><b>'+money(refunded)+'</b></div><div class="tx-detail-cell"><small>Kalan iade hakkı</small><b>'+money(Math.max(0,Math.abs(Number(t.amount)||0)-refunded))+'</b></div></div>':'';
+ const refundButton=refundable?'<button class="tx-edit-btn" id="txRefundBtn">'+sicon('undo')+' İade et</button>':'';
+ const html='<div class="tx-detail-modal" id="txDetailModal"><div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon(isTransfer?'transfer':(t.amount>=0?'wallet':'tag'))+'</span><div><h3>'+esc(t.name||headerCategory)+'</h3><p>'+esc(headerCategory)+' · '+esc(t.date||'')+' · '+esc(t.time||'')+'</p></div><button class="tx-close" id="txDetailClose">×</button></div><div class="tx-detail-amount '+amountClass+'">'+amountPrefix+money(amount)+'</div>'+detailGrid+refundInfo+'<div class="tx-modal-actions">'+refundButton+'<button class="tx-edit-btn" id="txEditBtn">'+sicon('edit')+' Düzenle</button><button class="tx-delete-btn" id="txDeleteBtn">'+sicon('trash')+' Sil</button></div></div></div>';
  document.body.insertAdjacentHTML('beforeend',html);
  const modal=document.getElementById('txDetailModal');
  document.getElementById('txDetailClose').onclick=()=>modal.remove();
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
  document.getElementById('txEditBtn').onclick=()=>{modal.remove();showEditTransaction(id)};
  document.getElementById('txDeleteBtn').onclick=()=>{modal.remove();showTransactionDelete(id)};
+ const refundBtn=document.getElementById('txRefundBtn');if(refundBtn)refundBtn.onclick=()=>{modal.remove();showExpenseRefundModal(id)};
 }
 function showExpenseRefundModal(expenseId){
  const expense=findTx(expenseId);if(!expense||expense.type!=='expense'||Number(expense.amount)>=0)return;
