@@ -3326,3 +3326,86 @@ html.keyboard-visible .confirm-card {
   .account-action-icon{width:26px;height:26px;border-radius:8px}
   .account-action-tile b{font-size:9px}
 }
+
+
+/* Account guidance and courier wallet reconciliation. */
+.account-type-help{
+  display:block;
+  margin-top:7px;
+  color:var(--muted,#858b9d);
+  font-size:11px;
+  line-height:1.5;
+}
+.account-guidance-panel,.ys-wallet-guidance{
+  margin:12px 0;
+  padding:13px;
+  border:1px solid var(--border,#e5e5ed);
+  border-radius:14px;
+  background:var(--surface-soft,rgba(120,125,150,.07));
+}
+.account-guidance-title,.ys-wallet-guidance-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--text,#292b3a);
+  font-size:13px;
+  font-weight:800;
+}
+.account-guidance-title svg,.ys-wallet-guidance-head>span svg{
+  width:18px;height:18px;flex:none;
+}
+.account-guidance-panel p,.ys-wallet-guidance p{
+  margin:8px 0 0;
+  color:var(--muted,#858b9d);
+  font-size:12px;
+  line-height:1.55;
+}
+.ys-wallet-guidance{
+  border-color:rgba(34,197,94,.28);
+  background:linear-gradient(145deg,rgba(34,197,94,.08),rgba(90,130,210,.045));
+}
+.ys-wallet-guidance-head>span{
+  display:grid;place-items:center;
+  width:32px;height:32px;border-radius:10px;
+  color:#16a879;background:rgba(34,197,94,.13);
+}
+.ys-wallet-guidance-head small{
+  display:block;margin-top:2px;
+  color:var(--muted,#858b9d);
+  font-size:10px;font-weight:600;
+}
+.ys-wallet-guidance label{
+  display:block;margin:12px 0 6px;
+  color:var(--text,#292b3a);
+  font-size:11px;font-weight:750;
+}
+.ys-balance-check{display:flex;gap:7px;min-width:0}
+.ys-balance-check input{
+  flex:1;min-width:0;width:0;
+  height:40px;padding:0 11px;
+  border:1px solid var(--border,#dedee8);
+  border-radius:10px;
+  background:var(--surface,#fff);
+  color:var(--text,#292b3a);
+  font:inherit;font-size:13px;
+}
+.ys-balance-check button{
+  flex:none;padding:0 13px;
+  border:0;border-radius:10px;
+  background:#16a879;color:#fff;
+  font-size:11px;font-weight:800;
+}
+.ys-balance-result{
+  display:block;margin-top:8px;
+  font-size:11px;font-weight:750;line-height:1.45;
+}
+.ys-balance-result.muted{color:var(--muted,#858b9d);font-weight:550}
+.ys-balance-result.matched{color:#16a879}
+.ys-balance-result.mismatch{color:#e18a43}
+.dark .account-guidance-panel,.dark .ys-wallet-guidance{
+  border-color:#34364b;background:linear-gradient(145deg,rgba(26,29,46,.92),rgba(22,25,39,.9));
+}
+.dark .ys-wallet-guidance{border-color:rgba(34,197,94,.25);background:linear-gradient(145deg,rgba(20,47,41,.58),rgba(24,30,45,.92))}
+.dark .account-guidance-title,.dark .ys-wallet-guidance-head{color:#eef0fa}
+.dark .ys-balance-check input{border-color:#3b3e54;background:#111421;color:#f2f3f8}
+.dark .ys-wallet-guidance label{color:#eef0fa}
