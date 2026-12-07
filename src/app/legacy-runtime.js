@@ -3186,6 +3186,30 @@ function showTransactionDetail(id){
  document.getElementById('txEditBtn').onclick=()=>{modal.remove();showEditTransaction(id)};
  document.getElementById('txDeleteBtn').onclick=()=>{modal.remove();showTransactionDelete(id)};
 }
+function showExpenseRefundModal(expenseId){
+ const expense=findTx(expenseId);if(!expense||expense.type!=='expense'||Number(expense.amount)>=0)return;
+ const gross=Math.abs(Number(expense.amount)||0);
+ const already=(data.transactions||[]).filter(t=>t.type==='refund'&&String(t.refundOfTransactionId||'')===String(expense.id)).reduce((sum,t)=>sum+Math.max(0,Number(t.amount)||0),0);
+ const remaining=Math.max(0,Math.round((gross-already)*100)/100);
+ if(remaining<=0.009){showAlertCard('Bu giderin iade edilebilir tutarının tamamı zaten kaydedilmiş.','İade tamamlandı','info');return}
+ const accounts=(data.accounts||[]).filter(a=>isRealAccount(a.name));
+ const defaultAccount=accounts.some(a=>String(a.name)===String(expense.account))?expense.account:(accounts[0]?.name||'');
+ const html='<div class="settings-modal" id="expenseRefundModal"><div class="settings-modal-card goal-modal-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('undo')+'</span><div><h3>Gider iadesi</h3><p>'+esc(expense.name||expense.category||'Gider')+' · Kalan iade '+money(remaining)+'</p></div></div><div class="goal-fields"><div class="goal-field"><label>İade tutarı</label><input id="refundAmount" class="field" inputmode="decimal" value="'+esc(String(remaining))+'"></div><div class="goal-field"><label>İadenin yatırıldığı hesap</label>'+styledSelectMarkup('refundAccount',accounts.map(a=>a.name),defaultAccount,'İade hesabını seç','account','Hesap seç')+'</div><div class="goal-field"><label>İade tarihi</label>'+styledDatePickerMarkup('refundDate',localDateISO(),'İade tarihi seç')+'</div><div class="goal-field"><label>Açıklama · isteğe bağlı</label><input id="refundNote" class="field" maxlength="100" placeholder="Örn. Ürün iadesi"></div></div><div class="goal-actions"><button class="goal-cancel" id="refundCancel">Vazgeç</button><button class="goal-primary" id="refundSave">İadeyi kaydet</button></div></div></div>';
+ const modal=mountAccessibleModal(html);bindStyledSelects(modal);bindStyledDatePickers(modal);
+ modal.querySelector('#refundCancel').onclick=()=>modal.remove();
+ modal.querySelector('#refundSave').onclick=()=>{
+  const amount=parseMoneyExpression(modal.querySelector('#refundAmount').value),account=modal.querySelector('#refundAccount').value,date=modal.querySelector('#refundDate').value,note=modal.querySelector('#refundNote').value.trim();
+  const latest=findTx(expenseId);
+  const alreadyNow=(data.transactions||[]).filter(t=>t.type==='refund'&&String(t.refundOfTransactionId||'')===String(expenseId)).reduce((sum,t)=>sum+Math.max(0,Number(t.amount)||0),0);
+  const left=Math.max(0,Math.round((Math.abs(Number(latest&&latest.amount)||0)-alreadyNow)*100)/100);
+  if(!latest||latest.type!=='expense'||!Number.isFinite(amount)||amount<=0||amount>left+0.009){showAlertCard('İade tutarı kalan iade hakkını aşamaz.','İade kaydedilemedi','error');return}
+  if(!accounts.some(a=>String(a.name)===String(account))){showAlertCard('İadenin yatırıldığı hesabı seç.','Hesap gerekli','error');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>localDateISO()){showAlertCard('Bugün veya daha eski geçerli bir iade tarihi seç.','Tarih geçersiz','error');return}
+  const transaction={id:'refund-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type:'refund',name:note||('İade · '+(latest.name||latest.category||'Gider')),category:latest.category||'Diğer',amount:Math.round(amount*100)/100,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account,refundOfTransactionId:String(latest.id),refundOfName:String(latest.name||latest.category||'Gider'),refundNote:note,createdAt:new Date().toISOString()};
+  data.transactions.unshift(transaction);save();modal.remove();render(true);toast(money(amount)+' iade olarak '+account+' hesabına eklendi.');
+ };
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
 async function deleteTransactionAndSync(id){
  const deletedTx=(data.transactions||[]).find(item=>String(item.id)===String(id));
  if(!deletedTx)return;
