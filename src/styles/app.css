@@ -3044,3 +3044,69 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .dark .notification-history-read{color:#9da4b8}
 .notification-history-page .quick-add-fab{display:none!important}
 .notification-history-page .notification-row{cursor:default}
+
+
+/* Keyboard-aware modal scrolling: keep every editor reachable above the Android IME. */
+.quick-add-overlay,
+.form-editor-overlay,
+.settings-modal,
+.cal-modal {
+  top: var(--app-visual-viewport-top, 0px) !important;
+  height: var(--app-visual-viewport-height, 100dvh) !important;
+  max-height: var(--app-visual-viewport-height, 100dvh) !important;
+  bottom: auto !important;
+}
+.quick-add-overlay,
+.form-editor-overlay {
+  padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+}
+.quick-add-sheet,
+.form-editor-sheet {
+  max-height: calc(var(--app-visual-viewport-height, 100dvh) - 16px) !important;
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+.settings-modal-card,
+.goal-modal-card,
+.picker-card,
+.confirm-card,
+.cal-card {
+  max-height: calc(var(--app-visual-viewport-height, 100dvh) - 32px);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.quick-add-sheet .add-page,
+.form-editor-card {
+  min-height: 0;
+}
+html.keyboard-visible .quick-add-overlay,
+html.keyboard-visible .form-editor-overlay {
+  align-items: flex-end;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+html.keyboard-visible .quick-add-sheet,
+html.keyboard-visible .form-editor-sheet {
+  max-height: calc(var(--app-visual-viewport-height, 100dvh) - 8px) !important;
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+html.keyboard-visible .settings-modal {
+  align-items: flex-start;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+html.keyboard-visible .settings-modal-card,
+html.keyboard-visible .goal-modal-card,
+html.keyboard-visible .picker-card,
+html.keyboard-visible .confirm-card {
+  max-height: calc(var(--app-visual-viewport-height, 100dvh) - 16px);
+}
