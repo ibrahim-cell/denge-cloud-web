@@ -1109,7 +1109,9 @@ function showAccountEditModal(accountName){
 
 function accounts(){
  const summary=accountBalanceSummary(),realAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)),accountIssues=accountReferenceIssues();
- const cards=realAccounts.map(a=>{
+ const assetAccounts=realAccounts.filter(a=>accountTypeOf(a)!=='credit'&&Number(summary.balances[a.name]||0)>=0);
+ const liabilityAccounts=realAccounts.filter(a=>accountTypeOf(a)==='credit'||Number(summary.balances[a.name]||0)<0);
+ const renderAccountCard=a=>{
   const type=accountTypeOf(a),balance=Number(summary.balances[a.name]||0),credit=type==='credit';
   const limit=Math.max(0,Number(a.creditLimit)||0),debt=credit?(limit>0?Math.max(0,limit-balance):Math.max(0,-balance)):0;
   const available=credit?Math.max(0,balance):0;
@@ -1117,16 +1119,20 @@ function accounts(){
   return '<article class="account" data-account-card="'+esc(String(a.name))+'" data-account-name="'+esc(String(a.name))+'" tabindex="0" role="button" aria-label="'+esc(a.name)+' hesap detayları">'
    +'<span class="account-icon '+type+'">'+accountSvg(type)+'</span>'
    +'<div class="account-copy"><b>'+esc(a.name)+'</b><span class="account-type-label">'+esc(sub)+'</span></div>'
-   +'<div class="account-balance"><strong class="'+((credit?debt:balance)<0?'expense':'')+'">'+money(credit?debt:balance)+'</strong><small>'+(credit?'Kart borcu':'Bakiye')+'</small></div>'
+   +'<div class="account-balance"><strong class="'+((credit||balance<0)?'expense':'')+'">'+money(credit?debt:balance)+'</strong><small>'+(credit?'Kart borcu':balance<0?'Eksi bakiye':'Bakiye')+'</small></div>'
    +'<button type="button" class="account-action more" data-account-menu="'+esc(String(a.name))+'" aria-label="'+esc(a.name)+' hesap işlemleri">'+sicon('dots')+'</button>'
    +'</article>';
- }).join('');
- return '<div class="account-header">'+header('Hesaplar','profile').replace('<span></span>','<button class="account-add" id="addAccount" aria-label="Hesap ekle">'+sicon('plus')+'</button>')+'</div>'
+ };
+ const section=(title,amount,kind,items)=>'<section class="account-group '+kind+'"><div class="account-section-head"><b>'+title+'</b><strong>'+money(amount)+'</strong></div><div class="accounts">'+(items.length?items.map(renderAccountCard).join(''):'<div class="account-empty">Bu bölümde henüz hesap yok.</div>')+'</div></section>';
+ const assetTotal=assetAccounts.reduce((sum,a)=>sum+Math.max(0,Number(summary.balances[a.name]||0)),0);
+ const liabilityTotal=liabilityAccounts.reduce((sum,a)=>sum+(accountTypeOf(a)==='credit'?Math.max(0,(Number(a.creditLimit)||0)-Number(summary.balances[a.name]||0)):Math.abs(Math.min(0,Number(summary.balances[a.name]||0)))),0);
+ return '<div class="account-header">'+header('Hesaplar','profile')+'</div>'
  +'<section class="account-net-hero"><div><small>TOPLAM NET VARLIK</small><strong>'+money(summary.net)+'</strong><span>Toplam varlıklar − borçlar</span></div><span class="account-net-icon">'+sicon('chart')+'</span></section>'
  +'<div class="account-summary-grid"><div><small>Toplam varlık</small><b>'+money(summary.assets)+'</b></div><div class="liability"><small>Kredi kartı borcu</small><b>'+money(summary.creditCardDebt)+'</b></div><div class="liability"><small>Diğer borç / eksi bakiye</small><b>'+money(summary.otherLiabilities)+'</b></div></div>'
  +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
- +'<div class="account-section-head"><b>Hesaplarım</b><small>'+realAccounts.length+' hesap · Sıralamak için menüyü kullan</small></div>'
- +'<div class="accounts" id="accountsList">'+(cards||'<div class="account-empty">Henüz hesap yok. Yeni hesap ekleyerek başlayabilirsin.</div>')+'</div>'
+ +'<div class="account-section-head account-main-head"><b>Hesaplarım <small>'+realAccounts.length+' hesap</small></b><button type="button" class="account-add account-add-primary" id="addAccount">'+sicon('plus')+' Hesap ekle</button></div>'
+ +section('Varlık hesapları',assetTotal,'account-assets',assetAccounts)
+ +section('Borç ve eksi bakiyeler',liabilityTotal,'account-liabilities',liabilityAccounts)
  +'<button type="button" class="account-info-trigger" id="accountInfoTrigger">'+sicon('info')+' Hesap ve kredi kartı bakiyesi nasıl hesaplanır?</button>';
 }
 function showWhatsNewAccounts(){
