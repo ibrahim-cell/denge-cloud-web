@@ -3482,3 +3482,112 @@ html.keyboard-visible .confirm-card {
   .ys-balance-check{gap:5px}
   .ys-balance-check button#ysBalanceSave{padding:0 10px}
 }
+
+
+/* YS courier cash reconciliation — separate operating ledger and personal tip income. */
+.ys-reconcile-trigger{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;padding:0 10px;border:1px solid rgba(139,124,255,.34);
+  border-radius:11px;background:linear-gradient(135deg,rgba(139,124,255,.15),rgba(74,133,220,.11));
+  color:#9c8cff;font-size:10px;font-weight:850;white-space:nowrap;
+}
+.ys-reconcile-trigger svg,.ys-reconcile-detail-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ys-reconcile-detail-btn{
+  width:100%;min-height:44px;margin-top:14px;padding:0 12px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid rgba(139,124,255,.32);border-radius:12px;
+  background:linear-gradient(135deg,rgba(139,124,255,.14),rgba(74,133,220,.08));
+  color:#8b7cff;font-size:11px;font-weight:850;
+}
+.account-group.account-operations .account-section-head>strong{color:#8b7cff}
+.dark .account-group.account-operations .account-section-head>strong{color:#b1a5ff}
+.txrow.ys-wallet .caticon{background:#eeeaff;color:#7866dc;font-size:10px;font-weight:900;letter-spacing:-.4px}
+.txrow.ys-wallet>strong,.txrow.ys-wallet .txmain b{color:#8877e8!important}
+.dark .txrow.ys-wallet .caticon{background:#2c2848;color:#b4a8ff}
+.dark .txrow.ys-wallet>strong,.dark .txrow.ys-wallet .txmain b{color:#b4a8ff!important}
+.ys-reconcile-overlay{
+  position:fixed;inset:0;z-index:10070;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;background:rgba(5,7,15,.72);backdrop-filter:blur(7px);
+}
+.ys-reconcile-card{
+  width:min(460px,100%);max-height:min(90vh,850px);overflow:auto;
+  padding:19px;border:1px solid #e8e5f3;border-radius:22px;
+  background:#fff;color:#25283a;box-shadow:0 24px 80px rgba(0,0,0,.3);
+}
+.ys-reconcile-head{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.ys-reconcile-head>div{flex:1;min-width:0}
+.ys-reconcile-head h3{margin:0;font-size:17px;font-weight:900}
+.ys-reconcile-head p{margin:4px 0 0;color:#8a90a0;font-size:10px;line-height:1.4}
+.ys-reconcile-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:13px;background:#eeeaff;color:#7968df}
+.ys-reconcile-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ys-reconcile-card>label{display:block;margin:12px 0 6px;color:#45495b;font-size:11px;font-weight:800}
+.ys-reconcile-card>label small{color:#9a9eaa;font-size:9px;font-weight:550}
+.ys-reconcile-account{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #ece9f7;border-radius:12px;background:#f7f5ff}
+.ys-reconcile-account span{color:#888da0;font-size:10px}
+.ys-reconcile-account b{color:#7866dc;font-size:11px}
+.ys-reconcile-input{display:flex;align-items:center;gap:8px;height:45px;padding:0 12px;border:1px solid #e6e4ee;border-radius:12px;background:#fafaff;color:#777d90}
+.ys-reconcile-input>span{font-size:13px;font-weight:800}
+.ys-reconcile-input input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#272a3a;font:inherit;font-size:15px;font-weight:800}
+.ys-reconcile-help{display:block;margin-top:7px;color:#9297a7;font-size:9px;line-height:1.5}
+.ys-reconcile-kind{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.ys-reconcile-kind>span{color:#555a6d;font-size:10px;font-weight:800}
+.ys-reconcile-kind>div{display:flex;gap:5px}
+.ys-reconcile-kind button{padding:7px 10px;border:1px solid #e7e4f1;border-radius:9px;background:#f6f5fb;color:#7e8294;font-size:10px;font-weight:800}
+.ys-reconcile-kind button.active{border-color:#b8f0d6;background:#eafaf2;color:#13986d}
+.ys-reconcile-preview{margin-top:13px;padding:12px;border:1px solid #e5e2f0;border-radius:14px;background:#f8f7fc}
+.ys-reconcile-preview-line{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:#7b8091;font-size:10px}
+.ys-reconcile-preview-line b{font-size:11px;white-space:nowrap}
+.ys-reconcile-preview-line b.negative{color:#e36b7a}
+.ys-reconcile-preview-line b.positive{color:#149b70}
+.ys-reconcile-preview-result{display:grid;gap:3px;margin-top:8px;padding-top:9px;border-top:1px solid #e8e6f0}
+.ys-reconcile-preview-result small{color:#9095a5;font-size:8px;font-weight:900;letter-spacing:.7px}
+.ys-reconcile-preview-result strong{color:#159b70;font-size:23px;font-weight:900;letter-spacing:-.5px}
+.ys-reconcile-preview-result span{color:#858a9a;font-size:9px;line-height:1.45}
+.ys-reconcile-preview-result.negative strong{color:#db6574}
+.ys-reconcile-preview-result.zero strong{color:#7d8292}
+.ys-reconcile-card input.field{width:100%;height:42px;padding:0 11px;border:1px solid #e6e4ee;border-radius:11px;background:#fafaff;color:#25283a;font-size:12px}
+.ys-reconcile-footnote{margin:12px 0 0;padding:10px 11px;border-radius:11px;background:#f4f2fb;color:#898ea0;font-size:9px;line-height:1.5}
+.ys-reconcile-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:15px}
+.ys-reconcile-actions button{min-height:43px;border-radius:11px;font-size:11px;font-weight:850}
+.ys-reconcile-actions .goal-primary:disabled{opacity:.42;cursor:not-allowed}
+.dark .ys-reconcile-card{border-color:#34374b;background:#171a27;color:#eef0fa;box-shadow:0 25px 80px rgba(0,0,0,.55)}
+.dark .ys-reconcile-head p,.dark .ys-reconcile-help{color:#9299ad}
+.dark .ys-reconcile-icon{background:#302a50;color:#b7aaff}
+.dark .ys-reconcile-card>label,.dark .ys-reconcile-kind>span{color:#e2e4ef}
+.dark .ys-reconcile-account{border-color:#3a3655;background:#211f36}
+.dark .ys-reconcile-account span{color:#a1a4b5}
+.dark .ys-reconcile-input,.dark .ys-reconcile-card input.field{border-color:#373b50;background:#111522;color:#eef0fa}
+.dark .ys-reconcile-input input{color:#eef0fa}
+.dark .ys-reconcile-kind button{border-color:#393b51;background:#222538;color:#a5a9bb}
+.dark .ys-reconcile-kind button.active{border-color:#285a4b;background:#1b382f;color:#6bdcb0}
+.dark .ys-reconcile-preview{border-color:#393b51;background:#111522}
+.dark .ys-reconcile-preview-line{color:#a4a8b8}
+.dark .ys-reconcile-preview-result{border-color:#37394d}
+.dark .ys-reconcile-preview-result span,.dark .ys-reconcile-preview-result small{color:#969bad}
+.dark .ys-reconcile-footnote{background:#202337;color:#9da2b7}
+.dark .ys-reconcile-detail-row{border-color:#383b50}
+.ys-reconcile-detail-row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #eceaf3;font-size:11px}
+.ys-reconcile-detail-row span{color:#858b9d}
+.ys-reconcile-detail-row b{color:#33374a}
+.ys-reconcile-detail-row.result b{color:#149b70;font-size:15px}
+.ys-reconcile-detail-income{display:grid;gap:4px;margin-top:12px;padding:11px;border-radius:12px;background:#eef9f3;color:#168b67;font-size:10px}
+.ys-reconcile-detail-income b{font-size:12px}
+.ys-reconcile-detail-note{color:#82889a;font-size:10px}
+.dark .ys-reconcile-detail-row{border-color:#383b50}
+.dark .ys-reconcile-detail-row b{color:#eef0fa}
+.dark .ys-reconcile-detail-row.result b{color:#6bdcb0}
+.dark .ys-reconcile-detail-income{background:#1a342d;color:#6bdcb0}
+.dark .ys-reconcile-detail-note{color:#a1a6b8}
+@media(max-width:520px){
+  .transactions-header-actions{gap:5px}
+  .ys-reconcile-trigger{min-height:34px;padding:0 7px;font-size:9px}
+  .ys-reconcile-card{padding:16px;border-radius:19px}
+  .ys-reconcile-head h3{font-size:15px}
+  .ys-reconcile-kind{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:380px){
+  .transactions-header-actions .ys-reconcile-trigger{width:34px;min-width:34px;padding:0;font-size:0;gap:0}
+  .transactions-header-actions .ys-reconcile-trigger svg{width:17px;height:17px}
+  .transaction-filter-seg button[data-filter="ys_wallet"]{font-size:9px}
+}
