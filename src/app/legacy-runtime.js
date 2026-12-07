@@ -3272,6 +3272,11 @@ async function deleteTransactionAndSync(id){
     expected.updatedAt=new Date().toISOString();clearExpectedIncomeAlertState(expected.id);
    }
   }
+  if(deletedTx.type==='expense'){
+   const linkedRefunds=(data.transactions||[]).filter(tx=>tx.type==='refund'&&String(tx.refundOfTransactionId||'')===String(deletedTx.id));
+   linkedRefunds.forEach(tx=>markTransactionDeleted(tx.id));
+   data.transactions=(data.transactions||[]).filter(tx=>!linkedRefunds.some(refund=>String(refund.id)===String(tx.id)));
+  }
   markTransactionDeleted(id);
   data.transactions=(data.transactions||[]).filter(item=>String(item.id)!==String(id));
  }
