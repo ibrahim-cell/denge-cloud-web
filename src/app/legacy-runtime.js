@@ -1119,13 +1119,15 @@ function showAccountEditModal(accountName){
 
 function accounts(){
  const summary=accountBalanceSummary(),realAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)),accountIssues=accountReferenceIssues();
- const assetAccounts=realAccounts.filter(a=>accountTypeOf(a)!=='credit'&&Number(summary.balances[a.name]||0)>=0);
- const liabilityAccounts=realAccounts.filter(a=>accountTypeOf(a)==='credit'||Number(summary.balances[a.name]||0)<0);
+ const ysAccounts=realAccounts.filter(isYsCourierAccount);
+ const personalAccounts=realAccounts.filter(a=>!isYsCourierAccount(a));
+ const assetAccounts=personalAccounts.filter(a=>accountTypeOf(a)!=='credit'&&Number(summary.balances[a.name]||0)>=0);
+ const liabilityAccounts=personalAccounts.filter(a=>accountTypeOf(a)==='credit'||Number(summary.balances[a.name]||0)<0);
  const renderAccountCard=a=>{
   const type=accountTypeOf(a),balance=Number(summary.balances[a.name]||0),credit=type==='credit';
   const limit=Math.max(0,Number(a.creditLimit)||0),debt=credit?(limit>0?Math.max(0,limit-balance):Math.max(0,-balance)):0;
   const available=credit?Math.max(0,balance):0;
-  const sub=credit?(limit>0?'Kullanılabilir '+money(available)+' / '+money(limit):'Kart limiti tanımlanmamış'):accountTypeLabel(type);
+  const sub=isYsCourierAccount(a)?'Kurye operasyon hesabı':credit?(limit>0?'Kullanılabilir '+money(available)+' / '+money(limit):'Kart limiti tanımlanmamış'):accountTypeLabel(type);
   return '<article class="account" data-account-card="'+esc(String(a.name))+'" data-account-name="'+esc(String(a.name))+'" tabindex="0" role="button" aria-label="'+esc(a.name)+' hesap detayları">'
    +'<span class="account-icon '+type+'">'+accountSvg(type)+'</span>'
    +'<div class="account-copy"><b>'+esc(a.name)+'</b><span class="account-type-label">'+esc(sub)+'</span></div>'
@@ -1142,6 +1144,7 @@ function accounts(){
  +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
  +'<div class="account-section-head account-main-head"><b>Hesaplarım <small>'+realAccounts.length+' hesap</small></b></div>'
  +section('Varlık hesapları',assetTotal,'account-assets',assetAccounts)
+ +section('Kurye operasyon hesapları',ysAccounts.reduce((sum,a)=>sum+Number(summary.balances[a.name]||0),0),'account-operations',ysAccounts)
  +section('Borç ve eksi bakiyeler',liabilityTotal,'account-liabilities',liabilityAccounts)
  +'<section class="account-actions-panel" aria-label="Hesap işlemleri"><div class="account-actions-head"><b>Hesap İşlemleri</b><span aria-hidden="true">→</span></div><div class="account-actions-grid"><button type="button" class="account-action-tile" id="accountActionAdd"><span class="account-action-icon add">'+sicon('plus')+'</span><b>Hesap ekle</b></button><button type="button" class="account-action-tile" id="accountActionTransfer"><span class="account-action-icon transfer">'+sicon('transfer')+'</span><b>Transfer</b></button><button type="button" class="account-action-tile" id="accountActionAnalysis"><span class="account-action-icon analysis">'+sicon('chart')+'</span><b>Hesap analizi</b></button></div></section>'
  +'<button type="button" class="account-info-trigger" id="accountInfoTrigger">'+sicon('info')+' Hesap ve kredi kartı bakiyesi nasıl hesaplanır?</button>';
