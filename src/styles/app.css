@@ -3186,3 +3186,72 @@ html.keyboard-visible .confirm-card {
 .dark .account-group .account-section-head>strong{color:#66d7a8}
 .dark .account-group.account-liabilities .account-section-head>strong{color:#ff8997}
 @media(max-width:390px){.account-add-primary{min-height:32px;padding:0 9px;font-size:9px}.account-main-head>b{font-size:12px}}
+
+
+/* Accounts page — restore the three quick actions from the approved reference layout. */
+.account-actions-panel{
+  margin:2px 0 12px;
+  padding:12px 10px 10px;
+  border:1px solid #e7e6ef;
+  border-radius:15px;
+  background:transparent;
+}
+.account-actions-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin:0 2px 9px;
+  color:var(--text,#25283a);
+  font-size:12px;
+  font-weight:850;
+}
+.account-actions-head>span{font-size:17px;line-height:1;color:var(--muted,#858b9d)}
+.account-actions-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+.account-action-tile{
+  min-width:0;
+  min-height:58px;
+  padding:7px 4px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  border:1px solid transparent;
+  border-radius:10px;
+  background:#f0eff4;
+  color:#343747;
+  text-align:center;
+  transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+.account-action-tile:active{transform:scale(.98)}
+.account-action-tile:focus-visible{outline:2px solid #36c5ff;outline-offset:2px}
+.account-action-tile b{
+  display:block;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  font-size:9px;
+  line-height:1.25;
+  font-weight:800;
+}
+.account-action-icon{width:18px;height:18px;display:grid;place-items:center;flex:none}
+.account-action-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.account-action-icon.add{color:#16b978}
+.account-action-icon.transfer{color:#7d8492}
+.account-action-icon.analysis{color:#7d8492}
+.dark .account-actions-panel{border-color:#303030;background:transparent}
+.dark .account-actions-head{color:#ededf0}
+.dark .account-actions-head>span{color:#b9bbc3}
+.dark .account-action-tile{background:#303030;color:#f0f0f2}
+.dark .account-action-tile:active{background:#393939}
+.dark .account-action-icon.transfer,.dark .account-action-icon.analysis{color:#c1c4cb}
+@media(max-width:390px){
+  .account-actions-panel{padding:10px 8px 8px;margin-bottom:10px}
+  .account-actions-grid{gap:5px}
+  .account-action-tile{min-height:54px;padding:6px 3px;gap:4px}
+  .account-action-tile b{font-size:8.5px}
+}
