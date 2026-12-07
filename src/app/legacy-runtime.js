@@ -1232,6 +1232,7 @@ function showYsReconciliationModal(accountName){
   const time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
   const note=modal.querySelector('#ysReconcileNote').value.trim();
   const walletTransaction={id:'ys-wallet-'+reconciliationId,type:'ys_wallet',name:'YS Nakit Mutabakatı',category:'YS Cüzdan',amount:-Math.round(platform*100)/100,date,time,account:String(ysAccount.name),physicalCash:Math.round(physical*100)/100,ysCashAmount:Math.round(platform*100)/100,cashDifference:difference,incomeCategory:difference>0?incomeCategory:'',reconciliationId,ysReconciliationId:reconciliationId,note,createdAt:new Date().toISOString()};
+  if(ysAccount.ysAppBalance!==undefined&&Number.isFinite(Number(ysAccount.ysAppBalance))){ysAccount.ysAppBalance=Math.round((Number(ysAccount.ysAppBalance)-platform)*100)/100;ysAccount.ysAppBalanceUpdatedAt=new Date().toISOString()}
   data.transactions.unshift(walletTransaction);
   if(difference>0.009){
    data.transactions.unshift({id:'ys-income-'+reconciliationId,type:'income',name:incomeCategory+' · YS nakit farkı',category:incomeCategory,amount:difference,date,time,account:String(cashAccount.name),ysReconciliationId:reconciliationId,ysReconciliationIncome:true,createdAt:new Date().toISOString(),note:note||'YS nakit mutabakatı'});
