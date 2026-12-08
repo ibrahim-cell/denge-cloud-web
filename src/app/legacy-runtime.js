@@ -1,5 +1,5 @@
 import { accountBalanceAtDateCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
-import { mountAccessibleModal } from './modal-accessibility.js';
+import { mountAccessibleModal, releaseAccessibleModal } from './modal-accessibility.js';
 
 (function(){
 const KEY='denge-v3';
@@ -2940,6 +2940,7 @@ function showCloudAuthModal(initialMode='login'){
   const current=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
   if(mandatoryAuth&&!(current&&current.userId))return;
   window.__dengeCloudAuthDismissed=true;
+  releaseAccessibleModal(overlay);
   overlay.remove();
   setAppGate(false);
  };
@@ -2951,6 +2952,9 @@ function showCloudAuthModal(initialMode='login'){
   event.stopPropagation();
   try{localStorage.setItem('denge-cloud-offline-mode-v1','1')}catch(_){}
   window.__dengeCloudAuthDismissed=true;
+  // Explicitly release the modal stack before removing the auth layer. This
+  // synchronously restores #app from inert, including on Android WebView.
+  releaseAccessibleModal(overlay);
   overlay.remove();
   setAppGate(false);
   const appRoot=document.getElementById('app');
@@ -2958,10 +2962,15 @@ function showCloudAuthModal(initialMode='login'){
    appRoot.inert=false;
    appRoot.removeAttribute('inert');
    appRoot.removeAttribute('aria-hidden');
-   appRoot.style.pointerEvents='';
+   appRoot.style.removeProperty('pointer-events');
   }
+  document.body.style.removeProperty('overflow');
   updateCloudPanel();
   if(typeof render==='function')render(true);
+  requestAnimationFrame(()=>{
+   const root=document.getElementById('app');
+   if(root){root.inert=false;root.removeAttribute('inert');root.removeAttribute('aria-hidden');root.style.removeProperty('pointer-events')}
+  });
   toast('Çevrimdışı mod açıldı. Bu cihazdaki kayıtların kullanılabilir.');
  };
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'&&!mandatoryAuth)close()});
