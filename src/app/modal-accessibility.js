@@ -135,7 +135,7 @@ function inspectNode(node) {
   });
 }
 
-function removeNode(node) {
+export function releaseAccessibleModal(node) {
   if (!(node instanceof Element)) return;
   const removed = modalStack.filter(entry =>
     entry.modal === node || (typeof node.contains === 'function' && node.contains(entry.modal))
@@ -145,6 +145,8 @@ function removeNode(node) {
     const index = modalStack.indexOf(entry);
     if (index >= 0) modalStack.splice(index, 1);
   }
+  // Restore the background synchronously. Waiting for MutationObserver after
+  // an overlay is removed can leave the app inert during immediate navigation.
   syncModalLayers();
   const restore = removed[0].previous;
   if (restore && restore.isConnected && !modalStack.length) {
@@ -157,6 +159,10 @@ function removeNode(node) {
       (first || top.dialog).focus({ preventScroll: true });
     });
   }
+}
+
+function removeNode(node) {
+  releaseAccessibleModal(node);
 }
 
 function activeModal() {
