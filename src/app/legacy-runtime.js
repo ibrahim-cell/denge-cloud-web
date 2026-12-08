@@ -1181,7 +1181,7 @@ function accounts(){
  +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
  +'<div class="account-section-head account-main-head"><b>Hesaplarım <small>'+realAccounts.length+' hesap</small></b></div>'
  +section('Varlık hesapları',assetTotal,'account-assets',assetAccounts)
- +section('Kurye operasyon hesapları',ysAccounts.reduce((sum,a)=>sum+Number(summary.balances[a.name]||0),0),'account-operations',ysAccounts)
+ +(ysAccounts.length?section('Özel Cüzdan',ysAccounts.reduce((sum,a)=>sum+Number(summary.balances[a.name]||0),0),'account-operations',ysAccounts):'')
  +section('Borç ve eksi bakiyeler',liabilityTotal,'account-liabilities',liabilityAccounts)
  +'<section class="account-actions-panel" aria-label="Hesap işlemleri"><div class="account-actions-head"><b>Hesap İşlemleri</b><span aria-hidden="true">→</span></div><div class="account-actions-grid"><button type="button" class="account-action-tile" id="accountActionAdd"><span class="account-action-icon add">'+sicon('plus')+'</span><b>Hesap ekle</b></button><button type="button" class="account-action-tile" id="accountActionTransfer"><span class="account-action-icon transfer">'+sicon('transfer')+'</span><b>Transfer</b></button><button type="button" class="account-action-tile" id="accountActionAnalysis"><span class="account-action-icon analysis">'+sicon('chart')+'</span><b>Hesap analizi</b></button></div></section>'
  +'<button type="button" class="account-info-trigger" id="accountInfoTrigger">'+sicon('info')+' Hesap ve kredi kartı bakiyesi nasıl hesaplanır?</button>';
