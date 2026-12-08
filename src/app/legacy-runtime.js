@@ -634,6 +634,12 @@ function computedAccountBalances(){
    return;
   }
   const account=String(t.account||'');
+  // YS cüzdan hareketleri yalnızca YS Cüzdan hesabını etkiler; eski/bozuk kayıtlarda hesap Nakit görünse bile fiziksel nakde yazılmaz.
+  if(type==='ys_wallet'){
+   const walletAccount=(data.accounts||[]).find(a=>String(a.name||'')===account&&isYsCourierAccount(a));
+   if(walletAccount&&out[account]!==undefined)out[account]+=Number(t.amount||0);
+   return;
+  }
   if(account&&out[account]!==undefined)out[account]+=Number(t.amount||0);
  });
  (data.accounts||[]).forEach(a=>{
