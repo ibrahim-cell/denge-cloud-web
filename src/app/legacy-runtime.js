@@ -2080,6 +2080,7 @@ a.badgeLira='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 6v12l
 a.briefcaseBusiness='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>';
 a.arrowUpCircle='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17V7m-4 4 4-4 4 4"/></svg>';
 a.historyBell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4M17 3l2-1M19 5l2 0"/></svg>';
+a.scale='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5h13a3 3 0 0 1 3 3V19H7a4 4 0 0 1-4-4V6a3 3 0 0 1 3-3h12"/><path d="M3.5 8H18"/><path d="M16.5 13.5h4.5v3h-4.5a1.5 1.5 0 0 1 0-3Z"/><path d="M8 11.5a3 3 0 0 1 4.8-2.4M12.8 9.1l-.1 2.2-2.1-.1M12.5 16a3 3 0 0 1-4.8 2.4M7.7 18.4l.1-2.2 2.1.1"/></svg>';
 return a[name]||a.info}
 function debtDirectionOf(debt){return debt&&debt.direction==='payable'?'payable':'receivable'}
 function showDebtRecordModal(debtId){
