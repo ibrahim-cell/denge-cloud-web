@@ -3948,3 +3948,21 @@ html.keyboard-visible .confirm-card {
 .ys-mutabakat-actions .ys-mutabakat-history-button{grid-column:1/-1;min-height:37px}
 .dark .ys-mutabakat-actions .secondary{border-color:#303449;background:#1b1e2d;color:#eef0fa}
 .ys-mutabakat-page .account-summary-grid>div b{overflow-wrap:anywhere}
+
+
+/* Compact YS reconciliation detail actions: consistent with Denge's action buttons. */
+.ys-reconcile-detail-actions{display:flex!important;align-items:center;gap:8px;margin-top:16px}
+.ys-reconcile-detail-actions button{flex:1 1 0;min-width:0;min-height:42px!important;height:42px!important;padding:0 12px!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:12px!important;font-size:12px!important;font-weight:800;line-height:1.2}
+.ys-reconcile-detail-actions button svg{width:16px!important;height:16px!important;max-width:16px;max-height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ys-reconcile-detail-actions .goal-cancel{background:#292d3d;color:#d8dbea}
+.ys-reconcile-detail-actions .tx-edit-btn{background:linear-gradient(135deg,#6655e9,#8068f2);color:#fff;box-shadow:0 5px 14px rgba(103,85,233,.18)}
+.ys-reconcile-detail-actions .tx-delete-btn{background:#3a252f;color:#ff9aaa}
+.ys-reconcile-edit-card{max-height:min(90dvh,760px);overflow-y:auto}
+.ys-reconcile-edit-card .ys-reconcile-head{margin-bottom:14px}
+.ys-reconcile-edit-card .ys-reconcile-preview{margin:12px 0}
+.ys-reconcile-edit-card .ys-reconcile-card>label{margin-top:12px}
+.ys-reconcile-edit-card .ys-reconcile-footnote{margin-top:12px}
+@media(max-width:520px){
+ .ys-reconcile-detail-actions{gap:7px}
+ .ys-reconcile-detail-actions button{min-height:40px!important;height:40px!important;padding:0 8px!important;font-size:11px!important}
+}
