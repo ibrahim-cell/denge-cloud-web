@@ -3864,3 +3864,39 @@ html.keyboard-visible .confirm-card {
     gap:10px!important;
   }
 }
+
+/* Denge 1.1.5 release notes: compact, readable on mobile and desktop */
+.whats-new-card-115{
+  width:min(430px,100%)!important;
+  max-height:min(90dvh,780px)!important;
+  padding:19px 17px 15px!important;
+  text-align:left!important;
+  background:linear-gradient(145deg,rgba(35,36,66,.97),rgba(22,27,43,.98))!important;
+  border:1px solid rgba(174,160,255,.25)!important;
+  box-shadow:0 28px 90px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.08)!important;
+  color:#f4f2ff!important;
+}
+.whats-new-card-115 .whats-new-kicker{display:flex!important;width:max-content!important;margin:0 auto!important;background:rgba(132,111,239,.17)!important;color:#c7bbff!important;border:1px solid rgba(177,159,255,.18)!important}
+.whats-new-card-115 .whats-new-art{height:76px!important;margin:8px auto 4px!important}
+.whats-new-card-115 .whats-new-art:before{width:66px!important;height:66px!important;border-radius:21px!important;background:linear-gradient(145deg,rgba(135,111,247,.3),rgba(49,183,157,.2))!important}
+.whats-new-card-115 .whats-new-art-icon{width:49px!important;height:49px!important;border-radius:16px!important;background:linear-gradient(145deg,#7663ef,#328fbc)!important}
+.whats-new-card-115 .whats-new-art-icon svg{width:24px!important;height:24px!important}
+.whats-new-card-115 h3{text-align:center!important;margin:3px 0 6px!important;font-size:20px!important;color:#fff!important}
+.whats-new-card-115>p{max-width:340px!important;text-align:center!important;margin:0 auto 12px!important;color:#b8b5d0!important;font-size:10px!important}
+.whats-new-card-115 .whats-new-points{gap:6px!important}
+.whats-new-card-115 .whats-new-points>div{grid-template-columns:30px minmax(0,1fr)!important;column-gap:9px!important;padding:8px 9px!important;border:1px solid rgba(194,181,255,.14)!important;border-radius:12px!important;background:rgba(255,255,255,.045)!important}
+.whats-new-card-115 .whats-new-points>div>span{width:28px!important;height:28px!important;border-radius:9px!important;background:rgba(137,116,242,.17)!important;color:#c3b3ff!important}
+.whats-new-card-115 .whats-new-points b{font-size:10px!important;line-height:1.25!important;color:#f2efff!important}
+.whats-new-card-115 .whats-new-points small{font-size:9px!important;line-height:1.35!important;color:#aaa8c1!important}
+.whats-new-card-115 .whats-new-actions{grid-template-columns:1fr auto!important;gap:8px!important;margin-top:12px!important}
+.whats-new-card-115 .whats-new-actions button{min-height:41px!important;padding:9px 13px!important;font-size:10px!important}
+.whats-new-card-115 .whats-new-primary{background:linear-gradient(105deg,#725fe8,#4f9ec3)!important;box-shadow:0 8px 18px rgba(103,85,220,.2)!important}
+.whats-new-card-115 .whats-new-dismiss{padding-left:17px!important;padding-right:17px!important;background:rgba(255,255,255,.08)!important;color:#d1cde5!important;border:1px solid rgba(255,255,255,.08)!important}
+.whats-new-card-115 .whats-new-once{color:#9290ab!important;font-size:8px!important;margin-top:9px!important}
+@media(max-width:390px){
+ .whats-new-card-115{padding:15px 12px 12px!important;border-radius:21px!important}
+ .whats-new-card-115 .whats-new-art{height:67px!important;margin:6px auto 3px!important}
+ .whats-new-card-115 h3{font-size:18px!important}
+ .whats-new-card-115 .whats-new-points>div{padding:7px 8px!important}
+ .whats-new-card-115 .whats-new-actions button{min-height:39px!important}
+}
