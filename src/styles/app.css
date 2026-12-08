@@ -3939,3 +3939,12 @@ html.keyboard-visible .confirm-card {
 .dark .mutabakat-page .mutabakat-intro-card{border-color:#343b50;background:linear-gradient(135deg,rgba(0,168,255,.13),rgba(54,197,255,.045))}
 .dark .mutabakat-intro-card b,.dark .mutabakat-welcome ul{color:#eef2ff}
 .dark .mutabakat-intro-card p,.dark .mutabakat-welcome p{color:#aeb7ca}
+
+
+/* YS wallet: separate company credits from customer cash collections. */
+.ys-mutabakat-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0 16px}
+.ys-mutabakat-actions button{min-width:0;min-height:43px;padding:9px 12px;border-radius:13px;font:inherit;font-size:11px;font-weight:850;line-height:1.25}
+.ys-mutabakat-actions .secondary{border:1px solid var(--line,#e8e6ef);background:var(--card,#fff);color:var(--text,#25283a)}
+.ys-mutabakat-actions .ys-mutabakat-history-button{grid-column:1/-1;min-height:37px}
+.dark .ys-mutabakat-actions .secondary{border-color:#303449;background:#1b1e2d;color:#eef0fa}
+.ys-mutabakat-page .account-summary-grid>div b{overflow-wrap:anywhere}
