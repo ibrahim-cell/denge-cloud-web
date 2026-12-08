@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.4.10-interaction';
+const CACHE_NAME = 'denge-static-v1.4.11-modal-release';
 const VITE_PRECACHE = [];
 const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
