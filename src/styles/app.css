@@ -3657,3 +3657,13 @@ html.keyboard-visible .confirm-card {
 .home-balance-primary-group .home-balance-eye-row .balance-eye svg{width:16px!important;height:16px!important}
 .home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
 @media(max-width:380px){.home-balance-primary-group .balance-main .balance-direction{width:40px!important;height:40px!important;flex-basis:40px!important}.home-balance-primary-group .balance-main .balance-direction svg{width:29px!important;height:29px!important}}
+
+/* Exact compact status stack: eye centered directly beneath the balance arrow */
+.home-balance .balance-main{display:flex!important;align-items:flex-start!important;gap:9px!important;min-height:0!important;margin:2px 0 0!important;width:max-content!important;max-width:100%!important}
+.home-balance .balance-main>strong{align-self:flex-start!important;line-height:1.05!important;margin:0!important;padding:0!important}
+.home-balance .balance-indicator-stack{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:1px!important;margin:0!important;padding:0!important}
+.home-balance .balance-indicator-stack .balance-direction{width:38px!important;height:38px!important;flex:0 0 38px!important;border-radius:12px!important;margin:0!important}
+.home-balance .balance-indicator-stack .balance-direction svg{width:28px!important;height:28px!important}
+.home-balance .balance-indicator-stack .balance-eye{width:25px!important;height:23px!important;flex:0 0 25px!important;display:grid!important;place-items:center!important;margin:0!important;padding:3px!important;border-radius:8px!important;background:rgba(255,255,255,.075)!important;border:1px solid rgba(232,224,255,.15)!important;color:#ddd5ff!important}
+.home-balance .balance-indicator-stack .balance-eye svg{width:16px!important;height:16px!important}
+.home-balance .balance-main+.home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
