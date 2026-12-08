@@ -3900,3 +3900,25 @@ html.keyboard-visible .confirm-card {
  .whats-new-card-115 .whats-new-points>div{padding:7px 8px!important}
  .whats-new-card-115 .whats-new-actions button{min-height:39px!important}
 }
+
+
+/* Compact expandable transaction filters */
+.transaction-filter-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 11px}
+.transaction-filter-current{min-width:0;color:#687184;font-size:12px;font-weight:800}
+.transaction-filter-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid #e5e1f2;border-radius:13px;background:#fff;color:#6557e9;font-size:11px;font-weight:800;box-shadow:0 3px 10px rgba(35,29,75,.04)}
+.transaction-filter-toggle.active{border-color:#cfc6ff;background:#f2efff}
+.transaction-filter-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.transaction-filter-toggle i{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#6d5ce8;color:#fff;font-size:9px;font-style:normal}
+.transaction-filter-panel{display:grid;gap:10px;margin:0 0 12px;padding:11px;border:1px solid #e9e6f2;border-radius:17px;background:#f2f0f8}
+.transaction-filter-panel[hidden]{display:none!important}
+.transaction-filter-panel .transaction-filter-seg{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;background:transparent;border-radius:0}
+.transaction-filter-panel .transaction-filter-seg button{flex:1 1 calc(33.333% - 6px);min-width:0;min-height:35px;padding:8px 7px;border:1px solid #e8e5f0;border-radius:11px;background:#fff;color:#737b8d;font-size:10px;font-weight:750;white-space:nowrap}
+.transaction-filter-panel .transaction-filter-seg button.on{border-color:#cfc6ff;background:#e9e5ff;color:#6254dc}
+.transaction-filter-panel .transaction-advanced-filters,.transaction-filter-panel .transaction-date-filter{margin:0}
+.dark .transaction-filter-current{color:#aeb5c7}
+.dark .transaction-filter-toggle{border-color:#38334f;background:#1d1e2d;color:#b7aaff;box-shadow:none}
+.dark .transaction-filter-toggle.active{border-color:#6557bd;background:#292441}
+.dark .transaction-filter-panel{border-color:#343047;background:#191b29}
+.dark .transaction-filter-panel .transaction-filter-seg button{border-color:#34374a;background:#232536;color:#b7bdce}
+.dark .transaction-filter-panel .transaction-filter-seg button.on{border-color:#6255bd;background:#30294f;color:#c5baff}
+@media(max-width:380px){.transaction-filter-panel{padding:9px}.transaction-filter-panel .transaction-filter-seg button{flex-basis:calc(50% - 6px)}}
