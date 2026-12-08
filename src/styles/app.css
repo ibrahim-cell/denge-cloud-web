@@ -3922,3 +3922,20 @@ html.keyboard-visible .confirm-card {
 .dark .transaction-filter-panel .transaction-filter-seg button{border-color:#34374a;background:#232536;color:#b7bdce}
 .dark .transaction-filter-panel .transaction-filter-seg button.on{border-color:#6255bd;background:#30294f;color:#c5baff}
 @media(max-width:380px){.transaction-filter-panel{padding:9px}.transaction-filter-panel .transaction-filter-seg button{flex-basis:calc(50% - 6px)}}
+
+/* Shared Mutabakat onboarding and overview */
+.mutabakat-page .mutabakat-intro-card{display:flex;align-items:flex-start;gap:12px;margin:12px 0 16px;padding:14px;border:1px solid var(--border,#e6e7ef);border-radius:18px;background:linear-gradient(135deg,rgba(0,168,255,.09),rgba(54,197,255,.035))}
+.mutabakat-intro-icon,.mutabakat-welcome-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:rgba(0,168,255,.12);color:#009fe8}
+.mutabakat-intro-icon svg,.mutabakat-welcome-icon svg{width:23px;height:23px}
+.mutabakat-intro-card b{display:block;font-size:13px;font-weight:800;color:var(--text,#182033)}
+.mutabakat-intro-card p{margin:5px 0 0;color:var(--muted,#7b8293);font-size:11px;line-height:1.55}
+.mutabakat-welcome{z-index:1200}
+.mutabakat-welcome .settings-modal-card{max-width:390px;padding:24px 20px;border-radius:22px}
+.mutabakat-welcome-icon{width:52px;height:52px;margin:0 auto 12px}
+.mutabakat-welcome h2{margin:0 0 8px;text-align:center;font-size:19px}
+.mutabakat-welcome p{margin:0;color:var(--muted,#7b8293);font-size:12px;line-height:1.6;text-align:center}
+.mutabakat-welcome ul{margin:14px 0 18px;padding-left:20px;color:var(--text,#182033);font-size:12px;line-height:1.9}
+.mutabakat-welcome .primary{width:100%;min-height:44px;border-radius:13px}
+.dark .mutabakat-page .mutabakat-intro-card{border-color:#343b50;background:linear-gradient(135deg,rgba(0,168,255,.13),rgba(54,197,255,.045))}
+.dark .mutabakat-intro-card b,.dark .mutabakat-welcome ul{color:#eef2ff}
+.dark .mutabakat-intro-card p,.dark .mutabakat-welcome p{color:#aeb7ca}
