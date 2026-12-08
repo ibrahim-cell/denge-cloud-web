@@ -314,8 +314,8 @@ function inferAccountType(name){
 function accountTypeOf(account){const type=String(account&&account.type||'');return ['cash','bank','credit','saving','investment','crypto','prepaid'].includes(type)?type:inferAccountType(account&&account.name)}
 function accountTypeLabel(type){return ({cash:'Nakit',bank:'Banka',credit:'Kredi kartı',saving:'Birikim',investment:'Yatırım',crypto:'Kripto',prepaid:'Ön ödemeli kart'})[type]||'Nakit'}
 function isYsCourierAccount(account){const name=String(account&&account.name||'').toLocaleLowerCase('tr-TR');return name.includes('ys cüzdan')||name.includes('ys cuzdan')||name.includes('yemeksepeti');}
-function isAccountShownInNetBalance(account){return !!account&&!isYsCourierAccount(account)&&account.showInNetBalance!==false;}
-function setAccountNetBalanceVisibility(accountName,visible){const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account||isYsCourierAccount(account))return false;account.showInNetBalance=!!visible;save();return true;}
+function isAccountShownInNetBalance(account){return !!account&&account.showInNetBalance!==false;}
+function setAccountNetBalanceVisibility(accountName,visible){const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return false;account.showInNetBalance=!!visible;save();return true;}
 function accountTypeDescription(type){return ({cash:'Elde bulunan fiziksel nakdi takip eder. Nakit gelirleri artırır; harcamalar ve bankaya yatırılan tutarlar bakiyeyi azaltır.',bank:'Banka hesabındaki gerçek bakiyeyi takip eder. Para yatırma ve çekme işlemlerini transfer olarak kaydet.',credit:'Kart limitini, yapılan harcamaları ve kalan borcu takip eder. Kart borcu ödemesini ikinci kez gider yazma.',saving:'Birikim ve vadeli hesaplarında ayırdığın parayı takip eder. Kendi hesapların arasındaki hareketleri transfer olarak kaydet.',investment:'Yatırım hesabındaki nakit ve varlık hareketlerini takip eder. Alım-satım ve değer değişimlerini birbirinden ayrı tut.',crypto:'Kripto varlıklarını ve bu hesapta izlediğin bakiyeyi takip et. Alım-satım hareketlerini uygun işlem türüyle kaydet.',prepaid:'Önceden yüklenen kart bakiyesini takip eder. Yükleme transferdir; karttan yapılan gerçek alışveriş giderdir.'})[type]||'Bu hesabın bakiyesini ve hareketlerini takip et.';}
 function accountGuidance(account){if(isYsCourierAccount(account))return 'YS uygulamasındaki müşteri nakit hareketlerini aynı tutar ve artı/eksi işaretiyle burada takip et. Fazla kalan ve sana ait olan tutarı bahşiş veya ek gelir olarak ayrıca kaydet. YS’ye geri yatırdığın parayı Nakit hesabından Banka hesabına transfer et. YS tahsilatını ikinci kez gelir yazma.';return accountTypeDescription(accountTypeOf(account));}
 
@@ -323,7 +323,7 @@ function accountBalanceSummary(){
  const balances=computedAccountBalances();let assets=0,liabilities=0,creditCardDebt=0;
  (data.accounts||[]).filter(a=>isRealAccount(a.name)).forEach(a=>{
   const value=Number(balances[a.name]||0),type=accountTypeOf(a);
-  if(isYsCourierAccount(a))return;
+  if(isYsCourierAccount(a)&&!isAccountShownInNetBalance(a))return;
   if(type==='credit'){
    const limit=Math.max(0,Number(a.creditLimit)||0),debt=limit>0?Math.max(0,limit-value):Math.max(0,-value);
    creditCardDebt+=debt;liabilities+=debt;return;
@@ -734,7 +734,7 @@ function sanitizeDengeData(src){
  rawAccounts.forEach(a=>{
    const name=String(a&&a.name||'').trim();
    if(!name||name.toLowerCase()==='hesap belirtilmemiş')return;
-   if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0,showInNetBalance:a.showInNetBalance!==false}));
+   if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0,showInNetBalance:a.showInNetBalance===undefined?!isYsCourierAccount({name}):a.showInNetBalance!==false}));
  });
  ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0,showInNetBalance:true});});
  return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[]};
@@ -1077,10 +1077,8 @@ function showAccountModal(){
  const m=mountAccessibleModal(html),typeSelect=m.querySelector('#accountType'),openingField=m.querySelector('#accountOpeningField'),creditFields=m.querySelector('#accountCreditFields');
  const balanceInput=document.getElementById('accountOpening'),limitInput=document.getElementById('accountCreditLimit'),debtInput=document.getElementById('accountCreditDebt');
  const accountNameInput=m.querySelector('#accountName'),showInNetBalanceInput=m.querySelector('#accountShowInNetBalance');
- const updateNetBalanceVisibility=()=>{const excluded=isYsCourierAccount({name:accountNameInput.value});showInNetBalanceInput.disabled=excluded;if(excluded)showInNetBalanceInput.checked=false;};
- accountNameInput.addEventListener('input',updateNetBalanceVisibility);
  const updateAccountInput=()=>{const credit=typeSelect.value==='credit';openingField.hidden=credit;creditFields.hidden=!credit;const help=m.querySelector('#accountTypeHelp');if(help)help.textContent=accountTypeDescription(typeSelect.value)};
- typeSelect.onchange=updateAccountInput;updateAccountInput();updateNetBalanceVisibility();
+ typeSelect.onchange=updateAccountInput;updateAccountInput();
  document.getElementById('accountCancel').onclick=()=>m.remove();
  document.getElementById('accountSave').onclick=()=>{
   const name=document.getElementById('accountName').value.trim(),type=typeSelect.value;
@@ -1101,7 +1099,7 @@ function showAccountModal(){
    if(!Number.isFinite(balance)||balance<0){showAlertCard('Sıfır veya daha büyük geçerli bir başlangıç bakiyesi girin.','Geçersiz bakiye','error');return}
    account={id:'account-'+Date.now(),name,type,createdAt:new Date().toISOString(),openingBalance:balance,balance};
   }
-  account.showInNetBalance=!!showInNetBalanceInput.checked&&!isYsCourierAccount(account);
+  account.showInNetBalance=!!showInNetBalanceInput.checked;
   data.accounts.push(account);save();m.remove();render();toast('Hesap eklendi.');
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
@@ -1109,10 +1107,9 @@ function showAccountModal(){
 function showAccountEditModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return;
  const isCredit=accountTypeOf(account)==='credit',limit=Math.max(0,Number(account.creditLimit)||0);
- const html='<div class="settings-modal form-editor-overlay" id="accountEditModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card goal-modal-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Hesabı düzenle</h3><p>Hesap adını ve kredi kartı limitini güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountEditName" maxlength="50" value="'+esc(account.name)+'"></div><div class="goal-field"><label>Hesap türü</label><select id="accountEditType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option><option value="prepaid">Ön ödemeli kart</option></select></div><label class="account-net-balance-option"><span><b>Net Bakiye kartında göster</b><small>Kapalıysa yalnızca hesap dağılımından gizlenir; toplam Net Bakiye değişmez.</small></span><span class="account-net-switch"><input type="checkbox" id="accountEditShowInNetBalance"' + (isAccountShownInNetBalance(account)?'checked':'') + (isYsCourierAccount(account)?' disabled':'') + '><i></i></span></label><div class="goal-field" id="accountEditLimitField" '+(isCredit?'':'hidden')+'><label>Kredi kartı toplam limiti</label><input id="accountEditLimit" inputmode="decimal" value="'+(limit||'')+'" placeholder="Örn. 10000"></div></div><div class="goal-actions"><button class="goal-cancel" id="accountEditCancel">Vazgeç</button><button class="goal-primary" id="accountEditSave">Değişiklikleri kaydet</button></div></div></section></div>'
+ const html='<div class="settings-modal form-editor-overlay" id="accountEditModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card goal-modal-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('edit')+'</span><div><h3>Hesabı düzenle</h3><p>Hesap adını ve kredi kartı limitini güncelle.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hesap adı</label><input id="accountEditName" maxlength="50" value="'+esc(account.name)+'"></div><div class="goal-field"><label>Hesap türü</label><select id="accountEditType" class="account-type-field"><option value="cash">Nakit</option><option value="bank">Banka</option><option value="credit">Kredi kartı</option><option value="saving">Birikim / Vadeli</option><option value="investment">Yatırım</option><option value="crypto">Kripto</option><option value="prepaid">Ön ödemeli kart</option></select></div><label class="account-net-balance-option"><span><b>Net Bakiye kartında göster</b><small>Kapalıysa yalnızca hesap dağılımından gizlenir; toplam Net Bakiye değişmez.</small></span><span class="account-net-switch"><input type="checkbox" id="accountEditShowInNetBalance"' + (isAccountShownInNetBalance(account)?'checked':'') +  + '><i></i></span></label><div class="goal-field" id="accountEditLimitField" '+(isCredit?'':'hidden')+'><label>Kredi kartı toplam limiti</label><input id="accountEditLimit" inputmode="decimal" value="'+(limit||'')+'" placeholder="Örn. 10000"></div></div><div class="goal-actions"><button class="goal-cancel" id="accountEditCancel">Vazgeç</button><button class="goal-primary" id="accountEditSave">Değişiklikleri kaydet</button></div></div></section></div>'
  const modal=mountAccessibleModal(html),type=modal.querySelector('#accountEditType'),limitField=modal.querySelector('#accountEditLimitField');
- const showInNetBalance=modal.querySelector('#accountEditShowInNetBalance'),editNameInput=modal.querySelector('#accountEditName');
- editNameInput.addEventListener('input',()=>{const excluded=isYsCourierAccount({name:editNameInput.value});showInNetBalance.disabled=excluded;if(excluded)showInNetBalance.checked=false;});
+ const showInNetBalance=modal.querySelector('#accountEditShowInNetBalance');
  type.value=accountTypeOf(account);type.onchange=()=>{limitField.hidden=type.value!=='credit'};
  document.getElementById('accountEditCancel').onclick=()=>modal.remove();
  document.getElementById('accountEditSave').onclick=()=>{
@@ -1125,7 +1122,7 @@ function showAccountEditModal(accountName){
   const oldName=String(account.name);
   const applyChanges=()=>{
    account.name=name;account.type=newType;
-   account.showInNetBalance=!!showInNetBalance.checked&&!isYsCourierAccount(account);
+   account.showInNetBalance=!!showInNetBalance.checked;
    if(newType==='credit'&&newLimit!==oldLimit){
     if(account.creditOpeningBalanceSet!==true&&Number(account.openingBalance||0)===0&&Number(account.balance||0)===0){account.openingBalance=oldLimit;account.balance=oldLimit;account.creditOpeningBalanceSet=true;}
     if(account.creditLimitInitial===undefined)account.creditLimitInitial=oldLimit;
@@ -1305,7 +1302,7 @@ function showAccountDetailModal(accountName){
 }
 function showAccountActionsModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));
- const canToggleNetBalance=!!account&&!isYsCourierAccount(account),isShown=isAccountShownInNetBalance(account);
+ const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account);
  const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
  const modal=mountAccessibleModal(html);
  modal.querySelector('#accountActionCancel').onclick=()=>modal.remove();
