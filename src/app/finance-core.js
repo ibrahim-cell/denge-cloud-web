@@ -27,7 +27,8 @@ export function accountBalanceAtDateCore(
   openingBalance,
   accountTypeOf,
   transferAmountOf,
-  transferAccountsOf
+  transferAccountsOf,
+  isTransferSideExcluded = null
 ) {
   const createdDate = String(account && account.createdAt || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) return null;
@@ -56,8 +57,8 @@ export function accountBalanceAtDateCore(
     if (type === 'transfer') {
       const amount = transferAmountOf(transaction);
       const accounts = transferAccountsOf(transaction);
-      if (accounts.from === name) balance -= amount;
-      if (accounts.to === name) balance += amount;
+      if (accounts.from === name && !(typeof isTransferSideExcluded === 'function' && isTransferSideExcluded(transaction, name, 'from'))) balance -= amount;
+      if (accounts.to === name && !(typeof isTransferSideExcluded === 'function' && isTransferSideExcluded(transaction, name, 'to'))) balance += amount;
     } else if (String(transaction.account || '') === name) {
       balance += Number(transaction.amount || 0);
     }
