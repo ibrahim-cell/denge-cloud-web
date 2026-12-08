@@ -3701,3 +3701,8 @@ html.keyboard-visible .confirm-card {
     height:23px!important;
   }
 }
+
+/* Personalized time-aware home greeting */
+.home-greeting{margin:0 0 2px!important}
+.home-greeting-subtitle{margin:2px 0 3px!important;font-size:11px!important;line-height:1.25!important;font-weight:500!important;color:#a7a5bd!important}
+.dark .home-greeting-subtitle{color:#a7a5bd!important}
