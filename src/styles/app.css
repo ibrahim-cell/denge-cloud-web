@@ -3618,3 +3618,9 @@ html.keyboard-visible .confirm-card {
 .home-balance-footer-arrow{font-size:17px;color:#72dcff;line-height:1}
 @media(min-width:600px){.home-balance-breakdown{grid-template-columns:repeat(4,minmax(0,1fr))!important}.home-balance-item{padding:10px 8px}}
 @media(prefers-reduced-motion:reduce){.home-balance{transition:none}}
+
+/* Balance visibility control sits below the amount, aligned to the right */
+.home-balance-eye-row{display:flex;justify-content:flex-end;align-items:center;min-height:25px;margin-top:1px;margin-bottom:3px;padding-right:2px}
+.home-balance-eye-row .balance-eye{width:27px;height:25px;padding:4px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.075);border:1px solid rgba(232,224,255,.15);color:#ddd5ff!important}
+.home-balance-eye-row .balance-eye svg{width:17px;height:17px}
+.home-balance-eye-row .balance-eye:active{background:rgba(255,255,255,.16)}
