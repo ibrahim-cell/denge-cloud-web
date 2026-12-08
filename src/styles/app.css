@@ -3677,3 +3677,27 @@ html.keyboard-visible .confirm-card {
 .home-balance .balance-main>.balance-eye svg{width:17px!important;height:17px!important}
 .home-balance .balance-main+.home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
 @media(max-width:380px){.home-balance .balance-main{gap:8px!important}.home-balance .balance-main>.balance-direction{flex-basis:36px!important;width:36px!important;height:36px!important}.home-balance .balance-main>.balance-direction svg{width:26px!important;height:26px!important}}
+
+/* Refine status badge size only; preserve glass colors, glow, border and row alignment */
+.home-balance .balance-main>.balance-direction{
+  flex-basis:34px!important;
+  width:34px!important;
+  height:34px!important;
+  border-radius:11px!important;
+}
+.home-balance .balance-main>.balance-direction svg{
+  width:25px!important;
+  height:25px!important;
+}
+@media(max-width:380px){
+  .home-balance .balance-main>.balance-direction{
+    flex-basis:32px!important;
+    width:32px!important;
+    height:32px!important;
+    border-radius:10px!important;
+  }
+  .home-balance .balance-main>.balance-direction svg{
+    width:23px!important;
+    height:23px!important;
+  }
+}
