@@ -161,6 +161,13 @@ export function releaseAccessibleModal(node) {
   }
 }
 
+export function releaseAllAccessibleModals() {
+  // Offline entry is a hard transition out of the auth overlay. Clear any
+  // stale modal-stack entries as well as the current one so #app cannot stay inert.
+  modalStack.splice(0, modalStack.length);
+  syncModalLayers();
+}
+
 function removeNode(node) {
   releaseAccessibleModal(node);
 }
