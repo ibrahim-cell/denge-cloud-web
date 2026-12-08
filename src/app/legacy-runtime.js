@@ -2946,7 +2946,16 @@ function showCloudAuthModal(initialMode='login'){
  const closeButton=overlay.querySelector('#cloudAuthClose');
  const offlineButton=overlay.querySelector('#cloudAuthOffline');
  if(closeButton)closeButton.onclick=close;
- if(offlineButton)offlineButton.onclick=close;
+ if(offlineButton)offlineButton.onclick=event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  try{localStorage.setItem('denge-cloud-offline-mode-v1','1')}catch(_){}
+  window.__dengeCloudAuthDismissed=true;
+  overlay.remove();
+  setAppGate(false);
+  updateCloudPanel();
+  toast('Çevrimdışı mod açıldı. Bu cihazdaki kayıtların kullanılabilir.');
+ };
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'&&!mandatoryAuth)close()});
  function setMode(next){
   mode=next;
@@ -2982,7 +2991,7 @@ function showCloudAuthModal(initialMode='login'){
   try{
    if(mode==='login'){
     await window.DengeCloud.signIn(mail,pw,remember.checked);
-    try{localStorage.removeItem('denge-cloud-logout-lock-v1')}catch(_){}
+    try{localStorage.removeItem('denge-cloud-logout-lock-v1');localStorage.removeItem('denge-cloud-offline-mode-v1')}catch(_){}
     window.__dengeCloudAuthDismissed=false;
     close();updateCloudPanel();toast('Denge Cloud hesabına giriş yapıldı.');
    }else{
@@ -2996,7 +3005,7 @@ function showCloudAuthModal(initialMode='login'){
      success.innerHTML='Doğrulama bağlantısını <b>'+esc(mail)+'</b> adresine gönderdik. E-postanı onayladıktan sonra giriş yapabilirsin.<button type="button" id="cloudBackToLogin">Giriş ekranına dön</button>';
      success.querySelector('#cloudBackToLogin').onclick=()=>{switchLine.hidden=false;email.value=mail;password.value='';passwordConfirm.value='';setMode('login')};
     }else{
-     try{localStorage.removeItem('denge-cloud-logout-lock-v1')}catch(_){}
+     try{localStorage.removeItem('denge-cloud-logout-lock-v1');localStorage.removeItem('denge-cloud-offline-mode-v1')}catch(_){}
      window.__dengeCloudAuthDismissed=false;
      close();updateCloudPanel();toast('Denge Cloud hesabı oluşturuldu.');
     }
@@ -3979,8 +3988,8 @@ window.__dengeCloudStateChanged=(state)=>{updateCloudPanel(state);if(state&&stat
 window.__dengeCloudAuthDismissed=false;
 window.__dengeMaybeShowCloudAuth=()=>{
  const s=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
- let logoutLocked=false;try{logoutLocked=localStorage.getItem('denge-cloud-logout-lock-v1')==='1'}catch(_){}
- if(s&&s.configured&&!s.userId&&(logoutLocked||!window.__dengeCloudAuthDismissed)&&!document.getElementById('cloudAuthModal')&&!document.getElementById('pinLockModal'))showCloudAuthModal('login');
+ let logoutLocked=false,offlineMode=false;try{logoutLocked=localStorage.getItem('denge-cloud-logout-lock-v1')==='1';offlineMode=localStorage.getItem('denge-cloud-offline-mode-v1')==='1'}catch(_){}
+ if(s&&s.configured&&!s.userId&&(logoutLocked||(!offlineMode&&!window.__dengeCloudAuthDismissed))&&!document.getElementById('cloudAuthModal')&&!document.getElementById('pinLockModal'))showCloudAuthModal('login');
 };
 if(window.DengeCloud&&typeof window.DengeCloud.init==='function'){
  window.DengeCloud.init().then(()=>setTimeout(window.__dengeMaybeShowCloudAuth,250)).catch(e=>{console.warn('Denge Cloud başlatılamadı:',e);setTimeout(window.__dengeMaybeShowCloudAuth,250)});
