@@ -3641,3 +3641,8 @@ html.keyboard-visible .confirm-card {
 .home-balance .balance-eye-row{min-height:22px!important;margin:0 0 1px!important;padding-right:2px!important}
 .home-balance .balance-eye-row .balance-eye{align-self:center!important;flex:0 0 27px!important;margin:0!important}
 @media(max-width:380px){.home-balance .balance-main{gap:9px!important}.home-balance .balance-main .balance-direction{flex-basis:46px!important}}
+
+/* Keep the open space and eye control on one shared horizontal band */
+.home-balance-eye-row{height:44px!important;min-height:44px!important;margin:0!important;padding:0 2px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important}
+.home-balance-eye-row .balance-eye{width:27px!important;height:25px!important;flex:0 0 27px!important;margin:0!important;align-self:center!important}
+.home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
