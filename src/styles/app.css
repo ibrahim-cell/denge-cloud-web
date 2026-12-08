@@ -3667,3 +3667,13 @@ html.keyboard-visible .confirm-card {
 .home-balance .balance-indicator-stack .balance-eye{width:25px!important;height:23px!important;flex:0 0 25px!important;display:grid!important;place-items:center!important;margin:0!important;padding:3px!important;border-radius:8px!important;background:rgba(255,255,255,.075)!important;border:1px solid rgba(232,224,255,.15)!important;color:#ddd5ff!important}
 .home-balance .balance-indicator-stack .balance-eye svg{width:16px!important;height:16px!important}
 .home-balance .balance-main+.home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
+
+/* Final requested layout: amount, status arrow and eye on one shared row */
+.home-balance .balance-main{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;max-width:100%!important;min-height:42px!important;gap:10px!important;margin:2px 0 0!important}
+.home-balance .balance-main>strong{display:block!important;flex:0 1 auto!important;align-self:center!important;white-space:nowrap!important;line-height:1.05!important;margin:0!important;padding:0!important}
+.home-balance .balance-main>.balance-direction{display:grid!important;align-self:center!important;flex:0 0 38px!important;width:38px!important;height:38px!important;margin:0!important;border-radius:12px!important}
+.home-balance .balance-main>.balance-direction svg{width:28px!important;height:28px!important}
+.home-balance .balance-main>.balance-eye{display:grid!important;place-items:center!important;align-self:center!important;flex:0 0 28px!important;width:28px!important;height:25px!important;margin:0 2px 0 auto!important;padding:3px!important;border-radius:8px!important;background:rgba(255,255,255,.075)!important;border:1px solid rgba(232,224,255,.18)!important;color:#ddd5ff!important}
+.home-balance .balance-main>.balance-eye svg{width:17px!important;height:17px!important}
+.home-balance .balance-main+.home-balance-breakdown{margin-top:0!important;padding-top:9px!important}
+@media(max-width:380px){.home-balance .balance-main{gap:8px!important}.home-balance .balance-main>.balance-direction{flex-basis:36px!important;width:36px!important;height:36px!important}.home-balance .balance-main>.balance-direction svg{width:26px!important;height:26px!important}}
