@@ -1,5 +1,5 @@
 import { accountBalanceAtDateCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
-import { mountAccessibleModal, releaseAccessibleModal } from './modal-accessibility.js';
+import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
 (function(){
 const KEY='denge-v3';
@@ -2956,20 +2956,23 @@ function showCloudAuthModal(initialMode='login'){
   // synchronously restores #app from inert, including on Android WebView.
   releaseAccessibleModal(overlay);
   overlay.remove();
+  // Also clear stale modal entries left by an interrupted previous session.
+  releaseAllAccessibleModals();
+  document.querySelectorAll('.cloud-auth-overlay').forEach(node=>node.remove());
   setAppGate(false);
   const appRoot=document.getElementById('app');
   if(appRoot){
    appRoot.inert=false;
    appRoot.removeAttribute('inert');
    appRoot.removeAttribute('aria-hidden');
-   appRoot.style.removeProperty('pointer-events');
+   appRoot.style.setProperty('pointer-events','auto','important');
   }
   document.body.style.removeProperty('overflow');
   updateCloudPanel();
   if(typeof render==='function')render(true);
   requestAnimationFrame(()=>{
    const root=document.getElementById('app');
-   if(root){root.inert=false;root.removeAttribute('inert');root.removeAttribute('aria-hidden');root.style.removeProperty('pointer-events')}
+   if(root){root.inert=false;root.removeAttribute('inert');root.removeAttribute('aria-hidden');root.style.setProperty('pointer-events','auto','important')}
   });
   toast('Çevrimdışı mod açıldı. Bu cihazdaki kayıtların kullanılabilir.');
  };
