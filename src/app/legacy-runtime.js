@@ -734,9 +734,9 @@ function sanitizeDengeData(src){
  rawAccounts.forEach(a=>{
    const name=String(a&&a.name||'').trim();
    if(!name||name.toLowerCase()==='hesap belirtilmemiş')return;
-   if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0}));
+   if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0,showInNetBalance:a.showInNetBalance!==false}));
  });
- ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0});});
+ ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0,showInNetBalance:true});});
  return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[]};
 }
 function __applyImportedBackup(raw){try{
