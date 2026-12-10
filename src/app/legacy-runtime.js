@@ -2664,10 +2664,17 @@ function mergeNotificationHistory(primary,secondary){
 }
 function recordAppNotification(key,type,title,body,deepLink){
  data.notifications=Array.isArray(data.notifications)?data.notifications:[];
- const id='notice-'+String(key);
- if(data.notifications.some(item=>item&&String(item.id)===id))return false;
- const now=new Date().toISOString();
- const notice={id,key:String(key),type:String(type||'info'),title:String(title||'Denge bildirimi').slice(0,100),body:String(body||'').slice(0,320),deepLink:String(deepLink||'/').slice(0,160),createdAt:now,updatedAt:now,readAt:null};
+ const id='notice-'+String(key),now=new Date().toISOString();
+ const nextTitle=String(title||'Denge bildirimi').slice(0,100),nextBody=String(body||'').slice(0,320),nextLink=String(deepLink||'/').slice(0,160);
+ const existing=data.notifications.find(item=>item&&String(item.id)===id);
+ if(existing){
+  const changed=existing.title!==nextTitle||existing.body!==nextBody||existing.deepLink!==nextLink||existing.type!==String(type||'info');
+  if(!changed)return false;
+  Object.assign(existing,{key:String(key),type:String(type||'info'),title:nextTitle,body:nextBody,deepLink:nextLink,updatedAt:now});
+  // Keep the original read state: refreshing a reminder must not create a new unread alert.
+  return true;
+ }
+ const notice={id,key:String(key),type:String(type||'info'),title:nextTitle,body:nextBody,deepLink:nextLink,createdAt:now,updatedAt:now,readAt:null};
  data.notifications.unshift(notice);
  data.notifications=data.notifications.slice(0,250);
  // Mirror each newly-created inbox event into Android's native notification center.
@@ -2703,7 +2710,7 @@ function refreshSmartNotifications(options={}){
   const days=Math.round((new Date(date+'T00:00:00')-todayDate)/86400000),phase=days<0?'overdue':days===0?'today':days===1?'tomorrow':'';
   if(!phase)return;const expense=item.kind==='expense';
   const title=expense?(phase==='overdue'?'Beklenen gider gecikti':phase==='today'?'Beklenen gider bugün':'Beklenen gider yarın'):(phase==='overdue'?'Beklenen gelir gecikti':phase==='today'?'Beklenen gelir bugün':'Beklenen gelir yarın');
-  changed=recordAppNotification('expected|'+item.id+'|'+date+'|'+phase,expense?'payment':'income',title,(item.name||(expense?'Beklenen gider':'Beklenen gelir'))+' · '+fmt(item.amount)+' · '+(item.account||'Hesap bilgisini kontrol et.'),'transactions')||changed;
+  changed=recordAppNotification('expected|'+item.id+'|'+date,expense?'payment':'income',title,(item.name||(expense?'Beklenen gider':'Beklenen gelir'))+' · '+fmt(item.amount)+' · '+(item.account||'Hesap bilgisini kontrol et.'),'transactions')||changed;
  });
  if(data.settings.debtDueReminders!==false)(data.debts||[]).filter(item=>item&&item.status!=='closed'&&item.dueDate&&debtOutstanding(item)>0.009).forEach(item=>{
   const date=String(item.dueDate).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
