@@ -3248,7 +3248,9 @@ function creditLoanPrincipalAsOf(p,date){
 }
 function creditLoanLiabilityAsOf(date){
  const cutoff=creditDate(date)||localDateISO();
- return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditFuture(p),0));
+ // Net varlıkta yalnızca vadesi gelmiş ve henüz ödenmemiş taksitler borç sayılır.
+ // İleri tarihli taksitler gelecek ödeme planında kalır; bugünkü borca eklenmez.
+ return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditRows(p).filter(r=>{const due=creditDate(r.dueDate);return !!due&&due<=cutoff;}).reduce((dueSum,r)=>dueSum+creditDue(r),0),0));
 }
 function creditPayAccounts(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit').map(a=>a.name)}
 function creditCards(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)==='credit').map(a=>a.name)}
