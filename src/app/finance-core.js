@@ -109,3 +109,16 @@ export function debtOutstandingCore(debt, now = new Date()) {
   if (!debt || debt.status === 'closed') return 0;
   return roundMoney(debtPrincipalRemainingCore(debt) + debtAccruedInterestCore(debt, now));
 }
+
+export function accountSummaryTotalsCore(assets, accountLiabilities, loanLiability = 0) {
+  const totalAssets = roundMoney(Math.max(0, Number(assets) || 0));
+  const totalLiabilities = roundMoney(
+    Math.max(0, Number(accountLiabilities) || 0) + Math.max(0, Number(loanLiability) || 0)
+  );
+  return {
+    assets: totalAssets,
+    liabilities: totalLiabilities,
+    loanLiability: roundMoney(Math.max(0, Number(loanLiability) || 0)),
+    net: roundMoney(totalAssets - totalLiabilities)
+  };
+}
