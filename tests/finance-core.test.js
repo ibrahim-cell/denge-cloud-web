@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountBalanceAtDateCore,
+  accountSummaryTotalsCore,
   creditLimitAtDateCore,
   debtAccruedInterestCore,
   debtOutstandingCore,
@@ -78,4 +79,16 @@ test('debt interest and outstanding balance are deterministic and closed debts s
   assert.ok(accrued > 18 && accrued < 19);
   assert.equal(debtOutstandingCore(debt, now), Math.round((400 + accrued) * 100) / 100);
   assert.equal(debtOutstandingCore({ ...debt, status: 'closed' }, now), 0);
+});
+
+
+test('net worth includes cash and all asset accounts, then subtracts card and negative-wallet liabilities', () => {
+  const totals = accountSummaryTotalsCore(2120.13 + 23805.90 + 2083.79, 889.88 + 180.43, 0);
+  assert.deepEqual(totals, { assets: 28009.82, liabilities: 1070.31, loanLiability: 0, net: 26939.51 });
+});
+
+test('net worth subtracts long-term loan liabilities exactly once', () => {
+  const totals = accountSummaryTotalsCore(28009.82, 1070.31, 5000);
+  assert.equal(totals.liabilities, 6070.31);
+  assert.equal(totals.net, 21939.51);
 });
