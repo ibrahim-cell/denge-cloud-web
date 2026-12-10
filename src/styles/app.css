@@ -4263,3 +4263,65 @@ html.keyboard-visible .confirm-card {
   #addCatModal .category-editor-sheet .picker-title{margin-bottom:7px!important}
   #addCatModal .category-editor-sheet .category-name-field{margin-bottom:6px!important}
 }
+
+
+/* Yakıt Kartı analiz paneli — Denge mor/turkuaz glass dili */
+.fuel-card-analytics{
+  border-color:rgba(132,112,242,.22);
+  background:linear-gradient(145deg,rgba(112,91,224,.075),rgba(24,176,151,.07));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42);
+}
+.fuel-card-analytics-head>span{
+  background:linear-gradient(145deg,rgba(119,99,238,.18),rgba(52,196,190,.14));
+  color:#7868e8;
+  border:1px solid rgba(126,108,235,.18);
+}
+.fuel-card-analytics-head>span svg,
+.account-guidance-title svg{
+  color:currentColor;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.fuel-card-metrics>div{
+  background:rgba(255,255,255,.58);
+  border-color:rgba(125,111,205,.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+}
+.fuel-card-metrics b{color:#34304f}
+.fuel-week-row{border-color:rgba(125,111,205,.16)}
+.fuel-week-row>b{color:#34304f}
+.fuel-card-topup{
+  background:linear-gradient(110deg,rgba(113,91,224,.11),rgba(27,174,145,.12));
+  border:1px solid rgba(109,143,210,.12);
+}
+.fuel-card-topup b{color:#6256bd}
+.fuel-card-topup small{color:#777b91}
+.account-guidance-title{color:#7868e8}
+.account-guidance-title svg{stroke:#7868e8}
+.dark .fuel-card-analytics{
+  border-color:rgba(133,119,255,.24);
+  background:linear-gradient(145deg,rgba(93,73,190,.17),rgba(20,139,132,.13));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+}
+.dark .fuel-card-analytics-head>span{
+  color:#a99cff;
+  background:linear-gradient(145deg,rgba(121,101,239,.2),rgba(52,196,190,.13));
+  border-color:rgba(157,143,255,.2);
+}
+.dark .fuel-card-metrics>div{
+  background:rgba(19,23,40,.48);
+  border-color:rgba(151,139,231,.17);
+}
+.dark .fuel-card-metrics b,.dark .fuel-week-row>b{color:#f0efff}
+.dark .fuel-week-row{border-color:rgba(151,139,231,.17)}
+.dark .fuel-card-topup{
+  background:linear-gradient(110deg,rgba(111,88,224,.2),rgba(22,145,130,.17));
+  border-color:rgba(151,139,231,.15);
+}
+.dark .fuel-card-topup b{color:#c2b9ff}
+.dark .fuel-card-topup small{color:#a8b4c5}
+.dark .account-guidance-title{color:#a99cff}
+.dark .account-guidance-title svg{stroke:#a99cff}

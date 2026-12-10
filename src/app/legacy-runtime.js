@@ -1235,30 +1235,49 @@ function showAccountInfoModal(){
 }
 function fuelCardAnalytics(accountName){
  const transactions=Array.isArray(data.transactions)?data.transactions:[];
- const isFuelCategory=value=>{const key=String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();return ['yakit','akaryakit','benzin','motorin','mazot'].includes(key)};
- const fuelExpenses=transactions.filter(t=>t&&t.type==='expense'&&String(t.account||'')===String(accountName)&&isFuelCategory(t.category)&&Number(t.amount)<0);
- const fuelIds=new Set(fuelExpenses.map(t=>String(t.id)));
- const refunds=transactions.filter(t=>t&&t.type==='refund'&&fuelIds.has(String(t.refundOfTransactionId))&&Number(t.amount)>0);
- const byDate={};
- fuelExpenses.forEach(t=>{const date=String(t.date||'').slice(0,10);if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date))byDate[date]=(byDate[date]||0)+Math.abs(Number(t.amount)||0)});
- refunds.forEach(t=>{const date=String(t.date||'').slice(0,10);if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date))byDate[date]=(byDate[date]||0)-Number(t.amount||0)});
- Object.keys(byDate).forEach(date=>byDate[date]=Math.max(0,byDate[date]));
+ const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));
+ const accountKeys=new Set([accountName,account&&account.id].filter(value=>value!==undefined&&value!==null).map(String));
+ const belongsToAccount=tx=>accountKeys.has(String(tx&&tx.account||''))||accountKeys.has(String(tx&&tx.accountId||''))||accountKeys.has(String(tx&&tx.accountName||''));
+ const expenses=transactions.filter(tx=>tx&&tx.type==='expense'&&belongsToAccount(tx)&&Number.isFinite(Number(tx.amount))&&Math.abs(Number(tx.amount))>0);
+ const expenseById=new Map(expenses.map(tx=>[String(tx.id),tx]));
+ const refundByExpense=new Map();
+ transactions.forEach(tx=>{
+  if(!tx||tx.type!=='refund'||!tx.refundOfTransactionId)return;
+  const key=String(tx.refundOfTransactionId);
+  if(!expenseById.has(key))return;
+  refundByExpense.set(key,(refundByExpense.get(key)||0)+Math.max(0,Number(tx.amount)||0));
+ });
+ const byDate={},countByDate={};
+ expenses.forEach(tx=>{
+  const date=String(tx.date||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+  const gross=Math.abs(Number(tx.amount)||0);
+  const refunded=Math.min(gross,refundByExpense.get(String(tx.id))||0);
+  const net=Math.max(0,Math.round((gross-refunded)*100)/100);
+  byDate[date]=(byDate[date]||0)+net;
+  countByDate[date]=(countByDate[date]||0)+1;
+ });
  const today=new Date();today.setHours(12,0,0,0);
  const monday=new Date(today);monday.setDate(monday.getDate()-((monday.getDay()+6)%7));
+ const toISO=date=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
  const weeks=[];
  for(let i=4;i>=1;i--){
   const from=new Date(monday);from.setDate(from.getDate()-7*i);
   const to=new Date(from);to.setDate(to.getDate()+6);
-  const fromKey=from.getFullYear()+'-'+String(from.getMonth()+1).padStart(2,'0')+'-'+String(from.getDate()).padStart(2,'0');
-  const toKey=to.getFullYear()+'-'+String(to.getMonth()+1).padStart(2,'0')+'-'+String(to.getDate()).padStart(2,'0');
-  const total=Object.entries(byDate).reduce((sum,[date,value])=>sum+(date>=fromKey&&date<=toKey?value:0),0);
-  weeks.push({from:fromKey,to:toKey,total:Math.round(total*100)/100});
+  const fromKey=toISO(from),toKey=toISO(to);
+  let total=0,transactionCount=0;
+  Object.entries(byDate).forEach(([date,value])=>{
+   if(date>=fromKey&&date<=toKey){total+=value;transactionCount+=countByDate[date]||0}
+  });
+  weeks.push({from:fromKey,to:toKey,total:Math.round(total*100)/100,transactionCount});
  }
- const total4=weeks.reduce((sum,w)=>sum+w.total,0),weeklyAverage=total4/4,dailyAverage=weeklyAverage/7;
+ const total4=Math.round(weeks.reduce((sum,week)=>sum+week.total,0)*100)/100;
+ const weeklyAverage=total4/4;
+ const dailyAverage=total4/28;
  const summary=accountBalanceSummary(),balance=Number(summary.balances[accountName]||0);
- const daysLeft=dailyAverage>0?balance/dailyAverage:null;
+ const daysLeft=dailyAverage>0?Math.max(0,balance)/dailyAverage:null;
  const loadedPerWeek=2000;
- const weeksWithData=weeks.filter(w=>w.total>0).length;
+ const weeksWithData=weeks.filter(week=>week.transactionCount>0).length;
  return {weeks,total4,weeklyAverage,dailyAverage,balance,daysLeft,loadedPerWeek,weeklyDifference:loadedPerWeek-weeklyAverage,weeksWithData};
 }
 
@@ -1423,7 +1442,7 @@ function showAccountDetailModal(accountName){
  const summary=accountBalanceSummary(),type=accountTypeOf(account),balance=Number(summary.balances[accountName]||0),credit=type==='credit',prepaid=type==='prepaid',limit=Math.max(0,Number(account.creditLimit)||0),debt=credit?(limit>0?Math.max(0,limit-balance):Math.max(0,-balance)):0,available=credit?Math.max(0,balance):0;
  const fuel=prepaid?fuelCardAnalytics(accountName):null,ysWallet=isYsCourierAccount(account);
  const weekRows=fuel?fuel.weeks.map((week,index)=>'<div class="fuel-week-row"><span> '+(index+1)+'. hafta <small>'+week.from.slice(5).replace('-','/')+' – '+week.to.slice(5).replace('-','/')+'</small></span><b>'+money(week.total)+'</b></div>').join(''):'';
- const fuelPanel=prepaid?'<section class="fuel-card-analytics"><div class="fuel-card-analytics-head"><div><b>Yakıt harcama analizi</b><small>Son 4 tamamlanmış hafta · İadeler düşülmüştür</small></div><span>'+sicon('fuel')+'</span></div><div class="fuel-card-metrics"><div><small>Haftalık ortalama</small><b>'+money(fuel.weeklyAverage)+'</b></div><div><small>Günlük ortalama</small><b>'+money(fuel.dailyAverage)+'</b></div><div><small>Bakiye tahmini</small><b>'+(fuel.daysLeft===null?'Veri bekleniyor':Math.floor(fuel.daysLeft)+' gün')+'</b></div><div><small>4 haftalık harcama</small><b>'+money(fuel.total4)+'</b></div></div><div class="fuel-card-section-title"><b>Haftalık harcamalar</b><small>'+fuel.weeksWithData+'/4 haftada işlem var</small></div>'+weekRows+'<div class="fuel-card-topup"><div><b>Haftalık yükleme hedefi</b><small>2.000 TL ile ortalama harcama arasındaki fark</small></div><strong class="'+(fuel.weeklyDifference>=0?'positive':'negative')+'">'+(fuel.weeklyDifference>=0?'+':'−')+money(Math.abs(fuel.weeklyDifference))+'</strong></div><p class="fuel-card-note">Yükleme işlemleri gider sayılmaz. Ortalama yalnızca bu hesaptan yapılan Yakıt/Akaryakıt harcamaları ve bağlantılı iadelerle hesaplanır. Harcama kaydı olmayan haftalar sıfır kabul edilir.</p></section>':'';
+ const fuelPanel=prepaid?'<section class="fuel-card-analytics"><div class="fuel-card-analytics-head"><div><b>Yakıt harcama analizi</b><small>Son 4 tamamlanmış hafta · İadeler düşülmüştür</small></div><span>'+sicon('fuel')+'</span></div><div class="fuel-card-metrics"><div><small>Haftalık ortalama</small><b>'+money(fuel.weeklyAverage)+'</b></div><div><small>Günlük ortalama</small><b>'+money(fuel.dailyAverage)+'</b></div><div><small>Bakiye tahmini</small><b>'+(fuel.daysLeft===null?'Veri bekleniyor':Math.floor(fuel.daysLeft)+' gün')+'</b></div><div><small>4 haftalık harcama</small><b>'+money(fuel.total4)+'</b></div></div><div class="fuel-card-section-title"><b>Haftalık harcamalar</b><small>'+fuel.weeksWithData+'/4 haftada işlem var</small></div>'+weekRows+'<div class="fuel-card-topup"><div><b>Haftalık yükleme hedefi</b><small>2.000 TL ile ortalama harcama arasındaki fark</small></div><strong class="'+(fuel.weeklyDifference>=0?'positive':'negative')+'">'+(fuel.weeklyDifference>=0?'+':'−')+money(Math.abs(fuel.weeklyDifference))+'</strong></div><p class="fuel-card-note">Yüklemeler harcama sayılmaz. Bu hesaptaki gider kayıtları esas alınır; iadeler ilgili harcamadan düşülür. İşlem olmayan haftalar ortalamada sıfır kabul edilir.</p></section>':'';
  const ysPanel='';
  const guidancePanel='<section class="account-guidance-panel"><div class="account-guidance-title">'+sicon('info')+'<b>Bu hesap nasıl kullanılır?</b></div><p>'+esc(accountGuidance(account))+'</p></section>';
  const html='<div class="settings-modal account-modal-overlay" id="accountDetailModal"><section class="settings-modal-card account-detail-card" role="dialog" aria-modal="true"><div class="account-detail-head"><span class="account-icon '+type+'">'+accountSvg(type)+'</span><div><h3>'+esc(account.name)+'</h3><small>'+accountTypeLabel(type)+'</small></div><button type="button" class="account-detail-close" id="accountDetailClose" aria-label="Kapat">×</button></div>'
