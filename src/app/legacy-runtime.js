@@ -971,7 +971,7 @@ function networth(){
  });
  const today=localDateISO();
  const summary=accountBalanceSummary();
- const current=creditRound(summary.net-(summary.loanLiability||0));
+ const current=creditRound(summary.net);
  // Bugünün snapshot'ı eski kalmış veya bulut eşitlemesi sonrası eksik olabilir.
  // Grafiğin son noktası her zaman ekranda gösterilen güncel net varlıkla aynı olmalı.
  daily.set(today,{date:today,value:current,updatedAt:new Date().toISOString(),_live:true});
@@ -3246,7 +3246,10 @@ function creditLoanPrincipalAsOf(p,date){
  });
  history.sort((a,b)=>a.date.localeCompare(b.date));history.forEach(x=>{balance=x.balance!==null?x.balance:Math.max(0,balance-x.principal)});return creditRound(balance);
 }
-function creditLoanLiabilityAsOf(date){return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active').reduce((s,p)=>s+creditLoanPrincipalAsOf(p,date),0))}
+function creditLoanLiabilityAsOf(date){
+ const cutoff=creditDate(date)||localDateISO();
+ return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditFuture(p),0));
+}
 function creditPayAccounts(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit').map(a=>a.name)}
 function creditCards(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)==='credit').map(a=>a.name)}
 function creditOptions(list,value){return list.map(x=>'<option value="'+esc(x)+'" '+(String(x)===String(value)?'selected':'')+'>'+esc(x)+'</option>').join('')}
