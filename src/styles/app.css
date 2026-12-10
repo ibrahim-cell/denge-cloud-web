@@ -3966,3 +3966,80 @@ html.keyboard-visible .confirm-card {
  .ys-reconcile-detail-actions{gap:7px}
  .ys-reconcile-detail-actions button{min-height:40px!important;height:40px!important;padding:0 8px!important;font-size:11px!important}
 }
+
+
+/* Category icon picker: scroll the icon gallery itself, not the whole editor. */
+.icon-picker-grid{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:10px!important;
+  max-height:clamp(176px,30vh,280px)!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  padding:5px 5px 8px!important;
+  align-content:start!important;
+}
+.icon-pick-btn{
+  width:100%!important;
+  min-width:0!important;
+  height:52px!important;
+  border-radius:14px!important;
+}
+.icon-pick-btn svg{width:23px!important;height:23px!important}
+.category-edit-overlay{
+  align-items:flex-end!important;
+  padding:8px 12px max(8px,env(safe-area-inset-bottom))!important;
+}
+.category-edit-sheet{
+  width:min(calc(100vw - 24px),620px)!important;
+  max-height:min(calc(var(--category-viewport-height,100dvh) - 16px),780px)!important;
+  overflow:hidden!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.category-edit-sheet .add-cat-card{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+  padding:14px 16px calc(12px + env(safe-area-inset-bottom))!important;
+}
+.category-edit-sheet .picker-title,
+.category-edit-sheet .goal-field:not(:has(#editIconGrid)),
+.category-edit-sheet .goal-actions{
+  flex:0 0 auto!important;
+}
+.category-edit-sheet #editIconGrid{
+  flex:1 1 auto!important;
+  min-height:112px!important;
+  max-height:clamp(150px,28vh,260px)!important;
+}
+.category-edit-sheet .goal-actions{
+  margin-top:10px!important;
+  padding-top:8px!important;
+}
+.category-editor-sheet .add-cat-card{
+  display:flex!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.category-editor-sheet #iconPickerGrid{
+  flex:1 1 auto!important;
+  min-height:112px!important;
+  max-height:clamp(150px,28vh,260px)!important;
+}
+.category-editor-sheet .category-editor-actions{
+  flex:0 0 auto!important;
+  margin-top:10px!important;
+}
+@media(max-width:380px){
+  .icon-picker-grid{gap:7px!important}
+  .icon-pick-btn{height:46px!important}
+}
