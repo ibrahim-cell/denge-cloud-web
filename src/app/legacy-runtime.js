@@ -8,7 +8,7 @@ let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBrid
 // Add the recommended core categories without replacing user data or reordering existing categories.
 const recommendedCategoryDefaults={
  income:['Kurye Geliri','Bahşiş','Prim & Bonus','Kira Geliri','Satış Geliri'],
- expense:['Kurye Ekipmanı','Otopark & Geçiş','Ev & Yaşam','Sigorta','Vergi & Harç','Abonelik','Eğitim','Seyahat','Hediye & Bağış']
+ expense:['Kurye Ekipmanı','Otopark & Geçiş','Ev & Yaşam','Sigorta','Vergi & Harç','Abonelik','Eğitim','Seyahat','Hediye & Bağış','Kredi Kartı Borç Ödeme','Kredi Taksiti']
 };
 const categoryKey=value=>String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
 const categoryAliases={
@@ -74,7 +74,7 @@ const CATEGORY_ICON_DEFAULTS={
 'Market':'market','Fatura':'invoice','Ulaşım':'transport','Yemek':'food','Alışveriş':'shopping',
 'Eğlence':'game','Sağlık':'health','Diğer':'dots','Kira':'home','Maaş':'wallet','Ek Gelir':'trendUp',
 'Yatırım':'chart','Freelance':'edit','Yakıt':'fuel','Eczane':'pharmacy','Kahve':'coffee',
-'Bakım':'tool','Yıkama':'carwash','Trafik cezası':'ticket','Kredi':'card','Banka':'bank',
+'Bakım':'tool','Yıkama':'carwash','Trafik cezası':'ticket','Kredi':'card','Kredi Kartı Borç Ödeme':'walletCards','Kredi Taksiti':'handCoins','Banka':'bank',
 'Çamaşır':'home','Giyim':'shopping','Abonelik':'invoice','Eğitim':'invoice','Hediye':'heart',
 'Spor':'heart','Pet':'heart','Teknoloji':'monitor','Seyahat':'transport','Vergi':'invoice',
 'Prim':'wallet','Bonus':'trendUp','Kira Geliri':'home','Faiz':'chart','Komisyon':'currency',
