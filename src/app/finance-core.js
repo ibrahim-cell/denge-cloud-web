@@ -61,12 +61,7 @@ export function accountBalanceAtDateCore(
       if (accounts.to === name && !(typeof isTransferSideExcluded === 'function' && isTransferSideExcluded(transaction, name, 'to'))) balance += amount;
     } else if (type === 'ys_wallet') {
       if (String(transaction.account || '') === name) balance += Number(transaction.amount || 0);
-      if (transaction.ysWalletAction === 'company_credit' && String(transaction.ysCashAccountName || 'Nakit') === name) {
-        const before = Number(transaction.ysBalanceBefore) || 0;
-        const after = Number(transaction.ysBalanceAfter !== undefined ? transaction.ysBalanceAfter : before + Number(transaction.amount || 0)) || 0;
-        const cashImpact = Math.max(0, after) - Math.max(0, before);
-        if (cashImpact > 0) balance -= cashImpact;
-      }
+      if (transaction.ysWalletAction === 'cash_top_up' && String(transaction.ysCashAccountName || 'Nakit') === name) balance -= Number(transaction.amount || 0);
     } else if (String(transaction.account || '') === name) {
       balance += Number(transaction.amount || 0);
     }
