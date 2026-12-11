@@ -1457,11 +1457,26 @@ function showAccountDetailModal(accountName){
 function showAccountActionsModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));
  const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account);
- const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
+ const canResetBalance=!!account&&accountTypeOf(account)!=='credit';
+ const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(canResetBalance?'<button type="button" id="accountActionResetBalance">'+sicon('rotate-ccw')+' Bakiye sıfırla</button>':'')+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
  const modal=mountAccessibleModal(html);
  modal.querySelector('#accountActionCancel').onclick=()=>modal.remove();
  modal.querySelector('#accountActionDetail').onclick=()=>{modal.remove();showAccountDetailModal(accountName)};
  modal.querySelector('#accountActionEdit').onclick=()=>{modal.remove();showAccountEditModal(accountName)};
+ const resetBalanceAction=modal.querySelector('#accountActionResetBalance');
+ if(resetBalanceAction)resetBalanceAction.onclick=()=>{
+  const current=Number(accountBalanceSummary().balances[accountName]||0);
+  if(!Number.isFinite(current)){showAlertCard('Hesap bakiyesi okunamadı.','Bakiye sıfırlanamadı','error');return}
+  if(Math.abs(current)<0.005){modal.remove();toast('Bu hesabın bakiyesi zaten sıfır.');return}
+  const confirmed=window.confirm(accountName+' hesabının '+money(current)+' bakiyesini sıfırlamak istiyor musun? Geçmiş işlemler silinmeyecek; yalnızca açılış bakiyesi dengelemesi yapılacak.');
+  if(!confirmed)return;
+  const delta=Math.round(-current*100)/100;
+  account.openingBalance=Math.round((Number(account.openingBalance)||0)+delta*100)/100;
+  account.balance=account.openingBalance;
+  account.balanceResetAt=new Date().toISOString();
+  account.balanceResetAdjustment=delta;
+  save();modal.remove();render();toast(accountName+' bakiyesi sıfırlandı. Geçmiş işlemler korundu.');
+ };
  const visibilityAction=modal.querySelector('#accountActionNetBalance');
  if(visibilityAction)visibilityAction.onclick=()=>{const next=!isAccountShownInNetBalance(account);setAccountNetBalanceVisibility(accountName,next);modal.remove();render();toast(next?'Hesap Net Bakiye kartında gösteriliyor.':'Hesap Net Bakiye kartından kaldırıldı.')};
  modal.querySelector('#accountActionDelete').onclick=()=>{modal.remove();deleteAccountByName(accountName)};
@@ -2013,7 +2028,7 @@ function openDateCalendar(inputEl,labelEl,options){
   });
   modal.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function sicon(name){const a={'export':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 6.5 20V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5V8h4M12 11v6m-2.5-2.5L12 17l2.5-2.5M9 18.5h6"/></svg>',
+function sicon(name){const a={'rotate-ccw':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>','export':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 6.5 20V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5V8h4M12 11v6m-2.5-2.5L12 17l2.5-2.5M9 18.5h6"/></svg>',
 'game':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 8h9A5.5 5.5 0 0 1 22 13.5v2.2a3.3 3.3 0 0 1-6.1 1.8L14.8 16H9.2l-1.1 1.5A3.3 3.3 0 0 1 2 15.7v-2.2A5.5 5.5 0 0 1 7.5 8Z"/><path d="M7 11v4M5 13h4M17 12h.01M19 14h.01"/></svg>',
 'shopping':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
 'invoice':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
