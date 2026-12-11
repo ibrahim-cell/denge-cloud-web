@@ -312,7 +312,16 @@
     if ((d.accounts || []).some(a => !['Nakit', 'Banka', 'Kredi Kartı'].includes(a.name) || Number(a.openingBalance || 0) !== 0)) return true;
     const defaults = ['Maaş|Ek Gelir|Yatırım|Freelance|Diğer', 'Market|Fatura|Ulaşım|Yemek|Alışveriş|Eğlence|Sağlık|Diğer'];
     const cats = d.categories || {};
-    return (cats.income || []).join('|') !== defaults[0] || (cats.expense || []).join('|') !== defaults[1] || !!(d.settings && d.settings.profileName);
+    return (cats.income || []).join('|') !== defaults[0] || (cats.expense || []).join('|') !== defaults[1] || !!(d.settings && (String(d.settings.profileName || '').trim() || String(d.settings.profilePhoto || '').trim()));
+  }
+  function preserveProfileSettings(target, fallback) {
+    const out = clone(target || {});
+    const primary = out.settings && typeof out.settings === 'object' ? out.settings : (out.settings = {});
+    const secondary = fallback && fallback.settings && typeof fallback.settings === 'object' ? fallback.settings : {};
+    ['profileName', 'profilePhoto'].forEach(key => {
+      if (!String(primary[key] || '').trim() && String(secondary[key] || '').trim()) primary[key] = secondary[key];
+    });
+    return out;
   }
   function getBridge() { return window.__dengeCloudBridge || null; }
   function currentLocal() {
@@ -678,6 +687,7 @@
       else if (hasMeaningfulLocal(localWithMarkers)) merged = mergeValue({}, localWithMarkers, remote);
       else merged = clone(remote);
       merged = mergeDeletionMetadata(merged, remote);
+      merged = preserveProfileSettings(merged, local);
       // Recover the display name from Supabase Auth metadata when older cloud
       // payloads were saved before profile fields were synchronized.
       merged.settings = Object.assign({}, merged.settings || {});
@@ -713,7 +723,8 @@
       const local = currentLocal();
       const remote = inferDeletedFromBase(baseSnapshot || {}, row.payload || {});
       const localWithMarkers = mergeDeletionMetadata(local, remote);
-      const merged = mergeDeletionMetadata(mergeValue(baseSnapshot || {}, localWithMarkers, remote), remote);
+      let merged = mergeDeletionMetadata(mergeValue(baseSnapshot || {}, localWithMarkers, remote), remote);
+      merged = preserveProfileSettings(merged, local);
       saveBase(uid, Number(row.revision || 0), remote);
       applyLocal(merged, true);
       saveUserLocal(uid);
