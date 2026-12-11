@@ -4325,3 +4325,39 @@ html.keyboard-visible .confirm-card {
 .dark .fuel-card-topup small{color:#a8b4c5}
 .dark .account-guidance-title{color:#a99cff}
 .dark .account-guidance-title svg{stroke:#a99cff}
+
+
+/* Account balance reset / backup gate — Denge premium modal system */
+.backup-gate-overlay{z-index:2147483000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:clamp(12px,4vw,22px)!important;background:rgba(13,15,29,.58)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow-y:auto!important;overscroll-behavior:contain}
+.backup-gate-card{position:relative!important;width:min(100%,440px)!important;max-width:440px!important;max-height:calc(100dvh - 28px)!important;overflow-y:auto!important;margin:auto!important;padding:24px!important;border:1px solid #e6e2f5!important;border-radius:26px!important;background:linear-gradient(145deg,#fff 0%,#f8f7ff 100%)!important;box-shadow:0 24px 80px rgba(20,18,48,.28)!important;color:#172033!important;box-sizing:border-box!important}
+.backup-gate-close{position:absolute;right:15px;top:15px;width:34px;height:34px;border-radius:11px;background:#f0eff8;color:#747b90;font-size:22px;line-height:1;display:grid;place-items:center}
+.backup-gate-icon{width:54px;height:54px;margin:0 0 16px;border-radius:17px;display:grid;place-items:center;background:linear-gradient(145deg,#eeeaff,#e5e0ff);color:#6758ef}
+.backup-gate-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.backup-gate-card h3{margin:0 38px 9px 0!important;color:#172033!important;font-size:clamp(18px,5vw,21px)!important;line-height:1.25!important;font-weight:850!important;letter-spacing:-.35px}
+.backup-gate-card>p{margin:0!important;color:#737b8e!important;font-size:13px!important;line-height:1.6!important;overflow-wrap:anywhere}
+.backup-gate-note{display:flex;align-items:center;gap:12px;margin:19px 0;padding:13px;border:1px solid #e3defe;border-radius:17px;background:linear-gradient(120deg,#f5f2ff,#f1f4ff)}
+.backup-gate-note-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#e8e3ff;color:#6655e9;display:grid;place-items:center}
+.backup-gate-note-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.backup-gate-note b{display:block;color:#292744;font-size:12px;font-weight:850;margin-bottom:3px}
+.backup-gate-note small{display:block;color:#777b91;font-size:11px;line-height:1.45}
+.backup-gate-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%}
+.backup-gate-actions button{min-width:0;min-height:46px;padding:11px 10px;border-radius:14px;font-size:12px;line-height:1.25;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;white-space:normal}
+.backup-gate-secondary{background:#efeff6;color:#687084}
+.backup-gate-danger-soft{background:#fff0f2;color:#c84b60;border:1px solid #f8dce2}
+.backup-gate-primary{grid-column:1/-1;background:linear-gradient(110deg,#6654ee,#8870f5);color:#fff;box-shadow:0 8px 18px rgba(103,84,239,.2);min-height:50px!important;font-size:14px!important}
+.backup-gate-primary svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.backup-gate-icon-safe{background:#e8f7ef;color:#169866}
+.backup-gate-final-actions{margin-top:20px}
+.backup-gate-danger{background:#df5869;color:#fff;box-shadow:0 7px 16px rgba(223,88,105,.18)}
+.dark .backup-gate-card{background:linear-gradient(145deg,#1d2030,#181a27)!important;border-color:#35374c!important;color:#eef0fa!important;box-shadow:0 26px 80px rgba(0,0,0,.5)!important}
+.dark .backup-gate-card h3{color:#eef0fa!important}
+.dark .backup-gate-card>p{color:#a8aec0!important}
+.dark .backup-gate-close{background:#292c3c;color:#bfc4d2}
+.dark .backup-gate-note{background:linear-gradient(120deg,#292542,#222638);border-color:#3d3a61}
+.dark .backup-gate-note-icon{background:#363052;color:#b7aaff}
+.dark .backup-gate-note b{color:#f0edff}
+.dark .backup-gate-note small{color:#a8aec0}
+.dark .backup-gate-secondary{background:#2a2d3d;color:#c7cbda}
+.dark .backup-gate-danger-soft{background:#3a242c;color:#ff9aa6;border-color:#57313b}
+.dark .backup-gate-icon-safe{background:#1d3d31;color:#62d3a7}
+@media(max-width:360px){.backup-gate-card{padding:19px!important;border-radius:22px!important}.backup-gate-actions{gap:7px}.backup-gate-actions button{font-size:11px;padding:10px 7px}}
