@@ -1468,14 +1468,15 @@ function showAccountActionsModal(accountName){
   const current=Number(accountBalanceSummary().balances[accountName]||0);
   if(!Number.isFinite(current)){showAlertCard('Hesap bakiyesi okunamadı.','Bakiye sıfırlanamadı','error');return}
   if(Math.abs(current)<0.005){modal.remove();toast('Bu hesabın bakiyesi zaten sıfır.');return}
-  const confirmed=window.confirm(accountName+' hesabının '+money(current)+' bakiyesini sıfırlamak istiyor musun? Geçmiş işlemler silinmeyecek; yalnızca açılış bakiyesi dengelemesi yapılacak.');
-  if(!confirmed)return;
-  const delta=Math.round(-current*100)/100;
-  account.openingBalance=Math.round((Number(account.openingBalance)||0)+delta*100)/100;
-  account.balance=account.openingBalance;
-  account.balanceResetAt=new Date().toISOString();
-  account.balanceResetAdjustment=delta;
-  save();modal.remove();render();toast(accountName+' bakiyesi sıfırlandı. Geçmiş işlemler korundu.');
+  modal.remove();
+  showActionConfirm('Bakiyeyi sıfırla',accountName+' hesabının '+money(current)+' bakiyesi sıfırlanacak. Geçmiş işlemler silinmeyecek; yalnızca açılış bakiyesi dengelemesi yapılacak.','Bakiyeyi sıfırla',()=>{
+   const delta=Math.round(-current*100)/100;
+   account.openingBalance=Math.round((Number(account.openingBalance)||0)+delta*100)/100;
+   account.balance=account.openingBalance;
+   account.balanceResetAt=new Date().toISOString();
+   account.balanceResetAdjustment=delta;
+   save();render();toast(accountName+' bakiyesi sıfırlandı. Geçmiş işlemler korundu.');
+  },'rotate-ccw');
  };
  const visibilityAction=modal.querySelector('#accountActionNetBalance');
  if(visibilityAction)visibilityAction.onclick=()=>{const next=!isAccountShownInNetBalance(account);setAccountNetBalanceVisibility(accountName,next);modal.remove();render();toast(next?'Hesap Net Bakiye kartında gösteriliyor.':'Hesap Net Bakiye kartından kaldırıldı.')};
@@ -3506,6 +3507,15 @@ function showBalanceWarning(message,onContinue,title='Bakiye uyarısı'){
  document.getElementById('balanceWarningCancel').onclick=()=>modal.remove();
  document.getElementById('balanceWarningContinue').onclick=()=>{modal.remove();if(typeof onContinue==='function')onContinue()};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function showActionConfirm(title,message,confirmLabel,onConfirm,icon='info'){
+ const id='actionConfirmModal';document.getElementById(id)?.remove();
+ const html='<div class="settings-modal" id="'+id+'"><section class="settings-modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="actionConfirmTitle"><div class="confirm-icon">'+sicon(icon)+'</div><h3 id="actionConfirmTitle">'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="actionConfirmCancel">Vazgeç</button><button type="button" class="goal-primary" id="actionConfirmOk">'+esc(confirmLabel||'Onayla')+'</button></div></section></div>';
+ const modal=mountAccessibleModal(html),close=()=>modal.remove();
+ modal.querySelector('#actionConfirmCancel').onclick=close;
+ modal.querySelector('#actionConfirmOk').onclick=()=>{close();if(typeof onConfirm==='function')onConfirm()};
+ modal.onclick=e=>{if(e.target===modal)close()};
+ const onKey=e=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onKey)}};document.addEventListener('keydown',onKey);
 }
 function showAlertCard(message,title='Bilgi',type='info'){
  message=appText(message);title=appText(title);
