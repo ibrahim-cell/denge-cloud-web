@@ -10,7 +10,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "npm run check && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "check": "node --check src/main.js && node --check src/app/legacy-runtime.js && node --check src/app/finance-core.js && node --check src/app/modal-accessibility.js && node --check public/cloud-sync.js && node --check public/export-tools.js && node --check public/service-worker.js && node --check api/notifications/register.js && node --check api/notifications/send.js && node --check api/notifications/status.js && node --check api/notifications/inbox.js && npm test",
+    "check": "node --check src/main.js && node --check src/app/legacy-runtime.js && node --check src/app/finance-core.js && node --check src/app/data-safety.js && node --check src/app/modal-accessibility.js && node --check public/cloud-sync.js && node --check public/export-tools.js && node --check public/service-worker.js && node --check api/notifications/register.js && node --check api/notifications/send.js && node --check api/notifications/status.js && node --check api/notifications/inbox.js && npm test",
     "test": "node --test"
   },
   "devDependencies": {
