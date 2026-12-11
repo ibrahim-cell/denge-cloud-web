@@ -92,3 +92,30 @@ test('net worth subtracts long-term loan liabilities exactly once', () => {
   assert.equal(totals.liabilities, 6070.31);
   assert.equal(totals.net, 21939.51);
 });
+
+
+test('signed ledger preserves positive income, negative expense and allows a real negative account balance', () => {
+  const account = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
+  const transactions = [
+    { date: '2026-01-02', type: 'income', account: 'Nakit', amount: 120 },
+    { date: '2026-01-03', type: 'expense', account: 'Nakit', amount: -175 }
+  ];
+  const balance = accountBalanceAtDateCore(
+    account, '2026-01-03', transactions, 0,
+    accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  assert.equal(balance, -55);
+});
+
+test('signed YS wallet movements retain their direction without clamping negative balance', () => {
+  const account = { name: 'YS Cüzdan', type: 'cash', createdAt: '2026-01-01' };
+  const transactions = [
+    { date: '2026-01-02', type: 'ys_wallet', account: 'YS Cüzdan', amount: 40 },
+    { date: '2026-01-03', type: 'ys_wallet', account: 'YS Cüzdan', amount: -75 }
+  ];
+  const balance = accountBalanceAtDateCore(
+    account, '2026-01-03', transactions, 0,
+    accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  assert.equal(balance, -35);
+});
