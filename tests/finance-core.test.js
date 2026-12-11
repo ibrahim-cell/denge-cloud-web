@@ -119,3 +119,19 @@ test('signed YS wallet movements retain their direction without clamping negativ
   );
   assert.equal(balance, -35);
 });
+
+
+test('YS cash reconciliation transfers do not alter physical cash when explicitly excluded', () => {
+  const cash = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
+  const transactions = [
+    { date: '2026-01-02', type: 'transfer', transferAmount: 500, fromAccount: 'Nakit', toAccount: 'YS Cüzdan' },
+    { date: '2026-01-03', type: 'transfer', transferAmount: 350, fromAccount: 'YS Cüzdan', toAccount: 'Nakit' },
+    { date: '2026-01-04', type: 'ys_wallet', account: 'YS Cüzdan', amount: 900, ysWalletAction: 'cash_top_up', ysCashImpact: 125 }
+  ];
+  const balance = accountBalanceAtDateCore(
+    cash, '2026-01-04', transactions, 1000,
+    accountTypeOf, transferAmountOf, transferAccountsOf,
+    (transaction, accountName) => transaction.type === 'transfer' && accountName === 'Nakit'
+  );
+  assert.equal(balance, 875);
+});
