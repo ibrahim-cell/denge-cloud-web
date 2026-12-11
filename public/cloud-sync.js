@@ -678,6 +678,14 @@
       else if (hasMeaningfulLocal(localWithMarkers)) merged = mergeValue({}, localWithMarkers, remote);
       else merged = clone(remote);
       merged = mergeDeletionMetadata(merged, remote);
+      // Recover the display name from Supabase Auth metadata when older cloud
+      // payloads were saved before profile fields were synchronized.
+      merged.settings = Object.assign({}, merged.settings || {});
+      if (!String(merged.settings.profileName || '').trim()) {
+        const metadata = session.user.user_metadata || {};
+        const authName = String(metadata.full_name || metadata.display_name || metadata.name || '').trim();
+        if (authName) merged.settings.profileName = authName;
+      }
       saveBase(uid, Number(row.revision || 0), remote);
       applyLocal(merged, true);
       saveUserLocal(uid);
