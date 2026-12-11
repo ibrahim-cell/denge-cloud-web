@@ -251,10 +251,9 @@
   function cleanPayload(source) {
     const out = clone(source || {});
     if (out.settings) {
-      // Security PIN hashes and device photos remain local to each device.
+      // Security PIN hashes remain device-local; profile identity and photo sync per account.
       delete out.settings.pin;
       delete out.settings.security;
-      delete out.settings.profilePhoto;
     }
     delete out.migration;
     return out;
