@@ -1139,7 +1139,12 @@ function showAccountModal(){
    account={id:'account-'+Date.now(),name,type,createdAt:new Date().toISOString(),openingBalance:balance,balance};
   }
   account.showInNetBalance=!!showInNetBalanceInput.checked;
-  data.accounts.push(account);save();m.remove();render();toast('Hesap eklendi.');
+  m.remove();
+  showBackupGate('Yeni hesap oluşturmadan önce',name+' hesabı oluşturulacak. Mevcut finansal kayıtların korunması için devam etmeden önce yedek alabilirsin.',()=>{
+   data.accounts=data.accounts||[];
+   if(data.accounts.some(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){showAlertCard('Bu isimde bir hesap zaten var.','Hesap eklenemedi','error');return}
+   data.accounts.push(account);save();render();toast('Hesap eklendi.');
+  });
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
 }
@@ -1469,14 +1474,19 @@ function showAccountActionsModal(accountName){
   if(!Number.isFinite(current)){showAlertCard('Hesap bakiyesi okunamadı.','Bakiye sıfırlanamadı','error');return}
   if(Math.abs(current)<0.005){modal.remove();toast('Bu hesabın bakiyesi zaten sıfır.');return}
   modal.remove();
-  showActionConfirm('Bakiyeyi sıfırla',accountName+' hesabının '+money(current)+' bakiyesi sıfırlanacak. Geçmiş işlemler silinmeyecek; yalnızca açılış bakiyesi dengelemesi yapılacak.','Bakiyeyi sıfırla',()=>{
-   const delta=Math.round(-current*100)/100;
-   account.openingBalance=Math.round((Number(account.openingBalance)||0)+delta*100)/100;
-   account.balance=account.openingBalance;
-   account.balanceResetAt=new Date().toISOString();
-   account.balanceResetAdjustment=delta;
-   save();render();toast(accountName+' bakiyesi sıfırlandı. Geçmiş işlemler korundu.');
-  },'rotate-ccw');
+  showBackupGate('Hesabı ve geçmişini sıfırla',accountName+' hesabının bakiyesi sıfırlanacak ve bu hesaba bağlı gelir, gider, YS cüzdan ve transfer kayıtları temizlenecek. Transferlerin karşı hesabındaki eş hareketi de kaldırılabilir. Diğer hesapların ve genel Denge verilerinin geri kalanı korunur.',()=>{
+   const related=(data.transactions||[]).filter(t=>{
+    const type=String(t&&t.type||'');
+    if(type==='transfer'){const refs=transferAccountsOf(t);return refs.from===accountName||refs.to===accountName||String(t.account||'')===accountName||String(t.fromAccount||t.sourceAccount||'')===accountName||String(t.toAccount||t.targetAccount||'')===accountName}
+    return String(t&&t.account||'')===accountName||String(t&&t.walletAccount||'')===accountName||String(t&&t.sourceAccount||'')===accountName||String(t&&t.targetAccount||'')===accountName;
+   });
+   const deletedAt=new Date().toISOString();data._denge_deleted=data._denge_deleted&&typeof data._denge_deleted==='object'?data._denge_deleted:{};data._denge_deleted.transactions=Object.assign({},data._denge_deleted.transactions||{});
+   related.forEach(t=>{if(t&&t.id!=null)data._denge_deleted.transactions[String(t.id)]=deletedAt});
+   const removed=new Set(related);data.transactions=(data.transactions||[]).filter(t=>!removed.has(t));
+   account.openingBalance=0;account.balance=0;account.balanceResetAt=deletedAt;account.balanceResetAdjustment=-current;
+   if(Array.isArray(account.balanceHistory))account.balanceHistory=[];
+   save();render();toast(accountName+' hesabı ve bağlı geçmişi sıfırlandı.');
+  });
  };
  const visibilityAction=modal.querySelector('#accountActionNetBalance');
  if(visibilityAction)visibilityAction.onclick=()=>{const next=!isAccountShownInNetBalance(account);setAccountNetBalanceVisibility(accountName,next);modal.remove();render();toast(next?'Hesap Net Bakiye kartında gösteriliyor.':'Hesap Net Bakiye kartından kaldırıldı.')};
@@ -3506,6 +3516,20 @@ function showBalanceWarning(message,onContinue,title='Bakiye uyarısı'){
  const modal=mountAccessibleModal(html);
  document.getElementById('balanceWarningCancel').onclick=()=>modal.remove();
  document.getElementById('balanceWarningContinue').onclick=()=>{modal.remove();if(typeof onContinue==='function')onContinue()};
+ modal.onclick=e=>{if(e.target===modal)modal.remove()};
+}
+function downloadDengeBackup(){
+ const json=JSON.stringify(data,null,2);
+ try{if(window.AndroidBridge&&typeof AndroidBridge.exportBackup==='function'){AndroidBridge.exportBackup(json);return true}}
+ catch(error){console.warn('Yedek dışa aktarılamadı:',error)}
+ try{const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='denge-yedek-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return true}catch(error){console.warn('Yedek dosyası oluşturulamadı:',error);return false}
+}
+function showBackupGate(title,message,onContinue){
+ const id='accountBackupGate';document.getElementById(id)?.remove();
+ const html='<div class="settings-modal" id="'+id+'"><section class="settings-modal-card confirm-card" role="dialog" aria-modal="true"><div class="confirm-icon">'+sicon('cloud')+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="backupGateCancel">Vazgeç</button><button type="button" class="confirm-cancel" id="backupGateSkip">Yedeksiz devam</button><button type="button" class="goal-primary" id="backupGateDownload">'+sicon('download')+' Yedek al</button></div></section></div>';
+ const modal=mountAccessibleModal(html);modal.querySelector('#backupGateCancel').onclick=()=>modal.remove();
+ modal.querySelector('#backupGateDownload').onclick=()=>{const ok=downloadDengeBackup();if(ok){modal.remove();showActionConfirm('Yedek alındı mı?','Yedek dosyasının cihazına indirildiğini veya kaydedildiğini kontrol et. Devam edersen işlem geçmişi temizlenecek.','Yedeği aldım',onContinue,'check')}else showAlertCard('Yedek dosyası oluşturulamadı. İşlem güvenliğiniz için durduruldu.','Yedekleme başarısız','error')};
+ modal.querySelector('#backupGateSkip').onclick=()=>{modal.remove();showActionConfirm('Yedeksiz devam edilsin mi?','Yedek almadan devam edersen temizlenen işlem geçmişini geri getiremeyebilirsin.','Yedeksiz devam',onContinue,'alert')};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function showActionConfirm(title,message,confirmLabel,onConfirm,icon='info'){
