@@ -7,7 +7,9 @@ Bu belge, bakiye hesaplarının hangi kayıtlardan üretildiğini ve tarihli sor
 Hesap bakiyesi işlem defterinden türetilir:
 
 - Hesabın `openingBalance` alanı, hesap açılışındaki başlangıç bakiyesidir.
-- Gelir ve gider kayıtları imzalı tutar taşır. Gelir artı, gider eksi tutardır.
+- Gelir ve gider kayıtları imzalı tutar taşır. Gelir artı (+), gider eksi (−) tutardır. Formlarda kullanıcı pozitif tutarı girer; işlem türü kaydedilecek işareti belirler. Gider modalı tutarı eksi, gelir modalı artı olarak deftere yazar.
+- Gerçek nakit/banka/YS hareketleri eksi bakiyeye düşebilir. Eksi bakiye girişini engelleyen genel bir sıfır tabanı uygulanmaz; yalnızca borç anapara, faiz ve kredi limiti gibi kendi iş kuralı gereği alt sınırı olan modüller kendi sınırlarını korur.
+- İade/ters kayıtlar kendi işlem türü ve işaretleriyle tutulur; aynı tutar hem gideri ters çevirip hem ayrıca gelir olarak ikinci kez sayılmaz.
 - Transfer, kaynak hesaptan düşer ve hedef hesaba eklenir; tek bir transfer kaydı iki tarafı birlikte temsil eder.
 - Ekranlarda gösterilen bakiye, bu açılış değeri ve ilgili işlem kayıtları toplanarak üretilir. İşlem kaydederken ayrıca `account.balance` üzerine ikinci kez ekleme/çıkarma yapılmaz.
 - `balance` alanı eski veri biçimleriyle uyumluluk için tutulur. Yeni işlemlerin çalışma zamanı bakiye kaynağı değildir.
@@ -76,7 +78,8 @@ Yeni ikon eklenirken katalogla birlikte `sicon()` içindeki SVG karşılığı d
 
 Finansal değişikliklerde en az şu senaryolar kontrol edilmelidir:
 
-1. Başlangıç bakiyesi + gelir/gider + çift taraflı transfer.
+1. Başlangıç bakiyesi + gelir (+) / gider (−) + çift taraflı transfer.
+2. Gelir ve gider modallarının işlem türüne göre doğru işareti kaydetmesi; gerçek hesap ve YS bakiyesinin sıfırın altına inebilmesi.
 2. Kredi kartı limit artışı/azalışı; mevcut kart borcunun değişmeden kalması.
 3. Limit değişikliğinden önceki ve sonraki gün için ayrı tarih sorgusu.
 4. Eksi banka bakiyesi ve limit aşan kredi kartı.
