@@ -132,8 +132,8 @@ window.__dengeCloudBridge={
   const opts=options||{},currentSettings=data&&data.settings?data.settings:{};
   const next=cloneDengeData(incoming||{});
   next.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},next.settings||{});
-  if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=currentSettings.profilePhoto||'';next.settings.quickActionNotification=currentSettings.quickActionNotification!==false;}
-  else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=opts.deviceSettings.profilePhoto||'';next.settings.quickActionNotification=opts.deviceSettings.quickActionNotification!==false;}
+  if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||currentSettings.profilePhoto||'';next.settings.quickActionNotification=currentSettings.quickActionNotification!==false;}
+  else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||opts.deviceSettings.profilePhoto||'';next.settings.quickActionNotification=opts.deviceSettings.quickActionNotification!==false;}
   next.transactions=Array.isArray(next.transactions)?next.transactions:[];
   next.expectedIncomes=Array.isArray(next.expectedIncomes)?next.expectedIncomes:cloneDengeData(data&&Array.isArray(data.expectedIncomes)?data.expectedIncomes:[]);
   next.creditPlans=Array.isArray(next.creditPlans)?next.creditPlans:[];
