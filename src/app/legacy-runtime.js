@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLimitAtDateCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
 (function(){
@@ -326,15 +326,21 @@ function accountBalanceSummary(){
   const value=Number(balances[a.name]||0),type=accountTypeOf(a);
   if(isYsCourierAccount(a)&&!isAccountShownInNetBalance(a))return;
   if(type==='credit'){
-   const limit=Math.max(0,Number(a.creditLimit)||0),debt=limit>0?Math.max(0,limit-value):Math.max(0,-value);
+   const limit=Math.max(0,Number(a.creditLimit)||0);
+   const debt=creditDebtCore(value,limit);
    creditCardDebt+=debt;liabilities+=debt;return;
   }
   if(value>=0)assets+=value;else liabilities+=Math.abs(value);
  });
+ // Kişisel borç/alacak defteri Net Varlık'a dahil edilir: alacaklar varlık, borçlar yükümlülük.
+ const personalReceivables=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtDirectionOf(d)==='receivable').reduce((s,d)=>s+debtOutstanding(d),0);
+ const personalPayables=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtDirectionOf(d)==='payable').reduce((s,d)=>s+debtOutstanding(d),0);
+ assets+=Math.max(0,personalReceivables);
+ liabilities+=Math.max(0,personalPayables);
  const loanLiability=creditLoanLiabilityAsOf(localDateISO());
- // Net Varlık: tüm pozitif hesap bakiyeleri eksi kart, eksi hesap ve uzun vadeli kredi borçları.
+ // Net Varlık: hesap bakiyeleri + kişisel alacaklar − kart/eksi hesap − kişisel borçlar − kredi yükümlülükleri.
  const totals=accountSummaryTotalsCore(assets,liabilities,loanLiability);
- return {...totals,creditCardDebt,otherLiabilities:Math.max(0,totals.liabilities-creditCardDebt),balances};
+ return {...totals,creditCardDebt,otherLiabilities:Math.max(0,totals.liabilities-creditCardDebt),personalReceivables:creditRound(personalReceivables),personalPayables:creditRound(personalPayables),balances};
 }
 function budgetMetricsForMonth(ym){
  const tx=(data.transactions||[]).filter(t=>String(t.date||'').slice(0,7)===ym&&t.type!=='transfer'&&t.type!=='debt');
@@ -511,16 +517,12 @@ function parseMoneyInput(value){
  const amount=Number(normalized);
  return Number.isFinite(amount)?amount:NaN;
 }
-function transferAmountOf(transaction){
- const raw=transaction&&transaction.transferAmount!==undefined&&transaction.transferAmount!==null&&transaction.transferAmount!==''?transaction.transferAmount:transaction&&transaction.amount;
- const amount=Number(raw);
- return Number.isFinite(amount)?Math.abs(amount):0;
-}
-function transferAccountsOf(transaction){
- return {
-  from:String(transaction&&(transaction.fromAccount||transaction.sourceAccount)||''),
-  to:String(transaction&&(transaction.toAccount||transaction.targetAccount||transaction.account)||'')
- };
+function transferAmountOf(transaction){return transferAmountOfCore(transaction);}
+function transferAccountsOf(transaction){return transferAccountsOfCore(transaction);}
+function normalizeTransfer(transaction){return normalizeTransferCore(transaction);}
+function validateTransferIntegrity(transaction){
+ const names=new Set((data.accounts||[]).filter(a=>isRealAccount(a&&a.name)).map(a=>String(a.name)));
+ return validateTransferIntegrityCore(transaction,names);
 }
 function accountReferenceIssues(){
  const accounts=new Set((data.accounts||[]).filter(a=>isRealAccount(a&&a.name)).map(a=>String(a.name)));
@@ -678,12 +680,26 @@ function accountBalanceSummaryAsOf(date){
   const value=accountBalanceAtDate(a,date);if(value===null)return;balances[a.name]=value;
   if(isYsCourierAccount(a)&&!isAccountShownInNetBalance(a))return;
   if(accountTypeOf(a)==='credit'){
-   const limit=creditLimitAtDate(a,date),debt=limit>0?Math.max(0,limit-value):Math.max(0,-value);
+   const limit=creditLimitAtDate(a,date);
+   const debt=creditDebtCore(value,limit);
    creditCardDebt+=debt;liabilities+=debt;
   }else if(value>=0)assets+=value;else liabilities+=Math.abs(value);
  });
+ // Tarihli Net Varlık'a da kişisel borç/alacak eklenir (oluşturma tarihi o güne kadar olanlar).
+ const personalReceivables=(data.debts||[]).filter(d=>{
+  if(!d||d.status==='closed'||debtDirectionOf(d)!=='receivable')return false;
+  const created=String(d.createdAt||d.date||'').slice(0,10);
+  return !created||created<=date;
+ }).reduce((s,d)=>s+debtOutstanding(d),0);
+ const personalPayables=(data.debts||[]).filter(d=>{
+  if(!d||d.status==='closed'||debtDirectionOf(d)!=='payable')return false;
+  const created=String(d.createdAt||d.date||'').slice(0,10);
+  return !created||created<=date;
+ }).reduce((s,d)=>s+debtOutstanding(d),0);
+ assets=creditRound(assets+Math.max(0,personalReceivables));
+ liabilities=creditRound(liabilities+Math.max(0,personalPayables));
  const loanLiability=creditLoanLiabilityAsOf(date);liabilities=creditRound(liabilities+loanLiability);
- return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),net:assets-liabilities,balances};
+ return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),personalReceivables:creditRound(personalReceivables),personalPayables:creditRound(personalPayables),net:assets-liabilities,balances};
 }
 function totalRealAccountBalance(){return accountBalanceSummary().net}
 function syncNativeHomeWidget(){
@@ -1001,7 +1017,7 @@ function networth(){
  const historicalRows=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&historical.balances[a.name]!==undefined).map(a=>{
   const value=Number(historical.balances[a.name]||0),type=accountTypeOf(a),credit=type==='credit';
   if(credit){
-   const limit=creditLimitAtDate(a,selectedDate),debt=Math.max(0,limit>0?limit-value:-value);
+   const limit=creditLimitAtDate(a,selectedDate),debt=creditDebtCore(value,limit);
    return '<div class="report-year-row"><span>'+esc(a.name)+'</span><strong class="'+(debt>0?'expense':'')+'">'+(hide?'••••••':money(debt))+'</strong><small>Limit borcu · '+(hide?'••••••':money(value))+' kullanılabilir / '+(hide?'••••••':money(limit))+' limit</small></div>';
   }
   return '<div class="report-year-row"><span>'+esc(a.name)+'</span><strong class="'+(value<0?'expense':'')+'">'+(hide?'••••••':money(value))+'</strong><small>'+accountTypeLabel(type)+(value<0?' · Eksi bakiye':'')+'</small></div>';
@@ -1411,7 +1427,7 @@ function showYsReconciliationEditModal(transaction){
    transaction.physicalCash=Math.round(result.physical*100)/100;transaction.ysCashAmount=Math.round(result.platform*100)/100;transaction.amount=-transaction.ysCashAmount;transaction.cashDifference=result.tip;transaction.companyAppliedAmount=result.covered;transaction.mainCashIncome=result.total;transaction.ysBalanceAfter=result.after;
    let release=linked.find(item=>item.ysWalletReleaseIncome),tipTx=linked.find(item=>item.ysTipIncome||item.ysTipExpense);
    if(result.covered>0.009){if(!release){release={id:'ys-income-release-'+key,type:'income',ysWalletReleaseIncome:true,ysReconciliationId:key,createdAt:new Date().toISOString()};data.transactions.unshift(release)}Object.assign(release,{type:'income',name:'Firma Ek Bakiyesi · Müşteri Tahsilatı',category:'Ek Gelir',amount:result.covered,date,time:transaction.time||'',account:String(cashAccountName),ysWalletReleaseIncome:true,ysReconciliationId:key,note:note||'Pozitif YS bakiyesinden Ana Nakit aktarımı'})}else if(release){data.transactions=data.transactions.filter(item=>item!==release)}
-   if(Math.abs(result.tip)>0.009){if(!tipTx){tipTx={id:'ys-income-tip-'+key,type:result.tip<0?'expense':'income',ysReconciliationId:key,createdAt:new Date().toISOString()};data.transactions.unshift(tipTx)}const isShortfall=result.tip<0;Object.assign(tipTx,{type:isShortfall?'expense':'income',name:isShortfall?'Eksik Tahsilat · YS nakit farkı':'Bahşiş · YS nakit farkı',category:isShortfall?'Tahsilat Açığı':'Bahşiş',amount:isShortfall?-Math.abs(result.tip):result.tip,date,time,account:String(cashAccountName),ysReconciliationIncome:true,ysTipIncome:!isShortfall,ysTipExpense:isShortfall,ysReconciliationId:key,note:note||'YS müşteri nakit tahsilatı farkı'})}else if(tipTx){data.transactions=data.transactions.filter(item=>item!==tipTx)}
+   if(Math.abs(result.tip)>0.009){if(!tipTx){tipTx={id:'ys-income-tip-'+key,type:result.tip<0?'expense':'income',ysReconciliationId:key,createdAt:new Date().toISOString()};data.transactions.unshift(tipTx)}const isShortfall=result.tip<0;Object.assign(tipTx,{type:isShortfall?'expense':'income',name:isShortfall?'Eksik Tahsilat · YS nakit farkı':'Bahşiş · YS nakit farkı',category:isShortfall?'Tahsilat Açığı':'Bahşiş',amount:isShortfall?-Math.abs(result.tip):result.tip,date,time:transaction.time||'',account:String(cashAccountName),ysReconciliationIncome:true,ysTipIncome:!isShortfall,ysTipExpense:isShortfall,ysReconciliationId:key,note:note||'YS müşteri nakit tahsilatı farkı'})}else if(tipTx){data.transactions=data.transactions.filter(item=>item!==tipTx)}
   }
   save();close();nav('mutabakat');toast('Mutabakat düzeltildi. Bağlı bakiye ve gelir kayıtları güncellendi.');
  };
@@ -1442,7 +1458,7 @@ function showYsReconciliationDetail(id,transaction){
 
 function showAccountDetailModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return;
- const summary=accountBalanceSummary(),type=accountTypeOf(account),balance=Number(summary.balances[accountName]||0),credit=type==='credit',prepaid=type==='prepaid',limit=Math.max(0,Number(account.creditLimit)||0),debt=credit?(limit>0?Math.max(0,limit-balance):Math.max(0,-balance)):0,available=credit?Math.max(0,balance):0;
+ const summary=accountBalanceSummary(),type=accountTypeOf(account),balance=Number(summary.balances[accountName]||0),credit=type==='credit',prepaid=type==='prepaid',limit=Math.max(0,Number(account.creditLimit)||0),debt=credit?creditDebtCore(balance,limit):0,available=credit?creditAvailableCore(balance,limit):0;
  const fuel=prepaid?fuelCardAnalytics(accountName):null,ysWallet=isYsCourierAccount(account);
  const weekRows=fuel?fuel.weeks.map((week,index)=>'<div class="fuel-week-row"><span> '+(index+1)+'. hafta <small>'+week.from.slice(5).replace('-','/')+' – '+week.to.slice(5).replace('-','/')+'</small></span><b>'+money(week.total)+'</b></div>').join(''):'';
  const fuelPanel=prepaid?'<section class="fuel-card-analytics"><div class="fuel-card-analytics-head"><div><b>Yakıt harcama analizi</b><small>Son 4 tamamlanmış hafta · İadeler düşülmüştür</small></div><span>'+sicon('fuel')+'</span></div><div class="fuel-card-metrics"><div><small>Haftalık ortalama</small><b>'+money(fuel.weeklyAverage)+'</b></div><div><small>Günlük ortalama</small><b>'+money(fuel.dailyAverage)+'</b></div><div><small>Bakiye tahmini</small><b>'+(fuel.daysLeft===null?'Veri bekleniyor':Math.floor(fuel.daysLeft)+' gün')+'</b></div><div><small>4 haftalık harcama</small><b>'+money(fuel.total4)+'</b></div></div><div class="fuel-card-section-title"><b>Haftalık harcamalar</b><small>'+fuel.weeksWithData+'/4 haftada işlem var</small></div>'+weekRows+'<div class="fuel-card-topup"><div><b>Haftalık yükleme hedefi</b><small>2.000 TL ile ortalama harcama arasındaki fark</small></div><strong class="'+(fuel.weeklyDifference>=0?'positive':'negative')+'">'+(fuel.weeklyDifference>=0?'+':'−')+money(Math.abs(fuel.weeklyDifference))+'</strong></div><p class="fuel-card-note">Yüklemeler harcama sayılmaz. Bu hesaptaki gider kayıtları esas alınır; iadeler ilgili harcamadan düşülür. İşlem olmayan haftalar ortalamada sıfır kabul edilir.</p></section>':'';
@@ -1477,6 +1493,8 @@ function showAccountActionsModal(accountName){
   showBackupGate('Hesabı ve geçmişini sıfırla',accountName+' hesabının bakiyesi sıfırlanacak ve bu hesaba bağlı gelir, gider, YS cüzdan ve transfer kayıtları temizlenecek. Transferlerin karşı hesabındaki eş hareketi de kaldırılabilir. Diğer hesapların ve genel Denge verilerinin geri kalanı korunur.',()=>{
    const related=(data.transactions||[]).filter(t=>{
     const type=String(t&&t.type||'');
+    // Borç/alacak defteri ilişkilerini koru: type==='debt' kayıtları silinmez.
+    if(type==='debt')return false;
     if(type==='transfer'){const refs=transferAccountsOf(t);return refs.from===accountName||refs.to===accountName||String(t.account||'')===accountName||String(t.fromAccount||t.sourceAccount||'')===accountName||String(t.toAccount||t.targetAccount||'')===accountName}
     return String(t&&t.account||'')===accountName||String(t&&t.walletAccount||'')===accountName||String(t&&t.sourceAccount||'')===accountName||String(t&&t.targetAccount||'')===accountName;
    });
@@ -2290,7 +2308,7 @@ function debtOverview(){
 }
 function ysMutabakatPage(account){
  const balances=computedAccountBalances(),balance=Number(balances[account.name]||0);
- const incomeDifference=(data.transactions||[]).filter(t=>t&&(t.ysTipIncome||t.ysTipExpense||t.ysReconciliationIncome&&!t.ysWalletReleaseIncome)).reduce((sum,t)=>sum+Number(t.amount||0),0);
+ const incomeDifference=(data.transactions||[]).filter(t=>t&&(t.ysTipIncome||t.ysTipExpense)).reduce((sum,t)=>sum+Number(t.amount||0),0);
  const history=sortTransactionsNewestFirst(data.transactions||[]).filter(t=>t.type==='ys_wallet'||(t.type==='transfer'&&isYsCashTransfer(t))).slice(0,3);
  const historyHtml=history.length?'<section class="debt-overview-list ys-mutabakat-history">'+history.map(t=>txRow(t,false)).join('')+'</section>':emptyState('wallet','Henüz YS hareketi yok','Firma ek bakiyesi veya müşteri tahsilatı kaydederek başla.');
  return '<style>.ys-mutabakat-page .ys-mutabakat-history{padding:8px 12px!important;gap:0!important}.ys-mutabakat-page .ys-mutabakat-history .tx-action{margin:0!important;padding:0!important}.ys-mutabakat-page .ys-mutabakat-history .txrow{min-height:0!important;padding:10px 4px!important;gap:10px!important}.ys-mutabakat-page .ys-mutabakat-history .caticon{width:40px!important;height:40px!important;min-width:40px!important;border-radius:13px!important;font-size:12px!important}.ys-mutabakat-page .ys-mutabakat-history .txmain{gap:3px!important}.ys-mutabakat-page .ys-mutabakat-history .txmain b{font-size:14px!important;line-height:1.25!important}.ys-mutabakat-page .ys-mutabakat-history .txmain span{font-size:11px!important;line-height:1.3!important}.ys-mutabakat-page .ys-mutabakat-history .txrow>strong{font-size:14px!important;white-space:nowrap}</style><div class="debt-overview-page mutabakat-page ys-mutabakat-page"><div class="header"><button class="iconbtn" data-nav="home">‹</button><h1>Mutabakat</h1><span></span></div><section class="debt-overview-hero"><span>YS Cüzdan bakiyesi</span><strong>'+(hide?'••••••':money(balance))+'</strong><small>Firma ek bakiyeleri ve müşteri nakit mahsuplaşmaları</small></section><div class="account-summary-grid"><div><small>Mevcut YS bakiyesi</small><b>'+(hide?'••••••':money(balance))+'</b></div><div><small>Biriken bahşiş</small><b>'+(hide?'••••••':money(incomeDifference))+'</b></div><div><small>Hesap</small><b>'+esc(account.name)+'</b></div></div><div class="ys-mutabakat-actions" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px"><button type="button" class="primary" id="openYsMutabakat" style="grid-column:1 / -1;min-height:64px">＋ Müşteri Nakit Tahsilatı</button><button type="button" class="secondary" id="openYsCashTopUp" style="min-height:58px">＋ Nakit Bakiye Yükle</button><button type="button" class="secondary" id="openYsCompanyCredit" style="min-height:58px">＋ Firma Ek Bakiyesi</button><button type="button" class="secondary ys-mutabakat-history-button" id="ysMutabakatHistory" style="grid-column:1 / -1">Hareketleri gör</button></div><div class="section-title"><h2>Son hareketler</h2></div>'+historyHtml+'<p class="budget-footnote">Firma ek bakiyesi yalnızca YS Cüzdanına eklenir. Müşteri tahsilatında YS tutarı cüzdandan düşer; mevcut pozitif bakiyenin karşıladığı bölüm Ek Gelir, fiziksel nakit ile YS tutarı arasındaki fark Bahşiş olarak Ana Nakit’e yansır. YS Cüzdanı eksiye geçerse eksi kısım Ana Nakit’i etkilemez.</p></div>';
@@ -3281,7 +3299,7 @@ function applyAppLanguage(){
 
 function creditPlans(){data.creditPlans=Array.isArray(data.creditPlans)?data.creditPlans:[];return data.creditPlans}
 function creditUID(p){return p+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)}
-function creditRound(v){return Math.round((Number(v||0)+Number.EPSILON)*100)/100}
+function creditRound(v){return roundMoney(v)}
 function creditDate(v){
  if(v instanceof Date&&!Number.isNaN(v.getTime()))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
  const x=String(v??'').trim();let m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(x);
@@ -3309,9 +3327,9 @@ function creditLoanPrincipalAsOf(p,date){
 }
 function creditLoanLiabilityAsOf(date){
  const cutoff=creditDate(date)||localDateISO();
- // Net varlıkta yalnızca vadesi gelmiş ve henüz ödenmemiş taksitler borç sayılır.
- // İleri tarihli taksitler gelecek ödeme planında kalır; bugünkü borca eklenmez.
- return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditRows(p).filter(r=>{const due=creditDate(r.dueDate);return !!due&&due<=cutoff;}).reduce((dueSum,r)=>dueSum+creditDue(r),0),0));
+ // Kredi yükümlülüğü: aktif kredi planlarının kalan tüm taksit borcu (vadesi geçmiş + gelecek).
+ // Net Varlık gerçek toplam kredi yükümlülüğünü gösterir.
+ return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditFuture(p),0));
 }
 function creditPayAccounts(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit').map(a=>a.name)}
 function creditCards(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)==='credit').map(a=>a.name)}
@@ -4048,7 +4066,7 @@ const setTransferMode=mode=>{
 transferModeButtons.forEach(button=>button.onclick=()=>setTransferMode(button.dataset.transferMode));
 
 bindStyledDatePickers(document.getElementById('addForm'));
-const debtKindButtons=[...document.querySelectorAll('[data-debt-kind]')],debtPersonField=document.getElementById('debtPerson'),debtCreateFields=document.getElementById('debtCreateFields'),debtPaymentFields=document.getElementById('debtPaymentFields'),debtTargetRecord=document.getElementById('debtTargetRecord'),debtActionHint=document.getElementById('debtActionHint'),debtAmountLabel=document.getElementById('debtAmountLabel');let debtKind='verildi';const debtKindMeta={verildi:{hint:'Para hesabından çıkar; karşı taraf sana borçlanır ve alacağın oluşur.',label:'Verdiğin tutar',button:'Borç Ver',placeholder:'0'},alindi:{hint:'Para hesabına girer; sen karşı tarafa borçlanırsın.',label:'Aldığın tutar',button:'Borç Al',placeholder:'0'},tahsilat:{hint:'Para hesabına girer; seçtiğin alacağın azalır.',label:'Tahsilat tutarı',button:'Tahsilat Al',placeholder:'0'},geriOdeme:{hint:'Para hesabından çıkar; seçtiğin borcun azalır.',label:'Geri ödeme tutarı',button:'Geri Ödemeyi Yap',placeholder:'0'}};const refreshDebtTargets=kind=>{if(!debtTargetRecord)return;const direction=kind==='tahsilat'?'receivable':'payable';const records=(data.debts||[]).filter(d=>d&&debtDirectionOf(d)===direction&&d.status!=='closed'&&debtOutstanding(d)>0.009);debtTargetRecord.innerHTML='<option value="">Açık kayıt seç</option>'+records.map(d=>'<option value="'+esc(String(d.id))+'">'+esc(d.person||'Kişi')+' · Kalan '+esc(money(debtOutstanding(d)))+'</option>').join('');if(debtTargetRecord)debtTargetRecord.value=records[0]?String(records[0].id):'';syncStyledSelectLabel('debtTargetRecord');const hint=document.getElementById('debtTargetHint');if(hint)hint.textContent=records.length?(kind==='tahsilat'?'Tahsilat yapılacak alacak kaydını seç.':'Geri ödeme yapılacak borç kaydını seç.'):(kind==='tahsilat'?'Açık alacak bulunamadı. Önce Borç Verdim kaydı oluştur.':'Açık borç bulunamadı. Önce Borç Aldım kaydı oluştur.');};const setDebtKind=kind=>{debtKind=debtKindMeta[kind]?kind:'verildi';debtKindButtons.forEach(button=>button.classList.toggle('active',button.dataset.debtKind===debtKind));const meta=debtKindMeta[debtKind],isPayment=debtKind==='tahsilat'||debtKind==='geriOdeme';if(debtCreateFields)debtCreateFields.hidden=isPayment;if(debtPaymentFields)debtPaymentFields.hidden=!isPayment;if(debtActionHint)debtActionHint.textContent=meta.hint;if(debtAmountLabel)debtAmountLabel.textContent=meta.label;const amountInput=document.getElementById('debtAmount');if(amountInput)amountInput.placeholder=meta.placeholder;if(type==='debt')saveTx.textContent=meta.button+' Kaydet';if(isPayment)refreshDebtTargets(debtKind);};debtKindButtons.forEach(button=>button.onclick=()=>setDebtKind(button.dataset.debtKind));setDebtKind(debtKind);const debtModeButton=document.getElementById('debtBtn');if(debtModeButton)debtModeButton.onclick=()=>{setMode('debt');setDebtKind(debtKind)};saveTx.onclick=()=>{const date=document.getElementById('txDate').value;if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}const id=Date.now()+Math.random();if(type==='transfer'){const amount=parseMoneyInput(document.getElementById('transferAmount').value),from=document.getElementById('fromAccount').value,to=document.getElementById('toAccount').value;if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}const validAccounts=new Set((data.accounts||[]).filter(a=>isRealAccount(a.name)).map(a=>String(a.name)));if(!from||!to||!validAccounts.has(from)||!validAccounts.has(to)){showAlertCard('Transfer için kayıtlı kaynak ve hedef hesapları seçin.','Hesap seçilmedi','error');return}if(from===to){showAlertCard('Kaynak ve hedef hesap aynı olamaz.','Transfer oluşturulamadı','error');return}const commitTransfer=()=>{data.transactions.unshift({id,type:'transfer',name:document.getElementById('name').value.trim()||'Transfer',category:'Transfer',amount:0,transferAmount:amount,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:to,fromAccount:from,toAccount:to,ysReconciliationTransfer:isYsCashTransferAccounts(from,to)});save();nav('transactions')};const afterTransfer=Math.round((Number(computedAccountBalances()[from]||0)-amount)*100)/100;if(afterTransfer<-.009){showBalanceWarning(from+' hesabından '+money(amount)+' transfer edilecek. İşlem sonrası bakiye '+money(afterTransfer)+' olacak. Devam etmek istiyor musun?',commitTransfer,'Kaynak hesap eksiye düşecek');return}commitTransfer();return}if(type==='debt'){
+const debtKindButtons=[...document.querySelectorAll('[data-debt-kind]')],debtPersonField=document.getElementById('debtPerson'),debtCreateFields=document.getElementById('debtCreateFields'),debtPaymentFields=document.getElementById('debtPaymentFields'),debtTargetRecord=document.getElementById('debtTargetRecord'),debtActionHint=document.getElementById('debtActionHint'),debtAmountLabel=document.getElementById('debtAmountLabel');let debtKind='verildi';const debtKindMeta={verildi:{hint:'Para hesabından çıkar; karşı taraf sana borçlanır ve alacağın oluşur.',label:'Verdiğin tutar',button:'Borç Ver',placeholder:'0'},alindi:{hint:'Para hesabına girer; sen karşı tarafa borçlanırsın.',label:'Aldığın tutar',button:'Borç Al',placeholder:'0'},tahsilat:{hint:'Para hesabına girer; seçtiğin alacağın azalır.',label:'Tahsilat tutarı',button:'Tahsilat Al',placeholder:'0'},geriOdeme:{hint:'Para hesabından çıkar; seçtiğin borcun azalır.',label:'Geri ödeme tutarı',button:'Geri Ödemeyi Yap',placeholder:'0'}};const refreshDebtTargets=kind=>{if(!debtTargetRecord)return;const direction=kind==='tahsilat'?'receivable':'payable';const records=(data.debts||[]).filter(d=>d&&debtDirectionOf(d)===direction&&d.status!=='closed'&&debtOutstanding(d)>0.009);debtTargetRecord.innerHTML='<option value="">Açık kayıt seç</option>'+records.map(d=>'<option value="'+esc(String(d.id))+'">'+esc(d.person||'Kişi')+' · Kalan '+esc(money(debtOutstanding(d)))+'</option>').join('');if(debtTargetRecord)debtTargetRecord.value=records[0]?String(records[0].id):'';syncStyledSelectLabel('debtTargetRecord');const hint=document.getElementById('debtTargetHint');if(hint)hint.textContent=records.length?(kind==='tahsilat'?'Tahsilat yapılacak alacak kaydını seç.':'Geri ödeme yapılacak borç kaydını seç.'):(kind==='tahsilat'?'Açık alacak bulunamadı. Önce Borç Verdim kaydı oluştur.':'Açık borç bulunamadı. Önce Borç Aldım kaydı oluştur.');};const setDebtKind=kind=>{debtKind=debtKindMeta[kind]?kind:'verildi';debtKindButtons.forEach(button=>button.classList.toggle('active',button.dataset.debtKind===debtKind));const meta=debtKindMeta[debtKind],isPayment=debtKind==='tahsilat'||debtKind==='geriOdeme';if(debtCreateFields)debtCreateFields.hidden=isPayment;if(debtPaymentFields)debtPaymentFields.hidden=!isPayment;if(debtActionHint)debtActionHint.textContent=meta.hint;if(debtAmountLabel)debtAmountLabel.textContent=meta.label;const amountInput=document.getElementById('debtAmount');if(amountInput)amountInput.placeholder=meta.placeholder;if(type==='debt')saveTx.textContent=meta.button+' Kaydet';if(isPayment)refreshDebtTargets(debtKind);};debtKindButtons.forEach(button=>button.onclick=()=>setDebtKind(button.dataset.debtKind));setDebtKind(debtKind);const debtModeButton=document.getElementById('debtBtn');if(debtModeButton)debtModeButton.onclick=()=>{setMode('debt');setDebtKind(debtKind)};saveTx.onclick=()=>{const date=document.getElementById('txDate').value;if(!date){showAlertCard('Tarih seçin.','Tarih gerekli','error');return}const id=Date.now()+Math.random();if(type==='transfer'){const amount=parseMoneyInput(document.getElementById('transferAmount').value),from=document.getElementById('fromAccount').value,to=document.getElementById('toAccount').value;if(!Number.isFinite(amount)||amount<=0){showAlertCard('Geçerli bir tutar girin.','Geçersiz tutar','error');return}const validAccounts=new Set((data.accounts||[]).filter(a=>isRealAccount(a.name)).map(a=>String(a.name)));if(!from||!to||!validAccounts.has(from)||!validAccounts.has(to)){showAlertCard('Transfer için kayıtlı kaynak ve hedef hesapları seçin.','Hesap seçilmedi','error');return}if(from===to){showAlertCard('Kaynak ve hedef hesap aynı olamaz.','Transfer oluşturulamadı','error');return}const commitTransfer=()=>{const rawTx={id,type:'transfer',name:document.getElementById('name').value.trim()||'Transfer',category:'Transfer',amount:0,transferAmount:amount,date,time:new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),account:to,fromAccount:from,toAccount:to,ysReconciliationTransfer:isYsCashTransferAccounts(from,to)};const normalized=normalizeTransfer(rawTx);const integrity=validateTransferIntegrity(normalized);if(!integrity.ok){showAlertCard(integrity.issues.join(' · '),'Transfer bütünlüğü','error');return}data.transactions.unshift(normalized);save();nav('transactions')};const afterTransfer=Math.round((Number(computedAccountBalances()[from]||0)-amount)*100)/100;if(afterTransfer<-.009){showBalanceWarning(from+' hesabından '+money(amount)+' transfer edilecek. İşlem sonrası bakiye '+money(afterTransfer)+' olacak. Devam etmek istiyor musun?',commitTransfer,'Kaynak hesap eksiye düşecek');return}commitTransfer();return}if(type==='debt'){
  const amount=Number(String(document.getElementById('debtAmount').value).replace(',','.'));
  const account=document.getElementById('debtAccount').value;
  const note=document.getElementById('name').value.trim();
