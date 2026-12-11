@@ -1,25 +1,224 @@
-const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
+/**
+ * Denge ortak hesaplama motoru (Aşama 2)
+ * ------------------------------------------------------------
+ * Tek bakiye kaynağı, transfer çift taraflı bütünlük,
+ * kredi kartı kullanılabilir limit standardı, kuruş hassasiyeti.
+ * Ekranlar ve özetler bu fonksiyonları kullanmalı; yerel formül
+ * kopyalanmamalıdır.
+ */
 
+/** Kuruş hassasiyeti: 2 ondalık, banka yuvarlama (half-up via EPSILON). */
+export function roundMoney(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/** Parse money-like input to kuruş-safe number (TR format tolerant). */
+export function parseMoneyCore(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  let x = String(value ?? '').replace(/₺|TL/gi, '').replace(/\s/g, '').trim();
+  if (!x) return NaN;
+  if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(?:\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  const n = Number(x);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+// ---------------------------------------------------------------------------
+// Transfer: çift taraflı bütünlük
+// ---------------------------------------------------------------------------
+
+/**
+ * Transfer tutarı her zaman pozitif, kuruş yuvarlanmış.
+ * transferAmount öncelikli; yoksa amount mutlak değeri.
+ */
+export function transferAmountOfCore(transaction) {
+  if (!transaction) return 0;
+  const raw =
+    transaction.transferAmount !== undefined &&
+    transaction.transferAmount !== null &&
+    transaction.transferAmount !== ''
+      ? transaction.transferAmount
+      : transaction.amount;
+  const amount = Number(raw);
+  return Number.isFinite(amount) ? Math.abs(roundMoney(amount)) : 0;
+}
+
+/**
+ * Transfer hesap çiftleri: from / to.
+ * Eksik alanlar boş string; bütünlük kontrolü ayrıdır.
+ */
+export function transferAccountsOfCore(transaction) {
+  return {
+    from: String(
+      (transaction && (transaction.fromAccount || transaction.sourceAccount)) || ''
+    ),
+    to: String(
+      (transaction &&
+        (transaction.toAccount || transaction.targetAccount || transaction.account)) ||
+        ''
+    )
+  };
+}
+
+/**
+ * Transfer kaydını normalize eder: amount=0, transferAmount pozitif,
+ * from/to tutarlı, account=to (görüntüleme uyumu).
+ * Çift taraflı bütünlük: from !== to, tutar > 0.
+ */
+export function normalizeTransferCore(transaction) {
+  const amount = transferAmountOfCore(transaction);
+  const accounts = transferAccountsOfCore(transaction);
+  const from = String(accounts.from || '').trim();
+  const to = String(accounts.to || '').trim();
+  return {
+    ...transaction,
+    type: 'transfer',
+    amount: 0,
+    transferAmount: amount,
+    fromAccount: from,
+    toAccount: to,
+    sourceAccount: from,
+    targetAccount: to,
+    account: to,
+    _transferIntegrity: {
+      ok: !!from && !!to && from !== to && amount > 0,
+      from,
+      to,
+      amount
+    }
+  };
+}
+
+/**
+ * Transferin çift taraflı bütünlüğünü doğrular.
+ * accountNames: mevcut gerçek hesap adı kümesi (Set veya dizi).
+ */
+export function validateTransferIntegrityCore(transaction, accountNames) {
+  const amount = transferAmountOfCore(transaction);
+  const { from, to } = transferAccountsOfCore(transaction);
+  const names = accountNames instanceof Set
+    ? accountNames
+    : new Set(Array.isArray(accountNames) ? accountNames.map(String) : []);
+  const issues = [];
+  if (!(amount > 0)) issues.push('Tutar sıfırdan büyük olmalı');
+  if (!from) issues.push('Kaynak hesap gerekli');
+  else if (names.size && !names.has(from)) issues.push('Kaynak hesap bulunamadı');
+  if (!to) issues.push('Hedef hesap gerekli');
+  else if (names.size && !names.has(to)) issues.push('Hedef hesap bulunamadı');
+  if (from && to && from === to) issues.push('Kaynak ve hedef aynı olamaz');
+  return { ok: issues.length === 0, issues, from, to, amount: roundMoney(amount) };
+}
+
+/**
+ * Transferin bakiye etkisini uygular (çift taraflı).
+ * balances: { [accountName]: number } mutasyona uğrar; kuruş yuvarlanır.
+ */
+export function applyTransferToBalancesCore(
+  balances,
+  transaction,
+  isTransferSideExcluded = null
+) {
+  const amount = transferAmountOfCore(transaction);
+  const { from, to } = transferAccountsOfCore(transaction);
+  if (!(amount > 0) || !from || !to || from === to) return balances;
+  if (
+    balances[from] !== undefined &&
+    !(typeof isTransferSideExcluded === 'function' &&
+      isTransferSideExcluded(transaction, from, 'from'))
+  ) {
+    balances[from] = roundMoney(Number(balances[from] || 0) - amount);
+  }
+  if (
+    balances[to] !== undefined &&
+    !(typeof isTransferSideExcluded === 'function' &&
+      isTransferSideExcluded(transaction, to, 'to'))
+  ) {
+    balances[to] = roundMoney(Number(balances[to] || 0) + amount);
+  }
+  return balances;
+}
+
+// ---------------------------------------------------------------------------
+// Kredi kartı: kullanılabilir limit standardı
+// ---------------------------------------------------------------------------
+
+/**
+ * Belirli tarihteki toplam kart limiti (limit geçmişi uygulanmış).
+ */
 export function creditLimitAtDateCore(account, date) {
-  let limit = Number(
-    account && account.creditLimitInitial !== undefined
-      ? account.creditLimitInitial
-      : account && account.creditLimit
-  ) || 0;
-  const events = (Array.isArray(account && account.creditLimitHistory)
-    ? account.creditLimitHistory
-    : []
-  ).slice().sort((left, right) =>
-    String(left.createdAt || left.date || '').localeCompare(String(right.createdAt || right.date || ''))
-  );
+  let limit =
+    Number(
+      account && account.creditLimitInitial !== undefined
+        ? account.creditLimitInitial
+        : account && account.creditLimit
+    ) || 0;
+  const events = (
+    Array.isArray(account && account.creditLimitHistory)
+      ? account.creditLimitHistory
+      : []
+  )
+    .slice()
+    .sort((left, right) =>
+      String(left.createdAt || left.date || '').localeCompare(
+        String(right.createdAt || right.date || '')
+      )
+    );
   for (const event of events) {
-    const eventDate = String(event && (event.date || event.createdAt) || '').slice(0, 10);
+    const eventDate = String((event && (event.date || event.createdAt)) || '').slice(0, 10);
     const next = Number(event && event.limit);
     if (eventDate && eventDate <= date && Number.isFinite(next)) limit = next;
   }
-  return Math.max(0, limit);
+  return Math.max(0, roundMoney(limit));
 }
 
+/**
+ * Kredi kartı bakiyesi = kullanılabilir limit (pozitif).
+ * Borç = max(0, limit - available). Limit 0 ise borç = max(0, -balance).
+ */
+export function creditAvailableCore(balance, limit) {
+  const lim = Math.max(0, Number(limit) || 0);
+  const bal = Number(balance) || 0;
+  // Standart: kullanılabilir limit asla negatif raporlanmaz; aşım borç tarafında.
+  if (lim > 0) return Math.max(0, roundMoney(bal));
+  return roundMoney(bal);
+}
+
+export function creditDebtCore(balance, limit) {
+  const lim = Math.max(0, Number(limit) || 0);
+  const bal = Number(balance) || 0;
+  if (lim > 0) return Math.max(0, roundMoney(lim - bal));
+  return Math.max(0, roundMoney(-bal));
+}
+
+export function creditMetricsAtDateCore(account, balance, date) {
+  const limit = creditLimitAtDateCore(account, date || '9999-12-31');
+  const available = creditAvailableCore(balance, limit);
+  const debt = creditDebtCore(balance, limit);
+  return {
+    limit: roundMoney(limit),
+    available: roundMoney(available),
+    debt: roundMoney(debt),
+    overLimit: limOver(balance, limit)
+  };
+}
+
+function limOver(balance, limit) {
+  const lim = Math.max(0, Number(limit) || 0);
+  const bal = Number(balance) || 0;
+  if (lim <= 0) return bal < 0;
+  return bal < 0;
+}
+
+// ---------------------------------------------------------------------------
+// Tek bakiye kaynağı
+// ---------------------------------------------------------------------------
+
+/**
+ * Hesabın belirli tarihteki bakiyesi (tek kaynak).
+ * openingBalance + işlemler + (kredi ise) limit delta geçmişi.
+ */
 export function accountBalanceAtDateCore(
   account,
   date,
@@ -30,11 +229,11 @@ export function accountBalanceAtDateCore(
   transferAccountsOf,
   isTransferSideExcluded = null
 ) {
-  const createdDate = String(account && account.createdAt || '').slice(0, 10);
+  const createdDate = String((account && account.createdAt) || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) return null;
 
   let balance = Number(openingBalance) || 0;
-  const name = String(account && account.name || '');
+  const name = String((account && account.name) || '');
   const creditLimit = Math.max(0, Number(account && account.creditLimit) || 0);
   const accountType = accountTypeOf(account);
   if (
@@ -46,40 +245,91 @@ export function accountBalanceAtDateCore(
   ) {
     balance = Math.max(
       0,
-      Number(account.creditLimitInitial !== undefined ? account.creditLimitInitial : creditLimit) || 0
+      Number(
+        account.creditLimitInitial !== undefined
+          ? account.creditLimitInitial
+          : creditLimit
+      ) || 0
     );
   }
 
+  const amountOf =
+    typeof transferAmountOf === 'function' ? transferAmountOf : transferAmountOfCore;
+  const accountsOf =
+    typeof transferAccountsOf === 'function' ? transferAccountsOf : transferAccountsOfCore;
+
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
-    const txDate = String(transaction && transaction.date || '').slice(0, 10);
+    const txDate = String((transaction && transaction.date) || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate) || txDate > date) return;
-    const type = transaction.type || ((transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
+    const type =
+      transaction.type ||
+      ((transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
-      const amount = transferAmountOf(transaction);
-      const accounts = transferAccountsOf(transaction);
-      if (accounts.from === name && !(typeof isTransferSideExcluded === 'function' && isTransferSideExcluded(transaction, name, 'from'))) balance -= amount;
-      if (accounts.to === name && !(typeof isTransferSideExcluded === 'function' && isTransferSideExcluded(transaction, name, 'to'))) balance += amount;
+      const amount = amountOf(transaction);
+      const accounts = accountsOf(transaction);
+      if (
+        accounts.from === name &&
+        !(
+          typeof isTransferSideExcluded === 'function' &&
+          isTransferSideExcluded(transaction, name, 'from')
+        )
+      ) {
+        balance -= amount;
+      }
+      if (
+        accounts.to === name &&
+        !(
+          typeof isTransferSideExcluded === 'function' &&
+          isTransferSideExcluded(transaction, name, 'to')
+        )
+      ) {
+        balance += amount;
+      }
     } else if (type === 'ys_wallet') {
-      if (String(transaction.account || '') === name) balance += Number(transaction.amount || 0);
-      if (transaction.ysWalletAction === 'cash_top_up' && String(transaction.ysCashAccountName || 'Nakit') === name) balance -= Number(transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : transaction.amount || 0);
+      if (String(transaction.account || '') === name) {
+        balance += Number(transaction.amount || 0);
+      }
+      if (
+        transaction.ysWalletAction === 'cash_top_up' &&
+        String(transaction.ysCashAccountName || 'Nakit') === name
+      ) {
+        balance -= Number(
+          transaction.ysCashImpact !== undefined
+            ? transaction.ysCashImpact
+            : transaction.amount || 0
+        );
+      }
     } else if (String(transaction.account || '') === name) {
       balance += Number(transaction.amount || 0);
     }
   });
 
   if (accountType === 'credit') {
-    const events = (Array.isArray(account.creditLimitHistory) ? account.creditLimitHistory : [])
-      .slice().sort((left, right) =>
-        String(left.createdAt || left.date || '').localeCompare(String(right.createdAt || right.date || ''))
+    const events = (
+      Array.isArray(account.creditLimitHistory) ? account.creditLimitHistory : []
+    )
+      .slice()
+      .sort((left, right) =>
+        String(left.createdAt || left.date || '').localeCompare(
+          String(right.createdAt || right.date || '')
+        )
       );
-    let previous = Number(
-      account.creditLimitInitial !== undefined ? account.creditLimitInitial : account.creditLimit
-    ) || 0;
+    let previous =
+      Number(
+        account.creditLimitInitial !== undefined
+          ? account.creditLimitInitial
+          : account.creditLimit
+      ) || 0;
     events.forEach((event) => {
-      const eventDate = String(event && (event.date || event.createdAt) || '').slice(0, 10);
+      const eventDate = String((event && (event.date || event.createdAt)) || '').slice(
+        0,
+        10
+      );
       const next = Number(event && event.limit);
       if (eventDate && eventDate <= date && Number.isFinite(next)) {
-        const delta = Number.isFinite(Number(event.delta)) ? Number(event.delta) : next - previous;
+        const delta = Number.isFinite(Number(event.delta))
+          ? Number(event.delta)
+          : next - previous;
         balance += delta;
         previous = next;
       }
@@ -89,31 +339,192 @@ export function accountBalanceAtDateCore(
   return roundMoney(balance);
 }
 
+/**
+ * Tüm hesaplar için bakiyeleri tek kaynaktan üretir.
+ * options:
+ *  - asOfDate: YYYY-MM-DD (varsayılan: tüm geçmiş işlemler, gelecek hariç)
+ *  - isYsCourierAccount(account)
+ *  - isYsCashTransfer(transaction)
+ *  - accountTypeOf(account)
+ */
+export function computedBalancesCore(accounts, transactions, options = {}) {
+  const {
+    asOfDate = null,
+    isYsCourierAccount = () => false,
+    isYsCashTransfer = () => false,
+    accountTypeOf = (a) => String((a && a.type) || 'cash'),
+    today = null
+  } = options;
+  const out = {};
+  const list = Array.isArray(accounts) ? accounts : [];
+  const txs = Array.isArray(transactions) ? transactions : [];
+
+  list.forEach((a) => {
+    const name = String(a.name || '');
+    const type = accountTypeOf(a);
+    const limit = Math.max(0, Number(a.creditLimit) || 0);
+    let opening =
+      Number(
+        a.openingBalance !== undefined
+          ? a.openingBalance
+          : Number(a.balance || 0)
+      ) || 0;
+    if (
+      type === 'credit' &&
+      a.creditOpeningBalanceSet !== true &&
+      limit > 0 &&
+      opening === 0 &&
+      Number(a.balance || 0) === 0
+    ) {
+      opening = limit;
+    }
+    out[name] = opening;
+  });
+
+  const cutoff = asOfDate || today;
+
+  txs.forEach((t) => {
+    const txDate = String((t && t.date) || '').slice(0, 10);
+    if (cutoff && /^\d{4}-\d{2}-\d{2}$/.test(txDate) && txDate > cutoff) return;
+    const type =
+      t.type || ((t.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
+    if (type === 'transfer') {
+      const amount = transferAmountOfCore(t);
+      const accounts = transferAccountsOfCore(t);
+      if (isYsCashTransfer(t)) {
+        const ysAccount = list.find(
+          (a) =>
+            isYsCourierAccount(a) &&
+            [String(accounts.from), String(accounts.to)].includes(String(a.name || ''))
+        );
+        const ysName = String((ysAccount && ysAccount.name) || '');
+        if (accounts.from === ysName && out[ysName] !== undefined) {
+          out[ysName] = roundMoney(out[ysName] - amount);
+        }
+        if (accounts.to === ysName && out[ysName] !== undefined) {
+          out[ysName] = roundMoney(out[ysName] + amount);
+        }
+        return;
+      }
+      applyTransferToBalancesCore(out, t);
+      return;
+    }
+    const account = String(t.account || '');
+    if (type === 'ys_wallet') {
+      const walletAccount = list.find(
+        (a) => String(a.name || '') === account && isYsCourierAccount(a)
+      );
+      if (walletAccount && out[account] !== undefined) {
+        out[account] = roundMoney(out[account] + Number(t.amount || 0));
+      }
+      if (walletAccount && t.ysWalletAction === 'cash_top_up') {
+        const cashName = String(t.ysCashAccountName || 'Nakit');
+        const cashImpact = Number(
+          t.ysCashImpact !== undefined ? t.ysCashImpact : t.amount || 0
+        );
+        if (out[cashName] !== undefined) {
+          out[cashName] = roundMoney(out[cashName] - cashImpact);
+        }
+      }
+      return;
+    }
+    if (account && out[account] !== undefined) {
+      out[account] = roundMoney(out[account] + Number(t.amount || 0));
+    }
+  });
+
+  list.forEach((a) => {
+    if (accountTypeOf(a) !== 'credit') return;
+    const events = (
+      Array.isArray(a.creditLimitHistory) ? a.creditLimitHistory : []
+    )
+      .slice()
+      .sort((x, y) =>
+        String(x.createdAt || x.date || '').localeCompare(
+          String(y.createdAt || y.date || '')
+        )
+      );
+    let previous =
+      Number(
+        a.creditLimitInitial !== undefined ? a.creditLimitInitial : a.creditLimit
+      ) || 0;
+    events.forEach((event) => {
+      const eventDate = String((event && (event.date || event.createdAt)) || '').slice(
+        0,
+        10
+      );
+      if (cutoff && eventDate && eventDate > cutoff) return;
+      const next = Number(event && event.limit);
+      if (!Number.isFinite(next)) return;
+      const delta = Number.isFinite(Number(event.delta))
+        ? Number(event.delta)
+        : next - previous;
+      const name = String(a.name || '');
+      out[name] = roundMoney(Number(out[name] || 0) + delta);
+      previous = next;
+    });
+  });
+
+  Object.keys(out).forEach((name) => {
+    out[name] = roundMoney(out[name]);
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Borç / özet
+// ---------------------------------------------------------------------------
+
 export function debtPrincipalRemainingCore(debt) {
-  const fallback = Number(debt && debt.remaining !== undefined ? debt.remaining : debt && debt.amount) || 0;
-  return Math.max(0, Number(debt && debt.principalRemaining !== undefined
-    ? debt.principalRemaining
-    : fallback) || 0);
+  const fallback =
+    Number(
+      debt && debt.remaining !== undefined
+        ? debt.remaining
+        : debt && debt.amount
+    ) || 0;
+  return Math.max(
+    0,
+    Number(
+      debt && debt.principalRemaining !== undefined
+        ? debt.principalRemaining
+        : fallback
+    ) || 0
+  );
 }
 
 export function debtAccruedInterestCore(debt, now = new Date()) {
   const rate = Math.max(0, Number(debt && debt.interestRateMonthly) || 0);
-  const start = new Date(debt && (debt.interestLastCalculatedAt || debt.createdAt) || now);
-  if (!rate || Number.isNaN(start.getTime())) return Math.max(0, Number(debt && debt.interestBalance) || 0);
-  const elapsed = Math.max(0, (now.getTime() - start.getTime()) / (86400000 * 30.4375));
+  const start = new Date(
+    (debt && (debt.interestLastCalculatedAt || debt.createdAt)) || now
+  );
+  if (!rate || Number.isNaN(start.getTime())) {
+    return Math.max(0, Number(debt && debt.interestBalance) || 0);
+  }
+  const elapsed = Math.max(
+    0,
+    (now.getTime() - start.getTime()) / (86400000 * 30.4375)
+  );
   const base = debtPrincipalRemainingCore(debt);
-  return Math.max(0, roundMoney(Number(debt && debt.interestBalance || 0) + base * rate / 100 * elapsed));
+  return Math.max(
+    0,
+    roundMoney(
+      Number((debt && debt.interestBalance) || 0) + (base * rate) / 100 * elapsed
+    )
+  );
 }
 
 export function debtOutstandingCore(debt, now = new Date()) {
   if (!debt || debt.status === 'closed') return 0;
-  return roundMoney(debtPrincipalRemainingCore(debt) + debtAccruedInterestCore(debt, now));
+  return roundMoney(
+    debtPrincipalRemainingCore(debt) + debtAccruedInterestCore(debt, now)
+  );
 }
 
 export function accountSummaryTotalsCore(assets, accountLiabilities, loanLiability = 0) {
   const totalAssets = roundMoney(Math.max(0, Number(assets) || 0));
   const totalLiabilities = roundMoney(
-    Math.max(0, Number(accountLiabilities) || 0) + Math.max(0, Number(loanLiability) || 0)
+    Math.max(0, Number(accountLiabilities) || 0) +
+      Math.max(0, Number(loanLiability) || 0)
   );
   return {
     assets: totalAssets,
