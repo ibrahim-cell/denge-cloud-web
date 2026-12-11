@@ -3524,13 +3524,18 @@ function downloadDengeBackup(){
  catch(error){console.warn('Yedek dışa aktarılamadı:',error)}
  try{const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='denge-yedek-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return true}catch(error){console.warn('Yedek dosyası oluşturulamadı:',error);return false}
 }
+function setBackupModalLayer(active){
+ const styleId='dengeBackupModalLayerStyle';let style=document.getElementById(styleId);
+ if(!style){style=document.createElement('style');style.id=styleId;style.textContent='body.denge-backup-modal-open .quick-add-fab,body.denge-backup-modal-open .fab,body.denge-backup-modal-open [data-role="floating-action"]{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';document.head.appendChild(style)}
+ document.body.classList.toggle('denge-backup-modal-open',!!active);
+}
 function showBackupGate(title,message,onContinue){
  const id='accountBackupGate';document.getElementById(id)?.remove();
  const html='<div class="settings-modal" id="'+id+'" style="position:fixed!important;inset:0!important;z-index:2147483000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:20px 16px!important;box-sizing:border-box!important;overflow-y:auto!important;"><section class="settings-modal-card confirm-card" role="dialog" aria-modal="true" style="position:relative!important;z-index:2147483001!important;width:min(100%,520px)!important;max-width:520px!important;max-height:calc(100dvh - 40px)!important;overflow-y:auto!important;box-sizing:border-box!important;margin:auto!important;padding:24px!important;"><div class="confirm-icon">'+sicon('cloud')+'</div><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="confirm-actions" style="display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;width:100%!important;"><button type="button" class="confirm-cancel" id="backupGateCancel" style="min-width:0!important;width:100%!important;">Vazgeç</button><button type="button" class="confirm-cancel" id="backupGateSkip" style="min-width:0!important;width:100%!important;">Yedeksiz devam</button><button type="button" class="goal-primary" id="backupGateDownload" style="grid-column:1/-1!important;min-width:0!important;width:100%!important;min-height:56px!important;">'+sicon('download')+' Yedek al</button></div></section></div>';
- const modal=mountAccessibleModal(html);modal.style.setProperty('z-index','2147483000','important');modal.querySelector('#backupGateCancel').onclick=()=>modal.remove();
- modal.querySelector('#backupGateDownload').onclick=()=>{const ok=downloadDengeBackup();if(ok){modal.remove();showActionConfirm('Yedek alındı mı?','Yedek dosyasının cihazına indirildiğini veya kaydedildiğini kontrol et. Devam edersen işlem geçmişi temizlenecek.','Yedeği aldım',onContinue,'check')}else showAlertCard('Yedek dosyası oluşturulamadı. İşlem güvenliğiniz için durduruldu.','Yedekleme başarısız','error')};
- modal.querySelector('#backupGateSkip').onclick=()=>{modal.remove();showActionConfirm('Yedeksiz devam edilsin mi?','Yedek almadan devam edersen temizlenen işlem geçmişini geri getiremeyebilirsin.','Yedeksiz devam',onContinue,'alert')};
- modal.onclick=e=>{if(e.target===modal)modal.remove()};
+ setBackupModalLayer(true);const modal=mountAccessibleModal(html);modal.style.setProperty('z-index','2147483000','important');const closeGate=()=>{modal.remove();setBackupModalLayer(false)};modal.querySelector('#backupGateCancel').onclick=closeGate;
+ modal.querySelector('#backupGateDownload').onclick=()=>{const ok=downloadDengeBackup();if(ok){closeGate();showActionConfirm('Yedek alındı mı?','Yedek dosyasının cihazına indirildiğini veya kaydedildiğini kontrol et. Devam edersen işlem geçmişi temizlenecek.','Yedeği aldım',onContinue,'check')}else showAlertCard('Yedek dosyası oluşturulamadı. İşlem güvenliğiniz için durduruldu.','Yedekleme başarısız','error')};
+ modal.querySelector('#backupGateSkip').onclick=()=>{closeGate();showActionConfirm('Yedeksiz devam edilsin mi?','Yedek almadan devam edersen temizlenen işlem geçmişini geri getiremeyebilirsin.','Yedeksiz devam',onContinue,'alert')};
+ modal.onclick=e=>{if(e.target===modal)closeGate()};
 }
 function showActionConfirm(title,message,confirmLabel,onConfirm,icon='info'){
  const id='actionConfirmModal';document.getElementById(id)?.remove();
