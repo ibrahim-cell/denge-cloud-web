@@ -1,4 +1,5 @@
 import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
+import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
 (function(){
@@ -788,12 +789,17 @@ function sanitizeDengeData(src){
  return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[]};
 }
 function __applyImportedBackup(raw){try{
- const imported=typeof raw==='string'?JSON.parse(raw):raw;
- const validFix=imported&&imported.app==='Fix Finans'&&Array.isArray(imported.transactions);
- const validDenge=imported&&Array.isArray(imported.transactions)&&Array.isArray(imported.accounts)&&imported.categories&&Array.isArray(imported.categories.income)&&Array.isArray(imported.categories.expense);
- if(!validFix&&!validDenge)throw new Error('Geçersiz yedek');
- data=sanitizeDengeData(imported);save();applyTheme();showAlertCard('Yedek yüklendi. Gelir, gider, transfer ve borç/alacak kayıtları aktarıldı.','Yedek başarıyla yüklendi','success');render();return true;
- }catch(e){showAlertCard('Yedek dosyası geçersiz.','Yedek yüklenemedi','error');return false}}
+ const check=validateBackupPayload(raw);
+ if(!check.ok)throw new Error(check.error||'Geçersiz yedek');
+ data=sanitizeDengeData(check.payload);
+ try{
+  const report=analyzeRestoreIntegrity(data);
+  if(!report.ok&&report.issues&&report.issues.length){
+   console.warn('Yedek ilişki uyarıları:',report.issues);
+  }
+ }catch(err){console.warn('Yedek ilişki analizi atlandı',err)}
+ save();applyTheme();showAlertCard('Yedek yüklendi. Gelir, gider, transfer ve borç/alacak kayıtları aktarıldı.','Yedek başarıyla yüklendi','success');render();return true;
+ }catch(e){showAlertCard((e&&e.message)||'Yedek dosyası geçersiz.','Yedek yüklenemedi','error');return false}}
 window.__dengeRestoreFromText=__applyImportedBackup;
 function nav(p){
  const requested=p;
@@ -991,8 +997,7 @@ function networth(){
  const current=creditRound(summary.net);
  // Bugünün snapshot'ı eski kalmış veya bulut eşitlemesi sonrası eksik olabilir.
  // Grafiğin son noktası her zaman ekranda gösterilen güncel net varlıkla aynı olmalı.
- daily.set(today,{date:today,value:current,updatedAt:new Date().toISOString(),_live:true});
- const all=Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date));
+ daily.set(today,{date:today,value:current,updatedAt:new Date().toISOString(),_live:true}); const all=Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date));
  const range=window.netWorthRange||'30',days=range==='7'?7:range==='365'?365:range==='all'?null:30;
  const cutoff=new Date();if(days){cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-days+1)}
  const points=days?all.filter(x=>new Date(x.date+'T00:00:00')>=cutoff):all;
@@ -1991,8 +1996,7 @@ function openDateCalendar(inputEl,labelEl,options){
   };
   const refreshHeader=()=>{
     const p=dateParts(selected);
-    const d=p?new Date(p[0],p[1]-1,p[2],12):new Date();
-    yearLabel.textContent=String(view.getFullYear());
+    const d=p?new Date(p[0],p[1]-1,p[2],12):new Date();    yearLabel.textContent=String(view.getFullYear());
     selectedLabel.textContent=dateLabel(selected);
     monthLabel.textContent=monthsTR[view.getMonth()]+' '+view.getFullYear();
   };
@@ -2991,8 +2995,7 @@ function checkBudgetThresholdAlerts(){
    const title=phase==='overdue'?'Borç / alacak vadesi geçti':'Borç / alacak vadesi yaklaşıyor';
    const body=(debt.person||'Kişi')+' · '+(debtDirectionOf(debt)==='payable'?'Ödenecek ':'Tahsil edilecek ')+format(debtOutstanding(debt))+(phase==='overdue'?' · Vade '+Math.abs(daysUntil)+' gün geçti':' · Vade '+(daysUntil===0?'bugün':daysUntil+' gün sonra'));
    const sent=sendFinanceNotification(title,body,'debt-due-'+debt.id+'-'+phase);
-   if(sent){dueSent[key]=true;dueChanged=true}
-  });
+   if(sent){dueSent[key]=true;dueChanged=true}  });
   if(dueChanged){try{localStorage.setItem('denge-debt-due-alert-state-v1',JSON.stringify(dueSent))}catch(_){}}
  }
  if(data.settings.noSpendReminder){
@@ -3991,8 +3994,7 @@ function bind(){
  document.querySelectorAll('[data-expected-income-filter]').forEach(b=>b.onclick=()=>{expectedIncomeFilter=b.dataset.expectedIncomeFilter||'pending';render(true)});
  const addExpected=document.getElementById('addExpectedIncome')||document.getElementById('addExpectedIncomeEmpty');if(addExpected)addExpected.onclick=()=>showExpectedIncomeEditor();
  document.querySelectorAll('[data-expected-income-edit]').forEach(b=>b.onclick=()=>{const item=(data.expectedIncomes||[]).find(x=>String(x.id)===String(b.dataset.expectedIncomeEdit));if(item)showExpectedIncomeEditor(item)});
- document.querySelectorAll('[data-expected-income-receive]').forEach(b=>b.onclick=()=>receiveExpectedIncome(b.dataset.expectedIncomeReceive));
- document.querySelectorAll('[data-expected-income-pay]').forEach(b=>b.onclick=()=>payExpectedExpense(b.dataset.expectedIncomePay));
+ document.querySelectorAll('[data-expected-income-receive]').forEach(b=>b.onclick=()=>receiveExpectedIncome(b.dataset.expectedIncomeReceive)); document.querySelectorAll('[data-expected-income-pay]').forEach(b=>b.onclick=()=>payExpectedExpense(b.dataset.expectedIncomePay));
  document.querySelectorAll('[data-expected-income-defer]').forEach(b=>b.onclick=()=>deferExpectedIncome(b.dataset.expectedIncomeDefer));
  document.querySelectorAll('[data-expected-income-cancel]').forEach(b=>b.onclick=()=>cancelExpectedIncome(b.dataset.expectedIncomeCancel));
  document.querySelectorAll('[data-recurring-view]').forEach(b=>b.onclick=()=>{recurringView=b.dataset.recurringView||'all';render(true)});
