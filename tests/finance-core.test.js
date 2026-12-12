@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   accountBalanceAtDateCore,
   accountSummaryTotalsCore,
+  creditLoanPrincipalAsOfCore,
   creditLimitAtDateCore,
   debtAccruedInterestCore,
   debtOutstandingCore,
@@ -134,4 +135,32 @@ test('YS cash reconciliation transfers do not alter physical cash when explicitl
     (transaction, accountName) => transaction.type === 'transfer' && accountName === 'Nakit'
   );
   assert.equal(balance, 875);
+});
+
+
+test('net worth loan liability uses remaining principal, not the sum of future installments', () => {
+  const plan = {
+    kind: 'loan', status: 'active', createdAt: '2026-01-01', initialPrincipal: 10000,
+    schedule: [
+      { principal: 3000, balanceAfter: 7000, payments: [{ date: '2026-02-01', principalPaid: 3000 }] },
+      { principal: 3000, payments: [{ date: '2026-03-01', principalPaid: 1000 }] },
+      { principal: 4000, payments: [] }
+    ]
+  };
+  assert.equal(creditLoanPrincipalAsOfCore(plan, '2026-03-15'), 6000);
+  assert.equal(creditLoanPrincipalAsOfCore(plan, '2026-02-15'), 7000);
+  assert.equal(creditLoanPrincipalAsOfCore(plan, '2026-01-15'), 10000);
+  assert.equal(creditLoanPrincipalAsOfCore(plan, '2025-12-31'), 0);
+});
+
+test('net worth loan liability ignores future interest and subtracts principal exactly once', () => {
+  const plan = {
+    kind: 'loan', status: 'active', createdAt: '2026-01-01', initialPrincipal: 10000,
+    schedule: [{ principal: 10000, amount: 12500, payments: [] }]
+  };
+  const remainingPrincipal = creditLoanPrincipalAsOfCore(plan, '2026-02-01');
+  const totals = accountSummaryTotalsCore(8000, 0, remainingPrincipal);
+  assert.equal(remainingPrincipal, 10000);
+  assert.equal(totals.liabilities, 10000);
+  assert.equal(totals.net, -2000);
 });

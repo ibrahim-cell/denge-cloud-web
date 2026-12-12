@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
@@ -339,12 +339,12 @@ function accountBalanceSummary(){
  assets+=Math.max(0,personalReceivables);
  liabilities+=Math.max(0,personalPayables);
  const loanLiability=creditLoanLiabilityAsOf(localDateISO());
- // Net Varlık: hesap bakiyeleri + kişisel alacaklar − kart/eksi hesap − kişisel borçlar − kredi yükümlülükleri.
+ // Net Varlık: işlem geçmişinden hesaplanan varlık bakiyeleri + kişisel alacaklar − kart/eksi hesap − kişisel borçlar − kalan kredi anaparası.
  const totals=accountSummaryTotalsCore(assets,liabilities,loanLiability);
  const cutoff=localDateISO();
  const activeLoans=creditPlans().filter(p=>p&&creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff);
- const loanPrincipalLiability=creditRound(activeLoans.filter(p=>p.kind==='loan').reduce((sum,p)=>sum+creditFuture(p),0));
- const restructuringLiability=creditRound(activeLoans.filter(p=>p.kind==='restructure').reduce((sum,p)=>sum+creditFuture(p),0));
+ const loanPrincipalLiability=creditRound(activeLoans.filter(p=>p.kind==='loan').reduce((sum,p)=>sum+creditLoanPrincipalAsOf(p,cutoff),0));
+ const restructuringLiability=creditRound(activeLoans.filter(p=>p.kind==='restructure').reduce((sum,p)=>sum+creditLoanPrincipalAsOf(p,cutoff),0));
  const cardScheduleFuture=creditRound(creditPlans().filter(p=>p&&p.status==='active'&&!creditLoan(p)).reduce((sum,p)=>sum+creditFuture(p),0));
  const ysAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&isYsCourierAccount(a));
  const ysWalletBalance=creditRound(ysAccounts.reduce((sum,a)=>sum+Number(balances[a.name]||0),0));
@@ -696,7 +696,7 @@ function accountBalanceSummaryAsOf(date){
    creditCardDebt+=debt;liabilities+=debt;
   }else if(value>=0)assets+=value;else liabilities+=Math.abs(value);
  });
- // Tarihli Net Varlık'a da kişisel borç/alacak eklenir (oluşturma tarihi o güne kadar olanlar).
+ // Tarihli Net Varlık'a da kişisel borç/alacak ve ilgili tarihte kalan kredi anaparası eklenir.
  const personalReceivables=(data.debts||[]).filter(d=>{
   if(!d||d.status==='closed'||debtDirectionOf(d)!=='receivable')return false;
   const created=String(d.createdAt||d.date||'').slice(0,10);
@@ -3339,20 +3339,13 @@ function creditDue(r){return Math.max(0,creditRound(Number(r?.amount||0)-creditP
 function creditNext(p){return creditRows(p).find(r=>creditDue(r)>0.009)||null}
 function creditFuture(p){return creditRound(creditRows(p).reduce((s,r)=>s+creditDue(r),0))}
 function creditLoanPrincipalAsOf(p,date){
- if(!creditLoan(p)||p.status!=='active')return 0;
- const cutoff=creditDate(date)||localDateISO();if(String(p.createdAt||'').slice(0,10)>cutoff)return 0;
- let balance=Math.max(0,Number(p.initialPrincipal||0));const history=[];
- creditRows(p).forEach(r=>{
-  const imported=creditDate(r.importedPaidDate);if(imported&&imported<=cutoff)history.push({date:imported,balance:Number.isFinite(Number(r.balanceAfter))?Math.max(0,Number(r.balanceAfter)):null,principal:Math.max(0,Number(r.principal)||0)});
-  (r.payments||[]).forEach(pay=>{const d=creditDate(pay.date);if(d&&d<=cutoff)history.push({date:d,balance:null,principal:Math.max(0,Number(pay.principalPaid)||0)})});
- });
- history.sort((a,b)=>a.date.localeCompare(b.date));history.forEach(x=>{balance=x.balance!==null?x.balance:Math.max(0,balance-x.principal)});return creditRound(balance);
+ if(!creditLoan(p))return 0;
+ return creditLoanPrincipalAsOfCore(p,creditDate(date)||localDateISO());
 }
 function creditLoanLiabilityAsOf(date){
  const cutoff=creditDate(date)||localDateISO();
- // Kredi yükümlülüğü: aktif kredi planlarının kalan tüm taksit borcu (vadesi geçmiş + gelecek).
- // Net Varlık gerçek toplam kredi yükümlülüğünü gösterir.
- return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditFuture(p),0));
+ // Net Varlık gelecekteki faizleri değil, ödeme geçmişine göre kalan anaparayı düşer.
+ return creditRound(creditPlans().filter(p=>creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff).reduce((sum,p)=>sum+creditLoanPrincipalAsOf(p,cutoff),0));
 }
 function creditPayAccounts(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit').map(a=>a.name)}
 function creditCards(){return (data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)==='credit').map(a=>a.name)}
