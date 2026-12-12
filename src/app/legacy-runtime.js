@@ -338,8 +338,10 @@ function accountBalanceSummary(){
  const personalPayables=(data.debts||[]).filter(d=>d&&d.status!=='closed'&&debtDirectionOf(d)==='payable').reduce((s,d)=>s+debtOutstanding(d),0);
  assets+=Math.max(0,personalReceivables);
  liabilities+=Math.max(0,personalPayables);
- const loanLiability=creditLoanLiabilityAsOf(localDateISO());
- // Net Varlık: işlem geçmişinden hesaplanan varlık bakiyeleri + kişisel alacaklar − kart/eksi hesap − kişisel borçlar − kalan kredi anaparası.
+ // Kredi ve yapılandırma planı anaparaları Net Varlık'tan ayrıca düşülmez.
+ // Gerçekleşen taksit ödemeleri zaten hesap hareketlerine yansır; yeniden düşmek çift sayım oluşturur.
+ const loanLiability=0;
+ // Net Varlık: işlem geçmişinden hesaplanan varlıklar + kişisel alacaklar − gerçek kart/eksi hesap borçları − kişisel borçlar.
  const totals=accountSummaryTotalsCore(assets,liabilities,loanLiability);
  const cutoff=localDateISO();
  const activeLoans=creditPlans().filter(p=>p&&creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff);
@@ -696,7 +698,7 @@ function accountBalanceSummaryAsOf(date){
    creditCardDebt+=debt;liabilities+=debt;
   }else if(value>=0)assets+=value;else liabilities+=Math.abs(value);
  });
- // Tarihli Net Varlık'a da kişisel borç/alacak ve ilgili tarihte kalan kredi anaparası eklenir.
+ // Tarihli Net Varlık'ta da kredi/yapılandırma anaparası ayrıca düşülmez; taksit hareketleri tarihli hesap bakiyesine dahildir.
  const personalReceivables=(data.debts||[]).filter(d=>{
   if(!d||d.status==='closed'||debtDirectionOf(d)!=='receivable')return false;
   const created=String(d.createdAt||d.date||'').slice(0,10);
@@ -709,7 +711,7 @@ function accountBalanceSummaryAsOf(date){
  }).reduce((s,d)=>s+debtOutstanding(d),0);
  assets=creditRound(assets+Math.max(0,personalReceivables));
  liabilities=creditRound(liabilities+Math.max(0,personalPayables));
- const loanLiability=creditLoanLiabilityAsOf(date);liabilities=creditRound(liabilities+loanLiability);
+ const loanLiability=0;
  return {assets,liabilities,creditCardDebt,loanLiability,otherLiabilities:Math.max(0,liabilities-creditCardDebt),personalReceivables:creditRound(personalReceivables),personalPayables:creditRound(personalPayables),net:assets-liabilities,balances};
 }
 function totalRealAccountBalance(){return accountBalanceSummary().net}
