@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountBalanceAtDateCore,
-  accountSummaryTotalsCore,\n  creditLoanPrincipalAsOfCore,
+  accountSummaryTotalsCore,
+  creditLoanPrincipalAsOfCore,
   creditLimitAtDateCore,
   debtAccruedInterestCore,
   debtOutstandingCore,
