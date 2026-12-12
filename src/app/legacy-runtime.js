@@ -963,7 +963,7 @@ function transactions(){
  if(transactionsView==='recurring')return pageTop+viewSwitch+recurring(true);
  if(transactionsView==='expected')return pageTop+viewSwitch+expectedIncomePage(true);
  const filterPanel='<div class="transaction-filter-panel" '+(transactionFiltersOpen?'':'hidden')+'><div class="seg transaction-filter-seg" aria-label="İşlem türü filtresi"><button class="'+(filter==='activity'?'on':'')+'" data-filter="activity">Gelir + Gider</button><button class="'+(filter==='income'?'on':'')+'" data-filter="income">Gelir</button><button class="'+(filter==='expense'?'on':'')+'" data-filter="expense">Gider</button><button class="'+(filter==='transfer'?'on':'')+'" data-filter="transfer">Transfer</button>'+(hasYsWallet?'<button class="'+(filter==='ys_wallet'?'on':'')+'" data-filter="ys_wallet">YS Cüzdan</button>':'')+'<button class="'+(filter==='debt'?'on':'')+'" data-filter="debt">Borç</button><button class="'+(filter==='all'?'on':'')+'" data-filter="all">Tümü</button></div>'+advancedFilters+dateFilter+'</div>';
- return pageTop+viewSwitch+search+filterToolbar+filterPanel+body+pager;
+ return pageTop+viewSwitch+search+filterPanel+body+pager;
 }
 function parseMoneyExpression(raw){
  const input=String(raw==null?'':raw).replace(/[₺\s]/g,'').replace(/[×xX]/g,'*').replace(/[÷]/g,'/');
