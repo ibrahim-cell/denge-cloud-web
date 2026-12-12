@@ -520,6 +520,32 @@ export function debtOutstandingCore(debt, now = new Date()) {
   );
 }
 
+export function creditLoanPrincipalAsOfCore(plan, date) {
+  if (!plan || !['loan', 'restructure'].includes(String(plan.kind || '')) || plan.status !== 'active') return 0;
+  const cutoff = String(date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) return 0;
+  const created = String(plan.createdAt || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(created) && created > cutoff) return 0;
+  let balance = Math.max(0, Number(plan.initialPrincipal) || 0);
+  const history = [];
+  (Array.isArray(plan.schedule) ? plan.schedule : []).forEach((row) => {
+    const importedDate = String(row && row.importedPaidDate || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(importedDate) && importedDate <= cutoff) {
+      const importedBalance = Number(row.balanceAfter);
+      history.push({ date: importedDate, balance: Number.isFinite(importedBalance) ? Math.max(0, importedBalance) : null, principal: Math.max(0, Number(row.principal) || 0) });
+    }
+    (Array.isArray(row && row.payments) ? row.payments : []).forEach((payment) => {
+      const paymentDate = String(payment && payment.date || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) && paymentDate <= cutoff) {
+        history.push({ date: paymentDate, balance: null, principal: Math.max(0, Number(payment.principalPaid) || 0) });
+      }
+    });
+  });
+  history.sort((a, b) => a.date.localeCompare(b.date));
+  history.forEach((item) => { balance = item.balance !== null ? item.balance : Math.max(0, balance - item.principal); });
+  return roundMoney(balance);
+}
+
 export function accountSummaryTotalsCore(assets, accountLiabilities, loanLiability = 0) {
   const totalAssets = roundMoney(Math.max(0, Number(assets) || 0));
   const totalLiabilities = roundMoney(
