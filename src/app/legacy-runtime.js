@@ -3335,7 +3335,7 @@ function creditNumber(v){if(typeof v==='number')return Number.isFinite(v)?v:NaN;
 function creditLoan(p){return !!p&&(p.kind==='loan'||p.kind==='restructure')}
 function creditPlanIsCardRestructure(p){
  const name=String(p&&p.name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('tr-TR');
- return name.includes('yapi kredi gold kart');
+ return name.replace(/ı/g,'i').includes('yapi kredi gold kart');
 }
 function creditRows(p){return (Array.isArray(p?.schedule)?p.schedule:[]).slice().sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||Number(a.number||0)-Number(b.number||0))}
 function creditPaid(r){return creditRound((r?.payments||[]).reduce((s,p)=>s+Math.max(0,Number(p.amount)||0),0)+Number(r?.importedPaidAmount||0))}
