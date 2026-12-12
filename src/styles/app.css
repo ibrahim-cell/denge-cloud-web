@@ -2901,6 +2901,32 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .account-credit-open span{font-size:16px;line-height:10px}
 .dark .account-credit-section{background:linear-gradient(145deg,#1e1f34,#131726);border-color:#303449}
 
+
+/* Compact Accounts liabilities: collapsed by default to keep account balances visible */
+.account-liability-compact{margin:0 0 9px;border:1px solid rgba(117,126,164,.22);border-radius:14px;background:linear-gradient(145deg,rgba(30,31,52,.88),rgba(19,23,38,.94));color:#edf0ff;overflow:hidden}
+.account-liability-compact>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 12px;cursor:pointer}
+.account-liability-compact>summary::-webkit-details-marker{display:none}
+.account-liability-summary-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.account-liability-summary-title b{font-size:11px;font-weight:850}
+.account-liability-summary-title small,.account-ys-compact small{font-size:8px;color:#929bb3}
+.account-liability-compact>summary>strong,.account-ys-compact>strong{font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-liability-chevron{display:grid;place-items:center;width:22px;height:22px;border-radius:8px;background:rgba(117,96,255,.14);color:#bcb0ff;font-size:15px;transition:transform .18s ease}
+.account-liability-compact[open] .account-liability-chevron{transform:rotate(180deg)}
+.account-liability-details{padding:0 12px 11px;border-top:1px solid rgba(132,143,174,.13)}
+.account-liability-details .account-liability-row{padding:7px 0;border-top:0;border-bottom:1px solid rgba(132,143,174,.11)}
+.account-liability-details .account-liability-row span{font-size:9px;color:#aeb6ca}
+.account-liability-details .account-liability-row b{font-size:10px;font-variant-numeric:tabular-nums}
+.account-liability-details .account-liability-info{margin-top:2px}
+.account-liability-note{display:block;padding:5px 0 2px;color:#8992aa;font-size:8px;line-height:1.4}
+.account-liability-details .account-credit-open{margin-top:8px}
+.account-ys-compact{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:9px 12px;border:1px solid rgba(117,126,164,.18);border-radius:12px;background:rgba(27,34,43,.62);color:#edf0ff}
+.account-ys-compact>span{display:flex;flex-direction:column;gap:3px}
+.account-ys-compact b{font-size:9px;font-weight:800}
+.account-ys-compact>strong.negative{color:#ff7888}
+.dark .account-liability-compact{background:linear-gradient(145deg,#1e1f34,#131726);border-color:#303449}
+.dark .account-ys-compact{background:rgba(27,34,43,.72);border-color:#303449}
+@media(max-width:520px){.account-liability-compact>summary{min-height:48px;padding:9px 10px}.account-ys-compact{padding:8px 10px}}
+
 .account-liability-breakdown{margin:0 0 14px;padding:12px;border:1px solid #292c3c;border-radius:15px;background:linear-gradient(145deg,rgba(28,31,47,.94),rgba(20,23,36,.94));color:#edf0ff}
 .account-liability-head{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
 .account-liability-head b{font-size:11px;font-weight:850}
