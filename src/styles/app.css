@@ -2886,6 +2886,21 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .account-net-icon{width:40px;height:40px;border-radius:13px;background:#e1dcff;color:#7463ed;display:grid;place-items:center;flex:none}
 .account-net-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .account-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 13px}
+
+.account-credit-section{margin:0 0 13px;padding:11px 12px;border:1px solid rgba(117,126,164,.22);border-radius:15px;background:linear-gradient(145deg,rgba(30,31,52,.88),rgba(19,23,38,.94));color:#edf0ff}
+.account-credit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}
+.account-credit-head>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.account-credit-head b{font-size:11px;font-weight:850}
+.account-credit-head small{font-size:8px;color:#929bb3}
+.account-credit-total{font-size:13px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-credit-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(132,143,174,.13)}
+.account-credit-row span{font-size:9px;color:#aeb6ca}
+.account-credit-row b{font-size:10px;font-variant-numeric:tabular-nums}
+.account-credit-muted span,.account-credit-muted b{color:#8992aa}
+.account-credit-open{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:7px;padding:9px 10px;border:1px solid rgba(139,117,255,.24);border-radius:10px;background:rgba(111,87,255,.10);color:#c8bdff;font:700 9px inherit;cursor:pointer}
+.account-credit-open span{font-size:16px;line-height:10px}
+.dark .account-credit-section{background:linear-gradient(145deg,#1e1f34,#131726);border-color:#303449}
+
 .account-liability-breakdown{margin:0 0 14px;padding:12px;border:1px solid #292c3c;border-radius:15px;background:linear-gradient(145deg,rgba(28,31,47,.94),rgba(20,23,36,.94));color:#edf0ff}
 .account-liability-head{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
 .account-liability-head b{font-size:11px;font-weight:850}

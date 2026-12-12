@@ -1254,6 +1254,12 @@ function accounts(){
  +'<div class="account-liability-row"><span>YS Cüzdan eksi bakiye</span><b>'+money(summary.ysWalletLiability)+'</b></div>'
  +'<div class="account-liability-foot"><span>YS Cüzdan mutabakat bakiyesi</span><b class="'+(summary.ysWalletBalance<0?'negative':'')+'">'+money(summary.ysWalletBalance)+'</b><small>'+(summary.ysWalletIncluded?'Bu bakiye, yukarıdaki YS Cüzdan eksi bakiyesi satırında Net Varlık hesabına dahildir.':'Net Varlık ayarından hariç tutulduğu için toplamı etkilemez.')+'</small></div>'
  +'<div class="account-liability-foot"><span>Gelecek kredi kartı taksitleri · bilgi</span><b>'+money(summary.cardScheduleFuture)+'</b><small>Mevcut kart borcuna eklenmez; mükerrer sayımı önlemek için Net Varlık toplamına dahil değildir.</small></div></section>'
+ +'<section class="account-credit-section"><div class="account-credit-head"><div><b>Krediler</b><small>'+creditPlans().filter(p=>p&&p.status==='active').length+' aktif plan · kredi ve kart yükümlülükleri</small></div><span class="account-credit-total">'+money(creditRound(summary.loanPrincipalLiability+summary.restructuringLiability+summary.creditCardDebt))+'</span></div>'
+ +'<div class="account-credit-row"><span>Banka kredileri</span><b>'+money(summary.loanPrincipalLiability)+'</b></div>'
+ +'<div class="account-credit-row"><span>Yapılandırma planları</span><b>'+money(summary.restructuringLiability)+'</b></div>'
+ +'<div class="account-credit-row"><span>Kredi kartı mevcut borcu</span><b>'+money(summary.creditCardDebt)+'</b></div>'
+ +'<div class="account-credit-row account-credit-muted"><span>Gelecek kart taksitleri · bilgi</span><b>'+money(summary.cardScheduleFuture)+'</b></div>'
+ +'<button type="button" class="account-credit-open" data-nav="creditCenter">Kredi detaylarını ve ödeme planlarını görüntüle <span aria-hidden="true">›</span></button></section>'
  +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
  +'<div class="account-section-head account-main-head"><b>Hesaplarım <small>'+realAccounts.length+' hesap</small></b></div>'
  +section('Varlık hesapları',assetTotal,'account-assets',assetAccounts)
