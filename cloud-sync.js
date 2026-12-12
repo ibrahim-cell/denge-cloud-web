@@ -479,7 +479,9 @@
     localStorage.setItem(ACTIVE_USER_KEY, nextUid);
   }
   function storePending(uid, payload) {
-    writeJson(pendingKey(uid), { payload: clone(payload), savedAt: new Date().toISOString() });
+    if (!writeJson(pendingKey(uid), { payload: clone(payload), savedAt: new Date().toISOString() })) {
+      throw new Error(text('storageFull'));
+    }
     status.pending = true;
   }
   function clearPending(uid) {
@@ -541,7 +543,8 @@
           }
           throw new Error(result && result.message ? localizeError(result.message) : text('syncFailed'));
         }
-        setStatus('queued', text('queued'));
+        const error = new Error(text('syncFailed'));
+        handleSyncError(error);
         setTimeout(() => schedulePush(), 2500);
       } finally {
         syncing = false;
@@ -553,8 +556,8 @@
   }
   function handleSyncError(error) {
     status.pending = !!(session && session.user);
-    setStatus(navigator.onLine ? 'queued' : 'offline', navigator.onLine
-      ? (currentLanguage()==='en' ? 'Sync pending: '+localizeError(error) : 'Eşitleme beklemede: '+localizeError(error))
+    setStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
+      ? (currentLanguage()==='en' ? 'Sync failed; retry scheduled: '+localizeError(error) : 'Eşitleme başarısız; yeniden denenecek: '+localizeError(error))
       : text('offlinePending'));
     if (retryTimer) clearTimeout(retryTimer);
     if (navigator.onLine && session && session.user && configured) {
@@ -718,6 +721,8 @@
     if (suppressLocal || !session || !session.user) return;
     const uid = session.user.id;
     const payload = cleanPayload(data);
+    // Every module/modal writes through this single durable, revisioned queue.
+    // The full snapshot is idempotent: retries cannot create duplicate transactions.
     storePending(uid, payload);
     setStatus(navigator.onLine ? 'queued' : 'offline', navigator.onLine
       ? text('pending')
@@ -752,9 +757,17 @@
     status.online = false;
     setStatus('offline', text('offline'));
   });
+  function resumeSync() {
+    if (!session || !session.user || !navigator.onLine || !configured) return;
+    const queued = readJson(pendingKey(session.user.id), null);
+    if (queued) schedulePush();
+    else pollRemote();
+  }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && session && session.user && navigator.onLine) pollRemote();
+    if (document.visibilityState === 'visible') resumeSync();
   });
+  window.addEventListener('focus', resumeSync);
+  window.addEventListener('pageshow', resumeSync);
 
   window.DengeCloud = {
     init,
