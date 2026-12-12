@@ -4414,3 +4414,15 @@ html.keyboard-visible .confirm-card {
 .dark .backup-gate-danger-soft{background:#3a242c;color:#ff9aa6;border-color:#57313b}
 .dark .backup-gate-icon-safe{background:#1d3d31;color:#62d3a7}
 @media(max-width:360px){.backup-gate-card{padding:19px!important;border-radius:22px!important}.backup-gate-actions{gap:7px}.backup-gate-actions button{font-size:11px;padding:10px 7px}}
+
+
+/* Transactions header: filters take the former YS reconciliation shortcut position */
+.transactions-header-actions .transaction-filter-toolbar{margin:0;gap:0}
+.transactions-header-actions .transaction-filter-current{display:none}
+.transactions-header-actions .transaction-filter-toggle{min-height:40px;padding:8px 13px;border-color:rgba(137,118,245,.58);border-radius:12px;background:rgba(104,88,239,.12);color:#a99aff;white-space:nowrap}
+.dark .transactions-header-actions .transaction-filter-toggle{border-color:rgba(137,118,245,.58);background:rgba(104,88,239,.12);color:#b5a8ff}
+@media(max-width:520px){
+ .transactions-header-actions{gap:6px}
+ .transactions-header-actions .transaction-filter-toggle{min-height:36px;padding:7px 9px;font-size:10px}
+ .transactions-header-actions .transaction-filter-toggle svg{width:15px;height:15px}
+}
