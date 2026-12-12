@@ -2886,6 +2886,18 @@ body:not(.dark) .category-editor-sheet .goal-cancel{background:#eeedf5!important
 .account-net-icon{width:40px;height:40px;border-radius:13px;background:#e1dcff;color:#7463ed;display:grid;place-items:center;flex:none}
 .account-net-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .account-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 13px}
+.account-liability-breakdown{margin:0 0 14px;padding:12px;border:1px solid #292c3c;border-radius:15px;background:linear-gradient(145deg,rgba(28,31,47,.94),rgba(20,23,36,.94));color:#edf0ff}
+.account-liability-head{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+.account-liability-head b{font-size:11px;font-weight:850}
+.account-liability-head small,.account-liability-foot small{font-size:8px;color:#929bb3;line-height:1.45}
+.account-liability-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(132,143,174,.13)}
+.account-liability-row span,.account-liability-foot span{font-size:9px;color:#aeb6ca}
+.account-liability-row b,.account-liability-foot b{font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-liability-foot{display:flex;flex-direction:column;gap:4px;padding:9px 0 2px;margin-top:3px;border-top:1px solid rgba(132,143,174,.2)}
+.account-liability-foot b.negative{color:#ff7888}
+.dark .account-liability-breakdown{background:linear-gradient(145deg,#1c1f2f,#141724);border-color:#303449}
+@media(min-width:700px){.account-liability-breakdown{max-width:100%}.account-liability-row{padding:8px 2px}}
+
 .account-summary-grid>div{padding:9px 10px;border-radius:13px}
 .account-summary-grid small{font-size:8px;line-height:1.25;min-height:20px}
 .account-summary-grid b{font-size:12px;margin-top:3px;white-space:nowrap;letter-spacing:-.2px}

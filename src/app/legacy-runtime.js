@@ -341,7 +341,17 @@ function accountBalanceSummary(){
  const loanLiability=creditLoanLiabilityAsOf(localDateISO());
  // Net Varlık: hesap bakiyeleri + kişisel alacaklar − kart/eksi hesap − kişisel borçlar − kredi yükümlülükleri.
  const totals=accountSummaryTotalsCore(assets,liabilities,loanLiability);
- return {...totals,creditCardDebt,otherLiabilities:Math.max(0,totals.liabilities-creditCardDebt),personalReceivables:creditRound(personalReceivables),personalPayables:creditRound(personalPayables),balances};
+ const cutoff=localDateISO();
+ const activeLoans=creditPlans().filter(p=>p&&creditLoan(p)&&p.status==='active'&&String(p.createdAt||'').slice(0,10)<=cutoff);
+ const loanPrincipalLiability=creditRound(activeLoans.filter(p=>p.kind==='loan').reduce((sum,p)=>sum+creditFuture(p),0));
+ const restructuringLiability=creditRound(activeLoans.filter(p=>p.kind==='restructure').reduce((sum,p)=>sum+creditFuture(p),0));
+ const cardScheduleFuture=creditRound(creditPlans().filter(p=>p&&p.status==='active'&&!creditLoan(p)).reduce((sum,p)=>sum+creditFuture(p),0));
+ const ysAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&isYsCourierAccount(a));
+ const ysWalletBalance=creditRound(ysAccounts.reduce((sum,a)=>sum+Number(balances[a.name]||0),0));
+ const ysWalletIncluded=ysAccounts.some(a=>isAccountShownInNetBalance(a));
+ const ysWalletLiability=ysWalletIncluded?creditRound(ysAccounts.reduce((sum,a)=>sum+Math.max(0,-Number(balances[a.name]||0)),0)):0;
+ const otherAccountLiabilities=creditRound((data.accounts||[]).filter(a=>isRealAccount(a.name)&&accountTypeOf(a)!=='credit'&&!isYsCourierAccount(a)).reduce((sum,a)=>sum+Math.max(0,-Number(balances[a.name]||0)),0));
+ return {...totals,creditCardDebt,otherLiabilities:Math.max(0,totals.liabilities-creditCardDebt),personalReceivables:creditRound(personalReceivables),personalPayables:creditRound(personalPayables),loanPrincipalLiability,restructuringLiability,cardScheduleFuture,ysWalletBalance,ysWalletIncluded,ysWalletLiability,otherAccountLiabilities,balances};
 }
 function budgetMetricsForMonth(ym){
  const tx=(data.transactions||[]).filter(t=>String(t.date||'').slice(0,7)===ym&&t.type!=='transfer'&&t.type!=='debt');
@@ -1234,7 +1244,16 @@ function accounts(){
  const liabilityTotal=liabilityAccounts.reduce((sum,a)=>sum+(accountTypeOf(a)==='credit'?Math.max(0,(Number(a.creditLimit)||0)-Number(summary.balances[a.name]||0)):Math.abs(Math.min(0,Number(summary.balances[a.name]||0)))),0);
  return '<div class="account-header">'+header('Hesaplar','profile')+'</div>'
  +'<section class="account-net-hero"><div><small>TOPLAM NET VARLIK</small><strong>'+money(summary.net)+'</strong><span>Toplam varlıklar − borçlar</span></div><span class="account-net-icon">'+sicon('chart')+'</span></section>'
- +'<div class="account-summary-grid"><div><small>Toplam varlık</small><b>'+money(summary.assets)+'</b></div><div class="liability"><small>Kredi kartı borcu</small><b>'+money(summary.creditCardDebt)+'</b></div><div class="liability"><small>Diğer borç / eksi bakiye</small><b>'+money(summary.otherLiabilities)+'</b></div></div>'
+ +'<div class="account-summary-grid"><div><small>Toplam varlık</small><b>'+money(summary.assets)+'</b></div><div class="liability"><small>Kredi kartı mevcut borcu</small><b>'+money(summary.creditCardDebt)+'</b></div><div class="liability"><small>Diğer borçlar</small><b>'+money(summary.otherLiabilities)+'</b></div></div>'
+ +'<section class="account-liability-breakdown"><div class="account-liability-head"><b>Borçların kaynak dökümü</b><small>Net Varlık hesabına dahil edilen yükümlülükler</small></div>'
+ +'<div class="account-liability-row"><span>Banka kredileri</span><b>'+money(summary.loanPrincipalLiability)+'</b></div>'
+ +'<div class="account-liability-row"><span>Yapılandırma planları</span><b>'+money(summary.restructuringLiability)+'</b></div>'
+ +'<div class="account-liability-row"><span>Kişisel ödenecek borçlar</span><b>'+money(summary.personalPayables)+'</b></div>'
+ +'<div class="account-liability-row"><span>Kredi kartı mevcut borcu</span><b>'+money(summary.creditCardDebt)+'</b></div>'
+ +'<div class="account-liability-row"><span>Diğer hesaplardaki eksi bakiyeler</span><b>'+money(summary.otherAccountLiabilities)+'</b></div>'
+ +'<div class="account-liability-row"><span>YS Cüzdan eksi bakiye</span><b>'+money(summary.ysWalletLiability)+'</b></div>'
+ +'<div class="account-liability-foot"><span>YS Cüzdan mutabakat bakiyesi</span><b class="'+(summary.ysWalletBalance<0?'negative':'')+'">'+money(summary.ysWalletBalance)+'</b><small>'+(summary.ysWalletIncluded?'Bu bakiye, yukarıdaki YS Cüzdan eksi bakiyesi satırında Net Varlık hesabına dahildir.':'Net Varlık ayarından hariç tutulduğu için toplamı etkilemez.')+'</small></div>'
+ +'<div class="account-liability-foot"><span>Gelecek kredi kartı taksitleri · bilgi</span><b>'+money(summary.cardScheduleFuture)+'</b><small>Mevcut kart borcuna eklenmez; mükerrer sayımı önlemek için Net Varlık toplamına dahil değildir.</small></div></section>'
  +accountReferenceIssuesMarkup(accountIssues,realAccounts.length)
  +'<div class="account-section-head account-main-head"><b>Hesaplarım <small>'+realAccounts.length+' hesap</small></b></div>'
  +section('Varlık hesapları',assetTotal,'account-assets',assetAccounts)
