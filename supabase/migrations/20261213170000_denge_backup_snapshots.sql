@@ -11,6 +11,7 @@ create index if not exists denge_backup_snapshots_created_at_idx
   on public.denge_backup_snapshots (user_id, created_at desc);
 alter table public.denge_backup_snapshots enable row level security;
 grant select, insert, update, delete on public.denge_backup_snapshots to authenticated;
+revoke all on public.denge_backup_snapshots from anon;
 grant all on public.denge_backup_snapshots to service_role;
 drop policy if exists "Denge users read own backup snapshots" on public.denge_backup_snapshots;
 create policy "Denge users read own backup snapshots"
