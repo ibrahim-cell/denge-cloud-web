@@ -17,7 +17,7 @@
   const PENDING_PREFIX = 'denge-cloud-pending-v1:';
   const SYNC_PREFS_KEY = 'denge-cloud-sync-preferences-v1';
   const RETRY_PREFIX = 'denge-cloud-retry-v1:';
-  const MAX_AUTO_RETRIES = 3;
+  const MAX_AUTO_RETRIES = 6;
   const configured = /^https:\/\//i.test(URL) && KEY.length > 10;
 
   const LANG = {
@@ -27,7 +27,7 @@
       sending:'Değişiklikler buluta gönderiliyor…',
       synced:'Tüm veriler eşitlendi.',
       queued:'Değişiklikler beklemede.',
-      retryScheduled:'Eşitleme başarısız. {minutes} dakika sonra yeniden denenecek ({count}/3).',
+      retryScheduled:'Eşitleme başarısız. {minutes} dakika sonra yeniden denenecek ({count}/6).',
       retryPaused:'Otomatik denemeler durduruldu. Veriler cihazda korunuyor; Şimdi eşitle ile yeniden deneyebilirsin.',
       autoSyncDisabled:'Otomatik eşitleme kapalı. Değişiklikler bu cihazda korunuyor.',
       pending:'Kaydedildi; buluta gönderilmek üzere sırada.',
@@ -59,7 +59,7 @@
       sending:'Uploading changes to the cloud…',
       synced:'All data is synchronized.',
       queued:'Changes are waiting to sync.',
-      retryScheduled:'Sync failed. Retrying in {minutes} minutes ({count}/3).',
+      retryScheduled:'Sync failed. Retrying in {minutes} minutes ({count}/6).',
       retryPaused:'Automatic retries are paused. Your data is safe on this device; use Sync now to try again.',
       autoSyncDisabled:'Automatic sync is off. Changes are saved locally on this device.',
       pending:'Saved locally and queued for cloud sync.',
@@ -138,7 +138,10 @@
     message: configured ? text('signedOut') : text('notConfigured'),
     lastSyncAt: '',
     pending: false,
-    online: navigator.onLine
+    online: navigator.onLine,
+    lastBackupAt: '',
+    backupStatus: 'waiting',
+    backupError: ''
   };
 
   function readJson(key, fallback) {
@@ -186,16 +189,13 @@
     if (!syncPrefs.autoSync || !uid || !navigator.onLine || !configured) return false;
     const retry = readRetryState(uid);
     autoRetryCount = Number(retry.count) || 0;
-    if (autoRetryCount >= MAX_AUTO_RETRIES) {
-      setStatus('queued', text('retryPaused'));
-      return false;
-    }
+    autoRetryCount = Math.min(autoRetryCount, MAX_AUTO_RETRIES - 1);
     let delay;
     if (Number(retry.nextAt) > Date.now()) {
       delay = Number(retry.nextAt) - Date.now();
     } else {
-      autoRetryCount += 1;
-      delay = syncPrefs.retryMinutes * 60000;
+      autoRetryCount = Math.min(autoRetryCount + 1, MAX_AUTO_RETRIES);
+      delay = Math.min(syncPrefs.retryMinutes * 60000 * Math.pow(2, autoRetryCount - 1), 60 * 60000);
       writeJson(retryKey(uid), { count: autoRetryCount, nextAt: Date.now() + delay });
     }
     if (retryTimer) clearTimeout(retryTimer);
@@ -454,6 +454,46 @@
     return parseResponse(response);
   }
 
+  function backupKey(uid) { return 'denge-cloud-backup-v1:' + String(uid || ''); }
+  let backupPromise = null;
+  async function ensureDailyBackup() {
+    const uid = session && session.user ? session.user.id : null;
+    if (!uid || !navigator.onLine || !configured) return false;
+    if (backupPromise) return backupPromise;
+    const day = new Date().toISOString().slice(0, 10);
+    if (readJson(backupKey(uid), '') === day) return true;
+    const run = (async () => {
+      try {
+        const snapshot = currentLocal();
+        if (snapshot.settings) delete snapshot.settings.profilePhoto;
+        delete snapshot.migration;
+        const payload = { app: 'Denge', schemaVersion: 2, exportedAt: new Date().toISOString(), data: snapshot };
+        await apiFetch('/rest/v1/denge_backup_snapshots?on_conflict=user_id,snapshot_date', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ user_id: uid, snapshot_date: day, payload })
+        });
+        const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+        await apiFetch('/rest/v1/denge_backup_snapshots?snapshot_date=lt.' + cutoff, {
+          method: 'DELETE', headers: { Prefer: 'return=minimal' }
+        });
+        writeJson(backupKey(uid), day);
+        status.lastBackupAt = new Date().toISOString();
+        status.backupStatus = 'saved';
+        status.backupError = '';
+        notify();
+        return true;
+      } catch (error) {
+        status.backupStatus = 'error';
+        status.backupError = localizeError(error);
+        notify();
+        console.warn('Denge otomatik bulut yedeği oluşturulamadı:', error);
+        return false;
+      }
+    })();
+    backupPromise = run;
+    try { return await run; } finally { if (backupPromise === run) backupPromise = null; }
+  }
+
   // Three-way merge: preserve changes made on either device; deletions are
   // respected when the other device has not edited the same record.
   function mergeValue(base, local, remote) {
@@ -621,6 +661,7 @@
               resetRetryState(uid);
               status.lastSyncAt = new Date().toISOString();
               saveUserLocal(uid);
+              ensureDailyBackup();
               if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
               retryDelay = 3000;
               setStatus('synced', text('synced'));
@@ -709,6 +750,7 @@
         clearPending(uid);
         status.lastSyncAt = row.updated_at || new Date().toISOString();
         setStatus('synced', text('loaded'));
+        ensureDailyBackup();
         startPolling();
       }
     } catch (error) { handleSyncError(error); }
@@ -735,12 +777,19 @@
         clearPending(uid);
         status.lastSyncAt = row.updated_at || new Date().toISOString();
         setStatus('synced', text('remote'));
+        ensureDailyBackup();
       }
     } catch (error) { handleSyncError(error); }
   }
   function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
     if (syncPrefs.autoSync && session && session.user) pollTimer = setInterval(pollRemote, 30000);
+  }
+  function resumeSync() {
+    if (!syncPrefs.autoSync || !session || !session.user || !navigator.onLine || !configured) return;
+    const uid = session.user.id;
+    if (readJson(pendingKey(uid), null)) pushLatest().catch(handleSyncError);
+    else pollRemote();
   }
   async function activateSession(next) {
     if (!next || !next.access_token || !next.user || !next.user.id) throw new Error('Sunucudan geçerli oturum alınamadı.');
@@ -817,6 +866,7 @@
     if (queued) throw new Error(text('syncFailed'));
     await pollRemote();
     if (status.pending) throw new Error(text('syncFailed'));
+    await ensureDailyBackup();
     return getStatus();
   }
   function localSave(data) {
@@ -864,7 +914,7 @@
     status.online = true;
     retryDelay = 3000;
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-    if (session && session.user && syncPrefs.autoSync) { resetRetryState(session.user.id); setStatus('syncing', text('connectionBack')); schedulePush(); pollRemote(); }
+    if (session && session.user && syncPrefs.autoSync) { resetRetryState(session.user.id); setStatus('syncing', text('connectionBack')); resumeSync(); }
     else if (!session || !session.user) setStatus('signedOut', text('onlineReady'));
   });
   window.addEventListener('offline', function () {
@@ -872,8 +922,10 @@
     setStatus('offline', text('offline'));
   });
   document.addEventListener('visibilitychange', function () {
-    if (syncPrefs.autoSync && document.visibilityState === 'visible' && session && session.user && navigator.onLine) pollRemote();
+    if (document.visibilityState === 'visible') resumeSync();
   });
+  window.addEventListener('focus', resumeSync);
+  window.addEventListener('pageshow', resumeSync);
 
   window.DengeCloud = {
     init,
