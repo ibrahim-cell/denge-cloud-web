@@ -14,7 +14,7 @@ export const TOMBSTONE_COLLECTIONS = [
   'accounts'
 ];
 
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -57,7 +57,7 @@ export function createBackupPayload(data, meta = {}) {
     delete source.settings.profilePhoto;
   }
   delete source.migration;
-  return {
+  return Object.assign({}, source, {
     app: 'Denge',
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: meta.exportedAt || new Date().toISOString(),
@@ -71,11 +71,8 @@ export function createBackupPayload(data, meta = {}) {
     budgets: source.budgets || {},
     settings: source.settings || {},
     creditPlans: Array.isArray(source.creditPlans) ? source.creditPlans : [],
-    _denge_deleted:
-      source._denge_deleted && typeof source._denge_deleted === 'object'
-        ? source._denge_deleted
-        : {}
-  };
+    _denge_deleted: source._denge_deleted && typeof source._denge_deleted === 'object' ? source._denge_deleted : {}
+  });
 }
 
 /**
@@ -226,7 +223,7 @@ export function sanitizeBackupData(src) {
       : []
   };
 
-  return {
+  const normalized = Object.assign({}, isFix ? {} : source, {
     accounts,
     transactions,
     categories,
@@ -236,11 +233,15 @@ export function sanitizeBackupData(src) {
     budgets: source.budgets || {},
     settings: source.settings || {},
     creditPlans: Array.isArray(source.creditPlans) ? source.creditPlans : [],
-    _denge_deleted:
-      source._denge_deleted && typeof source._denge_deleted === 'object'
-        ? source._denge_deleted
-        : {}
-  };
+    _denge_deleted: source._denge_deleted && typeof source._denge_deleted === 'object' ? source._denge_deleted : {}
+  });
+  if (normalized.settings) {
+    delete normalized.settings.pin;
+    delete normalized.settings.security;
+    delete normalized.settings.profilePhoto;
+  }
+  delete normalized.migration;
+  return normalized;
 }
 
 /**
