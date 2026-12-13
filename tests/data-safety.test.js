@@ -94,6 +94,19 @@ test('yedek: PIN ve güvenlik alanları dışa aktarılmaz', () => {
   assert.equal(backup.transactions.length, 3);
 });
 
+test('yedek: widget, bildirim, beklenen gelir ve geçmiş alanları korunur', () => {
+  const source = sampleData({
+    widgetNote: 'Yakıt bütçesi', notifications: [{ id: 'n1', title: 'Ödeme' }],
+    netWorthHistory: [{ date: '2026-12-13', value: 1000 }],
+    expectedIncomes: [{ id: 'e1', amount: 2500 }], reminders: [{ id: 'r1', title: 'Fatura' }],
+    categoryIcons: { Yakıt: 'fuel' }
+  });
+  const backup = createBackupPayload(source);
+  for (const key of ['widgetNote', 'notifications', 'netWorthHistory', 'expectedIncomes', 'reminders', 'categoryIcons']) assert.deepEqual(backup[key], source[key]);
+  const restored = sanitizeBackupData(backup);
+  for (const key of ['widgetNote', 'notifications', 'netWorthHistory', 'expectedIncomes', 'reminders', 'categoryIcons']) assert.deepEqual(restored[key], source[key]);
+});
+
 test('yedek: geçerli Denge payload doğrulanır', () => {
   const backup = createBackupPayload(sampleData());
   const result = validateBackupPayload(JSON.stringify(backup));
