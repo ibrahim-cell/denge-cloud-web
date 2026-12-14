@@ -36,6 +36,36 @@ export function same(a, b) {
   return JSON.stringify(stableValue(a)) === JSON.stringify(stableValue(b));
 }
 
+/**
+ * Restore the last complete local snapshot saved to the sync outbox.
+ * The outbox is written synchronously with every local save and is newer
+ * than the per-user cache, which is only a cache and may lag behind.
+ */
+export function recoverPendingSnapshot(current, envelope) {
+  const fallback = clone(current || {});
+  if (envelope == null) {
+    return { found: false, valid: true, payload: fallback };
+  }
+  if (
+    typeof envelope !== 'object' ||
+    !envelope.payload ||
+    typeof envelope.payload !== 'object' ||
+    Array.isArray(envelope.payload)
+  ) {
+    return { found: true, valid: false, payload: fallback };
+  }
+  const pending = clone(envelope.payload);
+  if (!Array.isArray(pending.accounts) || !Array.isArray(pending.transactions)) {
+    return { found: true, valid: false, payload: fallback };
+  }
+  return {
+    found: true,
+    valid: true,
+    payload: pending,
+    savedAt: envelope.savedAt || null
+  };
+}
+
 export function roundMoney(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
