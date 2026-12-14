@@ -296,22 +296,13 @@
     out._denge_deleted = combined;
     return applyDeletionTombstones(out);
   }
-  function inferDeletedFromBase(base, remoteSource) {
-    const remote = mergeDeletionMetadata(cleanPayload(remoteSource || {}), base || {});
-    const deleted = remote._denge_deleted || {};
-    for (const collection of TOMBSTONE_COLLECTIONS) {
-      const baseItems = base && Array.isArray(base[collection]) ? base[collection] : [];
-      const remoteItems = Array.isArray(remote[collection]) ? remote[collection] : [];
-      const remoteIds = new Set(remoteItems.filter(item => item && item.id != null).map(item => String(item.id)));
-      const markers = Object.assign({}, deleted[collection] || {});
-      for (const item of baseItems) {
-        if (item && item.id != null && !remoteIds.has(String(item.id)) && !Object.prototype.hasOwnProperty.call(markers, String(item.id))) {
-          markers[String(item.id)] = new Date().toISOString();
-        }
-      }
-      deleted[collection] = markers;
-    }
-    remote._denge_deleted = deleted;
+  function inferDeletedFromBase(_base, remoteSource) {
+    // The server persists explicit tombstones. Never infer deletion from a
+    // record missing in a remote full snapshot: that snapshot may come from
+    // a stale tab/device and absence alone is ambiguous.
+    const remote = cleanPayload(remoteSource || {});
+    remote._denge_deleted = remote._denge_deleted && typeof remote._denge_deleted === 'object'
+      ? remote._denge_deleted : {};
     return applyDeletionTombstones(remote);
   }
 
@@ -536,8 +527,11 @@
           const b = bm.get(id), l = lm.get(id), r = rm.get(id);
           if (b) {
             if (!l && !r) continue;
-            if (!l) { if (!same(r, b)) merged.push(clone(r)); continue; }
-            if (!r) { if (!same(l, b)) merged.push(clone(l)); continue; }
+            // A missing item in one device snapshot is not a deletion.
+            // Deletions are represented by explicit _denge_deleted tombstones
+            // and are applied after the merge.
+            if (!l) { if (r) merged.push(clone(r)); continue; }
+            if (!r) { merged.push(clone(l)); continue; }
             merged.push(mergeValue(b, l, r));
           } else if (l && r) merged.push(mergeValue({}, l, r));
           else merged.push(clone(l || r));
