@@ -898,7 +898,7 @@
       const latest = await fetchRemoteRow();
       baseRevision = Number(latest && latest.revision || 0);
       baseSnapshot = latest && latest.payload ? cleanPayload(latest.payload) : {};
-      const result = await rpcSave(desired);
+      const result = await apiFetch('/rest/v1/rpc/denge_restore_state', {\n        method: 'POST', body: JSON.stringify({ p_base_revision: baseRevision, p_payload: desired })\n      });
       if (result && (result.status === 'saved' || result.status === 'inserted')) {
         const check = await fetchRemoteRow();
         if (!check || !check.payload || Number(check.revision || 0) <= baseRevision ||
