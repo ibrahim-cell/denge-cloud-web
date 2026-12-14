@@ -1,5 +1,5 @@
 import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
-import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload } from './data-safety.js';
+import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
 (function(){
@@ -129,6 +129,7 @@ function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:v
 window.__dengeCloudBridge={
  getData:()=>data,
  defaultData:()=>cloneDengeData(initial),
+ recoverPendingSnapshot:(current,pending)=>recoverPendingSnapshot(current,pending),
  setData:(incoming,options)=>{
   const opts=options||{},currentSettings=data&&data.settings?data.settings:{};
   const next=cloneDengeData(incoming||{});
