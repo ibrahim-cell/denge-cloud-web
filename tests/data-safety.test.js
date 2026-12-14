@@ -15,7 +15,8 @@ import {
   resolveCloudConflict,
   createOfflineQueue,
   offlineSaveScenario,
-  same
+  same,
+  recoverPendingSnapshot
 } from '../src/app/data-safety.js';
 
 function sampleData(overrides = {}) {
@@ -412,4 +413,48 @@ test('çevrimdışı: online kayıt doğrudan senkron sayılır', () => {
 test('same: deterministik karşılaştırma', () => {
   assert.equal(same({ a: 1, b: 2 }, { b: 2, a: 1 }), true);
   assert.equal(same({ a: 1 }, { a: 2 }), false);
+});
+
+test('eşitleme açılışı: bekleyen yerel anlık görüntü eski cihaz önbelleğinden geri yüklenir', () => {
+  const current = {
+    accounts: [{ id: 'bank', name: 'Banka', openingBalance: 1000 }],
+    transactions: [{ id: 'expense-1', type: 'expense', amount: -1429.10, account: 'Banka' }]
+  };
+  const pending = {
+    savedAt: '2026-12-14T20:00:00.000Z',
+    payload: {
+      accounts: [{ id: 'bank', name: 'Banka', openingBalance: 1000 }],
+      transactions: [
+        { id: 'expense-1', type: 'expense', amount: -1429.10, account: 'Banka' },
+        { id: 'refund-1', type: 'refund', amount: 1429.10, account: 'Banka', refundOfTransactionId: 'expense-1' }
+      ]
+    }
+  };
+  const recovered = recoverPendingSnapshot(current, pending);
+  assert.equal(recovered.found, true);
+  assert.equal(recovered.valid, true);
+  assert.equal(recovered.payload.transactions.length, 2);
+  assert.equal(recovered.payload.transactions.find((tx) => tx.type === 'refund').amount, 1429.10);
+});
+
+test('eşitleme açılışı: bozuk bekleyen paket sessizce eski veriyle değiştirilmez', () => {
+  const current = { accounts: [], transactions: [{ id: 'local-1' }] };
+  const recovered = recoverPendingSnapshot(current, { payload: { transactions: [] } });
+  assert.equal(recovered.found, true);
+  assert.equal(recovered.valid, false);
+  assert.deepEqual(recovered.payload, current);
+});
+
+test('yedek temizleme: iade işlemi pozitif tutarı ve bağlantılı gider kimliğini korur', () => {
+  const source = sampleData({
+    transactions: [
+      { id: 'expense-1', type: 'expense', name: 'Isıtıcı', amount: -1429.10, account: 'Banka', date: '2026-12-01' },
+      { id: 'refund-1', type: 'refund', name: 'İade', amount: 1429.10, account: 'Banka', date: '2026-12-14', refundOfTransactionId: 'expense-1' }
+    ]
+  });
+  const sanitized = sanitizeBackupData(source);
+  const refund = sanitized.transactions.find((tx) => tx.id === 'refund-1');
+  assert.ok(refund);
+  assert.equal(refund.amount, 1429.10);
+  assert.equal(refund.refundOfTransactionId, 'expense-1');
 });
