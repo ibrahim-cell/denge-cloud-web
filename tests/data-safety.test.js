@@ -203,6 +203,18 @@ test('çakışma: aynı kayıt iki cihazda farklı alan → alan birleşir, yere
   assert.equal(tx.note, 'yerel');
 });
 
+test('çakışma: eski cihazda eksik kalan iade kaydı tombstone yoksa korunur', () => {
+  const refund = {
+    id: 'refund-1', type: 'refund', amount: 1429.10,
+    account: 'Banka', refundOfTransactionId: 'expense-1'
+  };
+  const base = { transactions: [{ id: 'expense-1', type: 'expense', amount: -1429.10 }, refund] };
+  const staleLocal = { transactions: [{ id: 'expense-1', type: 'expense', amount: -1429.10 }], _denge_deleted: {} };
+  const remote = { transactions: [{ id: 'expense-1', type: 'expense', amount: -1429.10 }, refund], _denge_deleted: {} };
+  const resolved = resolveCloudConflict(base, staleLocal, remote);
+  assert.deepEqual(resolved.transactions.find((tx) => tx.id === 'refund-1'), refund);
+});
+
 test('çakışma: bir cihaz siler diğer düzenler → tombstone silmeyi korur', () => {
   const base = {
     transactions: [
