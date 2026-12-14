@@ -500,7 +500,8 @@
   // respected when the other device has not edited the same record.
   function mergeValue(base, local, remote) {
     if (same(local, base)) return clone(remote);
-    if (same(remote, base)) return clone(local);
+    // Remote==base does not make the entire local snapshot authoritative:
+    // a stale local array may omit newer records, so merge IDs instead.
     if (same(local, remote)) return clone(local);
 
     if (Array.isArray(local) && Array.isArray(remote)) {
