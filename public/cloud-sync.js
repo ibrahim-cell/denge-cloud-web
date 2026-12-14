@@ -722,8 +722,33 @@
     loadBase(uid);
     setStatus('syncing', text('checking'));
     try {
-      const row = await fetchRemoteRow();
+      // A pending outbox snapshot is newer than the per-user cache. Recover it
+      // before consulting Supabase, otherwise a relaunch can replace a local
+      // change (for example a refund) with an older cached snapshot.
+      const pendingEnvelope = readJson(pendingKey(uid), null);
+      const current = currentLocal();
+      const bridge = getBridge();
+      const recovery = bridge && typeof bridge.recoverPendingSnapshot === 'function'
+        ? bridge.recoverPendingSnapshot(current, pendingEnvelope)
+        : {
+            found: !!pendingEnvelope,
+            valid: !pendingEnvelope || !!(pendingEnvelope.payload &&
+              Array.isArray(pendingEnvelope.payload.accounts) &&
+              Array.isArray(pendingEnvelope.payload.transactions)),
+            payload: pendingEnvelope && pendingEnvelope.payload
+              ? cleanPayload(pendingEnvelope.payload) : current
+          };
+      if (recovery.found) {
+        if (!recovery.valid) {
+          throw new Error('Bekleyen yerel eşitleme paketi okunamadı. Veri kaybını önlemek için eski bulut verisi uygulanmadı.');
+        }
+        const recovered = mergeDeletionMetadata(cleanPayload(recovery.payload), recovery.payload);
+        applyLocal(recovered, true);
+        saveUserLocal(uid);
+        status.pending = true;
+      }
       const local = currentLocal();
+      const row = await fetchRemoteRow();
       if (!row) {
         baseRevision = 0;
         baseSnapshot = {};
@@ -936,7 +961,10 @@
     const uid = session.user.id;
     const payload = cleanPayload(data);
     const queued = readJson(pendingKey(uid), null);
-    if (queued && same(payload, queued.payload)) return;
+    if (queued && same(payload, queued.payload)) {
+      saveUserLocal(uid);
+      return;
+    }
     if (baseSnapshot && same(payload, baseSnapshot)) {
       if (queued) clearPending(uid);
       saveUserLocal(uid);
@@ -946,6 +974,9 @@
     }
     resetRetryState(uid);
     storePending(uid, payload);
+    // Keep the per-user local snapshot in lockstep with the durable outbox.
+    // On next launch this cache must not silently revert a just-saved entry.
+    saveUserLocal(uid);
     if (!syncPrefs.autoSync) {
       setStatus('queued', text('autoSyncDisabled'));
       return;
