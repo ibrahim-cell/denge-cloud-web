@@ -143,7 +143,7 @@ window.__dengeCloudBridge={
   next.recurring=Array.isArray(next.recurring)?next.recurring:[];
   next.reminders=Array.isArray(next.reminders)?next.reminders:[];
   next.netWorthHistory=Array.isArray(next.netWorthHistory)?next.netWorthHistory:[];
-  next.notifications=mergeNotificationHistory(next.notifications,data&&data.notifications);
+  next.notifications=opts.authoritativeRestore===true?(Array.isArray(next.notifications)?next.notifications:[]):mergeNotificationHistory(next.notifications,data&&data.notifications);
   
   next.accounts=Array.isArray(next.accounts)?next.accounts:cloneDengeData(initial.accounts);
   next.categories=next.categories||cloneDengeData(initial.categories);
@@ -798,20 +798,29 @@ function sanitizeDengeData(src){
    if(!accounts.some(x=>x.name===name))accounts.push(Object.assign({},a,{id:a.id||Date.now()+Math.random(),name,type:accountTypeOf(a),openingBalance:Number(a.openingBalance)||0,balance:0,showInNetBalance:a.showInNetBalance===undefined?!isYsCourierAccount({name}):a.showInNetBalance!==false}));
  });
  ['Nakit','Banka','Kredi Kartı'].forEach((name,i)=>{if(!accounts.some(a=>a.name===name))accounts.splice(i,0,{id:i+1,name,openingBalance:0,balance:0,showInNetBalance:true});});
- return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[]};
+ return {widgetNote:String(src.widgetNote||'').slice(0,100),transactions:tx,accounts,categories:{income:Array.isArray(src.categories?.income)?src.categories.income:(sourceIsFix?['Maaş','Ek Gelir','Yatırım','Freelance','Diğer']:[]),expense:Array.isArray(src.categories?.expense)?src.categories.expense:(sourceIsFix?['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']:[])},budgets:src.budgets||{},settings:Object.assign(baseSettings,src.settings||{}),debts:Array.isArray(src.debts)?src.debts:[],goals:Array.isArray(src.goals)?src.goals:[],recurring:Array.isArray(src.recurring)?src.recurring:[],reminders:Array.isArray(src.reminders)?src.reminders:[],netWorthHistory:Array.isArray(src.netWorthHistory)?src.netWorthHistory:[],expectedIncomes:Array.isArray(src.expectedIncomes)?src.expectedIncomes:[],creditPlans:Array.isArray(src.creditPlans)?src.creditPlans:[],notifications:Array.isArray(src.notifications)?src.notifications:[],categoryIcons:src.categoryIcons&&typeof src.categoryIcons==='object'?src.categoryIcons:{},_denge_deleted:src._denge_deleted&&typeof src._denge_deleted==='object'?src._denge_deleted:{}};
 }
-function __applyImportedBackup(raw){try{
+async function __applyImportedBackup(raw){const previous=cloneDengeData(data);try{
  const check=validateBackupPayload(raw);
  if(!check.ok)throw new Error(check.error||'Geçersiz yedek');
- data=sanitizeDengeData(check.payload);
+ const restored=sanitizeDengeData(check.payload);
  try{
-  const report=analyzeRestoreIntegrity(data);
-  if(!report.ok&&report.issues&&report.issues.length){
-   console.warn('Yedek ilişki uyarıları:',report.issues);
-  }
+  const report=analyzeRestoreIntegrity(restored);
+  if(!report.ok&&report.issues&&report.issues.length)console.warn('Yedek ilişki uyarıları:',report.issues);
  }catch(err){console.warn('Yedek ilişki analizi atlandı',err)}
- save();applyTheme();showAlertCard('Yedek yüklendi. Gelir, gider, transfer ve borç/alacak kayıtları aktarıldı.','Yedek başarıyla yüklendi','success');render();return true;
- }catch(e){showAlertCard((e&&e.message)||'Yedek dosyası geçersiz.','Yedek yüklenemedi','error');return false}}
+ if(!window.DengeCloud||typeof window.DengeCloud.restoreAuthoritative!=='function')throw new Error('Güvenli bulut geri yükleme servisi hazır değil. Veriler değiştirilmedi.');
+ await window.DengeCloud.restoreAuthoritative(restored);
+ data=restored;
+ applyTheme();
+ render();
+ showAlertCard('Yedek Supabase’e kaydedildi ve doğrulandı. Diğer cihazlar yeni veriyi eşitleyecek.','Yedek başarıyla geri yüklendi','success');
+ return true;
+ }catch(e){
+  data=previous;
+  try{localStorage.setItem(KEY,JSON.stringify(data));render()}catch(_){}
+  showAlertCard((e&&e.message)||'Yedek dosyası geri yüklenemedi. Mevcut veriler korundu.','Yedek yüklenemedi','error');
+  return false;
+ }}
 window.__dengeRestoreFromText=__applyImportedBackup;
 function nav(p){
  const requested=p;
