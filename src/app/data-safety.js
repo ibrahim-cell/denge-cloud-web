@@ -513,7 +513,8 @@ export function validateTransactionEdit(before, after, accountNames) {
 export function mergeValue(base, local, remote) {
   if (same(local, remote)) return clone(local);
   if (base !== undefined && same(local, base)) return clone(remote);
-  if (base !== undefined && same(remote, base)) return clone(local);
+  // Do not return the whole local snapshot when remote equals base: the local
+  // array may be stale and omit records. Merge by ID so absent rows survive.
 
   if (Array.isArray(local) || Array.isArray(remote)) {
     const lArr = Array.isArray(local) ? local : [];
