@@ -543,12 +543,16 @@ export function mergeValue(base, local, remote) {
       const merged = [];
       for (const { b, l, r } of byId.values()) {
         if (!l && !r) continue;
+        // Absence from a full snapshot is not proof of deletion: a device
+        // may be stale or have restored an older local cache. Explicit
+        // _denge_deleted tombstones are applied after this merge and are the
+        // only authoritative deletion signal.
         if (!l) {
-          if (!b || !same(r, b)) merged.push(clone(r));
+          if (r) merged.push(clone(r));
           continue;
         }
         if (!r) {
-          if (!b || !same(l, b)) merged.push(clone(l));
+          merged.push(clone(l));
           continue;
         }
         merged.push(mergeValue(b, l, r));
