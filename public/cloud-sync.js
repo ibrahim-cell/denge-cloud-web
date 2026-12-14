@@ -280,7 +280,18 @@
     const b = source && source._denge_deleted && typeof source._denge_deleted === 'object' ? source._denge_deleted : {};
     const combined = {};
     for (const collection of TOMBSTONE_COLLECTIONS) {
-      combined[collection] = Object.assign({}, a[collection] || {}, b[collection] || {});
+      const markers = Object.assign({}, a[collection] || {}, b[collection] || {});
+      // A record present in the authoritative source without a tombstone is a
+      // deliberate recovery/resurrection. Do not let stale device tombstones
+      // erase records restored from a verified backup.
+      const sourceItems = Array.isArray(source && source[collection]) ? source[collection] : [];
+      const sourceDeleted = b[collection] && typeof b[collection] === 'object' ? b[collection] : {};
+      sourceItems.forEach(item => {
+        if (!item || item.id == null) return;
+        const id = String(item.id);
+        if (!Object.prototype.hasOwnProperty.call(sourceDeleted, id)) delete markers[id];
+      });
+      combined[collection] = markers;
     }
     out._denge_deleted = combined;
     return applyDeletionTombstones(out);
