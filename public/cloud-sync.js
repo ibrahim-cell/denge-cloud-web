@@ -880,6 +880,55 @@
     await ensureDailyBackup();
     return getStatus();
   }
+  async function restoreAuthoritative(payload) {
+    if (!session || !session.user) throw new Error(text('loginRequired'));
+    if (!navigator.onLine) throw new Error(text('offlineLogin'));
+    if (!configured) throw new Error(text('notConfigured'));
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+    if (pushPromise) await pushPromise;
+    const uid = session.user.id;
+    const desired = cleanPayload(payload || {});
+    if (!Array.isArray(desired.transactions) || !Array.isArray(desired.accounts)) {
+      throw new Error('Yedek içeriği doğrulanamadı; mevcut veriler korundu.');
+    }
+    setStatus('syncing', 'Yedek Supabase’e yetkili olarak yazılıyor…');
+    clearPending(uid);
+    let saved = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const latest = await fetchRemoteRow();
+      baseRevision = Number(latest && latest.revision || 0);
+      baseSnapshot = latest && latest.payload ? cleanPayload(latest.payload) : {};
+      const result = await rpcSave(desired);
+      if (result && (result.status === 'saved' || result.status === 'inserted')) {
+        const check = await fetchRemoteRow();
+        if (!check || !check.payload || Number(check.revision || 0) <= baseRevision ||
+            !same(cleanPayload(check.payload), desired)) {
+          throw new Error('Yedek sunucuya yazıldı ancak doğrulama eşleşmedi. Otomatik eşitleme beklemeye alındı.');
+        }
+        saveBase(uid, Number(check.revision || 0), desired);
+        suppressLocal = true;
+        try {
+          const bridge = getBridge();
+          if (!bridge || typeof bridge.setData !== 'function') throw new Error('Uygulama veri köprüsü hazır değil.');
+          bridge.setData(clone(desired), { preserveDeviceSettings: true, authoritativeRestore: true });
+        } finally { suppressLocal = false; }
+        clearPending(uid);
+        saveUserLocal(uid);
+        status.lastSyncAt = check.updated_at || new Date().toISOString();
+        resetRetryState(uid);
+        setStatus('synced', 'Yedek buluta kaydedildi ve doğrulandı.');
+        startPolling();
+        saved = true;
+        break;
+      }
+      if (!result || result.status !== 'conflict') {
+        throw new Error(result && result.message ? localizeError(result.message) : text('syncFailed'));
+      }
+    }
+    if (!saved) throw new Error('Bulut verisi eşzamanlı değişti. Yedek uygulanmadı; tekrar deneyin.');
+    return getStatus();
+  }
+
   function localSave(data) {
     if (suppressLocal || !session || !session.user) return;
     const uid = session.user.id;
@@ -945,6 +994,7 @@
     resetPassword,
     signOut,
     syncNow,
+    restoreAuthoritative,
     localSave,
     getStatus,
     getAccessToken: () => session && session.access_token ? session.access_token : '',
