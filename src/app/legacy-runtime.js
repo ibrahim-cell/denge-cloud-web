@@ -627,7 +627,6 @@ function computedAccountBalances(){
   if(/^\d{4}-\d{2}-\d{2}$/.test(txDate)&&txDate>localDateISO())return;
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
-   const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
    // Every transfer moves money out of the source and into the destination.
    // Nakit ↔ YS Cüzdan is a real two-sided account transfer as well.
    applyTransferToBalancesCore(out,t);
