@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.4.14-cloud-recovery';
+const CACHE_NAME = 'denge-static-v1.4.15-reconciliation';
 const VITE_PRECACHE = [];
 const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
