@@ -4438,3 +4438,6 @@ html.keyboard-visible .confirm-card {
 @media(min-width:761px){.recon-panel{display:block!important}.recon-mobile-tabs{display:none!important}}
 @media(max-width:380px){.recon-summary-grid{gap:6px}.recon-metric{padding:9px}.recon-metric>strong{font-size:14px}.recon-metric.balance>strong{font-size:18px}.recon-period-chip,.recon-filter-chips button{padding:0 8px;font-size:9px}.recon-comparison-row{grid-template-columns:minmax(0,1fr) minmax(92px,.9fr);gap:6px}.recon-transaction-row{grid-template-columns:30px minmax(0,1fr) auto;gap:7px}.recon-transaction-icon{width:30px;height:30px}}
 .three-types{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Mutabakat icons: use the app's outlined, theme-aware SVG language */
+.reconciliation-page svg,.recon-modal svg{fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

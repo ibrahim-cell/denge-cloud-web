@@ -2246,6 +2246,14 @@ a.briefcaseBusiness='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="
 a.arrowUpCircle='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17V7m-4 4 4-4 4 4"/></svg>';
 a.historyBell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4M17 3l2-1M19 5l2 0"/></svg>';
 a.scale='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5h13a3 3 0 0 1 3 3V19H7a4 4 0 0 1-4-4V6a3 3 0 0 1 3-3h12"/><path d="M3.5 8H18"/><path d="M16.5 13.5h4.5v3h-4.5a1.5 1.5 0 0 1 0-3Z"/><path d="M8 11.5a3 3 0 0 1 4.8-2.4M12.8 9.1l-.1 2.2-2.1-.1M12.5 16a3 3 0 0 1-4.8 2.4M7.7 18.4l.1-2.2 2.1.1"/></svg>';
+a['shield-check']='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5.5c0 4.4-3 7.7-7 9.5-4-1.8-7-5.1-7-9.5V6l7-3Z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg>';
+a['list-checks']='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 1.5 1.5L8 5M11 6h9M4 12l1.5 1.5L8 11M11 12h9M4 18l1.5 1.5L8 17M11 18h9"/></svg>';
+a['check-circle']='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/></svg>';
+a['arrow-down-left']='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19M5 10v9h9"/></svg>';
+a.sparkles='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15ZM5 3l.6 1.4L7 5l-1.4.6L5 7l-.6-1.4L3 5l1.4-.6L5 3Z"/></svg>';
+a['arrow-left-right']='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4m4 4-4 4M20 16H5l4-4m-4 4 4 4"/></svg>';
+a.inbox='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l2 10v4H2v-4L4 5Z"/><path d="M2 14h5l2 3h6l2-3h5M12 7v6m-3-3 3 3 3-3"/></svg>';
+a['calendar-plus']='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5m-2.5-2.5h5"/></svg>';
 return a[name]||a.info}
 function debtDirectionOf(debt){return debt&&debt.direction==='payable'?'payable':'receivable'}
 function showDebtRecordModal(debtId){
