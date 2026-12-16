@@ -7,7 +7,8 @@ import {
   creditLimitAtDateCore,
   debtAccruedInterestCore,
   debtOutstandingCore,
-  debtPrincipalRemainingCore
+  debtPrincipalRemainingCore,
+  ysCompanyCreditAllocationCore
 } from '../src/app/finance-core.js';
 
 const accountTypeOf = (account) => account.type;
@@ -163,4 +164,27 @@ test('net worth loan liability ignores future interest and subtracts principal e
   assert.equal(remainingPrincipal, 10000);
   assert.equal(totals.liabilities, 10000);
   assert.equal(totals.net, -2000);
+});
+
+
+test('YS firma ek bakiyesi mahsuplaşırken alınan tutarın tamamı Ana Nakit’e eklenir', () => {
+  const result = ysCompanyCreditAllocationCore(-1683.28, 511.72, 1269);
+  assert.equal(result.valid, true);
+  assert.equal(result.ysBalanceAfter, -414.28);
+  assert.equal(result.cashIncome, 1269);
+  assert.equal(result.cashBalanceAfter, 1780.72);
+});
+
+test('YS firma ek bakiyesi pozitif cüzdanda da yalnızca alınan gerçek tutarı Ana Nakit’e ekler', () => {
+  const result = ysCompanyCreditAllocationCore(300, 2000, 500);
+  assert.equal(result.ysBalanceAfter, 800);
+  assert.equal(result.cashIncome, 500);
+  assert.equal(result.cashBalanceAfter, 2500);
+});
+
+test('YS firma ek bakiyesi sıfır veya negatif tutarı kabul etmez', () => {
+  const result = ysCompanyCreditAllocationCore(-100, 250, 0);
+  assert.equal(result.valid, false);
+  assert.equal(result.ysBalanceAfter, -100);
+  assert.equal(result.cashBalanceAfter, 250);
 });
