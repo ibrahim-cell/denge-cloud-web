@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.4.15-reconciliation';
+const CACHE_NAME = 'denge-static-v1.4.16-icons';
 const VITE_PRECACHE = [];
 const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
 self.addEventListener('install', event => {
