@@ -372,7 +372,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
   const {
     asOfDate = null,
     isYsCourierAccount = () => false,
-    isYsCashTransfer = () => false,
     accountTypeOf = (a) => String((a && a.type) || 'cash'),
     today = null
   } = options;
@@ -410,23 +409,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     const type =
       t.type || ((t.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
-      const amount = transferAmountOfCore(t);
-      const accounts = transferAccountsOfCore(t);
-      if (isYsCashTransfer(t)) {
-        const ysAccount = list.find(
-          (a) =>
-            isYsCourierAccount(a) &&
-            [String(accounts.from), String(accounts.to)].includes(String(a.name || ''))
-        );
-        const ysName = String((ysAccount && ysAccount.name) || '');
-        if (accounts.from === ysName && out[ysName] !== undefined) {
-          out[ysName] = roundMoney(out[ysName] - amount);
-        }
-        if (accounts.to === ysName && out[ysName] !== undefined) {
-          out[ysName] = roundMoney(out[ysName] + amount);
-        }
-        return;
-      }
       applyTransferToBalancesCore(out, t);
       return;
     }
