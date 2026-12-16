@@ -172,19 +172,18 @@ test('tarihli bakiye Nakit → YS Cüzdan transferinin iki tarafını da içerir
   assert.equal(walletBalance, -483.28);
 });
 
-test('YS cash reconciliation transfers do not alter physical cash when explicitly excluded', () => {
+test('YS cüzdan transferi iki hesap bakiyesini günceller; ayrı nakit yüklemesi yalnızca net nakit etkisini uygular', () => {
   const cash = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
   const transactions = [
     { date: '2026-01-02', type: 'transfer', transferAmount: 500, fromAccount: 'Nakit', toAccount: 'YS Cüzdan' },
     { date: '2026-01-03', type: 'transfer', transferAmount: 350, fromAccount: 'YS Cüzdan', toAccount: 'Nakit' },
-    { date: '2026-01-04', type: 'ys_wallet', account: 'YS Cüzdan', amount: 900, ysWalletAction: 'cash_top_up', ysCashImpact: 125 }
+    { date: '2026-01-04', type: 'ys_wallet', account: 'YS Cüzdan', amount: 900, ysWalletAction: 'cash_top_up', ysCashAccountName: 'Nakit', ysCashImpact: 125 }
   ];
   const balance = accountBalanceAtDateCore(
     cash, '2026-01-04', transactions, 1000,
-    accountTypeOf, transferAmountOf, transferAccountsOf,
-    (transaction, accountName) => transaction.type === 'transfer' && accountName === 'Nakit'
+    accountTypeOf, transferAmountOf, transferAccountsOf
   );
-  assert.equal(balance, 875);
+  assert.equal(balance, 725);
 });
 
 
