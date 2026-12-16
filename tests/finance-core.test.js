@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountBalanceAtDateCore,
+  computedBalancesCore,
   accountSummaryTotalsCore,
   creditLoanPrincipalAsOfCore,
   creditLimitAtDateCore,
@@ -122,6 +123,54 @@ test('signed YS wallet movements retain their direction without clamping negativ
   assert.equal(balance, -35);
 });
 
+
+test('Nakit → YS Cüzdan transferi iki hesabı da zıt yönde günceller', () => {
+  const accounts = [
+    { name: 'Nakit', type: 'cash', openingBalance: 2000 },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: -1683.28 }
+  ];
+  const transactions = [
+    { id: 'transfer-1', date: '2026-12-16', type: 'transfer', transferAmount: 1200, fromAccount: 'Nakit', toAccount: 'YS Cüzdan' }
+  ];
+  const balances = computedBalancesCore(accounts, transactions, {
+    isYsCourierAccount: (account) => account.name === 'YS Cüzdan',
+    today: '2026-12-16'
+  });
+  assert.equal(balances.Nakit, 800);
+  assert.equal(balances['YS Cüzdan'], -483.28);
+});
+
+test('YS Cüzdan → Nakit transferi iki hesabı da zıt yönde günceller', () => {
+  const accounts = [
+    { name: 'Nakit', type: 'cash', openingBalance: 2000 },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: -1683.28 }
+  ];
+  const transactions = [
+    { id: 'transfer-2', date: '2026-12-16', type: 'transfer', transferAmount: 1200, fromAccount: 'YS Cüzdan', toAccount: 'Nakit' }
+  ];
+  const balances = computedBalancesCore(accounts, transactions, {
+    isYsCourierAccount: (account) => account.name === 'YS Cüzdan',
+    today: '2026-12-16'
+  });
+  assert.equal(balances.Nakit, 3200);
+  assert.equal(balances['YS Cüzdan'], -2883.28);
+});
+
+test('tarihli bakiye Nakit → YS Cüzdan transferinin iki tarafını da içerir', () => {
+  const cash = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
+  const wallet = { name: 'YS Cüzdan', type: 'cash', createdAt: '2026-01-01' };
+  const transactions = [
+    { date: '2026-12-16', type: 'transfer', transferAmount: 1200, fromAccount: 'Nakit', toAccount: 'YS Cüzdan' }
+  ];
+  const cashBalance = accountBalanceAtDateCore(
+    cash, '2026-12-16', transactions, 2000, accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  const walletBalance = accountBalanceAtDateCore(
+    wallet, '2026-12-16', transactions, -1683.28, accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  assert.equal(cashBalance, 800);
+  assert.equal(walletBalance, -483.28);
+});
 
 test('YS cash reconciliation transfers do not alter physical cash when explicitly excluded', () => {
   const cash = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
