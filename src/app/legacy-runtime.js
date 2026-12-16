@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, ysCompanyCreditAllocationCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 
@@ -1341,29 +1341,44 @@ function fuelCardAnalytics(accountName){
 
 function showYsCompanyCreditModal(accountName){
  const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&(!accountName||String(a.name)===String(accountName)));
+ const cashAccount=(data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit');
  if(!ysAccount){showAlertCard('Önce Hesaplar bölümünden YS Cüzdan hesabını oluştur.','YS Cüzdan gerekli','error');return}
- const balanceBefore=Number(computedAccountBalances()[ysAccount.name]||0);
- const html='<div class="settings-modal ys-reconcile-overlay" id="ysCompanyCreditModal"><section class="settings-modal-card ys-reconcile-card" role="dialog" aria-modal="true" aria-labelledby="ysCompanyCreditTitle"><div class="ys-reconcile-head"><span class="ys-reconcile-icon">'+sicon('wallet')+'</span><div><h3 id="ysCompanyCreditTitle">Firma Ek Bakiyesi</h3><p>Firmanın YS hesabına eklediği tutarı kaydet.</p></div><button type="button" class="account-detail-close" id="ysCompanyCreditClose" aria-label="Kapat">×</button></div><div class="ys-reconcile-account"><span>Mevcut YS Cüzdanı</span><b>'+money(balanceBefore)+'</b></div><label for="ysCompanyCreditAmount">Firma tarafından eklenen tutar</label><div class="ys-reconcile-input"><span>₺</span><input id="ysCompanyCreditAmount" inputmode="decimal" placeholder="Örn. 2.045,00" autocomplete="off"></div><div class="ys-reconcile-preview" id="ysCompanyCreditPreview"><div class="ys-reconcile-preview-line"><span>Mevcut YS bakiyesi</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>Firma ek bakiyesi</span><b class="positive">+₺0,00</b></div><div class="ys-reconcile-preview-result"><small>İŞLEM SONRASI YS BAKİYESİ</small><strong>'+money(balanceBefore)+'</strong><span>Ana Nakit değişmez.</span></div></div><label for="ysCompanyCreditDate">İşlem tarihi</label><input id="ysCompanyCreditDate" class="field" type="date" value="'+localDateISO()+'"><label for="ysCompanyCreditNote">Açıklama <small>(isteğe bağlı)</small></label><input id="ysCompanyCreditNote" class="field" maxlength="100" placeholder="Örn. Firma ek ödemesi"><div class="ys-reconcile-footnote">Firma ek bakiyesi yalnızca YS Cüzdanına eklenir. Ana Nakit bakiyesi değişmez.</div><div class="ys-reconcile-actions"><button type="button" class="goal-cancel" id="ysCompanyCreditCancel">Vazgeç</button><button type="button" class="goal-primary" id="ysCompanyCreditSave" disabled>Bakiyeye ekle</button></div></section></div>';
+ if(!cashAccount){showAlertCard('Ana Nakit hesabı bulunamadı. Önce Hesaplar bölümünü kontrol et.','Nakit hesabı gerekli','error');return}
+ const balances=computedAccountBalances(),balanceBefore=Number(balances[ysAccount.name]||0),cashBefore=Number(balances[cashAccount.name]||0);
+ const html='<div class="settings-modal ys-reconcile-overlay" id="ysCompanyCreditModal"><section class="settings-modal-card ys-reconcile-card" role="dialog" aria-modal="true" aria-labelledby="ysCompanyCreditTitle"><div class="ys-reconcile-head"><span class="ys-reconcile-icon">'+sicon('wallet')+'</span><div><h3 id="ysCompanyCreditTitle">Firma Ek Bakiyesi</h3><p>Firmanın eklediği tutar YS ile mahsuplaşır; alınan tutarın tamamı Ana Nakit’e eklenir.</p></div><button type="button" class="account-detail-close" id="ysCompanyCreditClose" aria-label="Kapat">×</button></div><div class="ys-reconcile-account"><span>Mevcut YS Cüzdanı</span><b>'+money(balanceBefore)+'</b></div><label for="ysCompanyCreditAmount">Firma tarafından eklenen tutar</label><div class="ys-reconcile-input"><span>₺</span><input id="ysCompanyCreditAmount" inputmode="decimal" placeholder="Örn. 1.269,00" autocomplete="off"></div><div class="ys-reconcile-preview" id="ysCompanyCreditPreview"></div><label for="ysCompanyCreditDate">İşlem tarihi</label><input id="ysCompanyCreditDate" class="field" type="date" value="'+localDateISO()+'"><label for="ysCompanyCreditNote">Açıklama <small>(isteğe bağlı)</small></label><input id="ysCompanyCreditNote" class="field" maxlength="100" placeholder="Örn. Firma ek ödemesi"><div class="ys-reconcile-footnote">Girilen tutarın tamamı fiziksel olarak alınan nakit kabul edilir: YS Cüzdanı aynı tutarda artar, Ana Nakit’e de tutarın tamamı gelir olarak eklenir. YS bakiyesi eksi kalabilir; mevcut Ana Nakit bakiyesi silinmez veya yeniden yazılmaz.</div><div class="ys-reconcile-actions"><button type="button" class="goal-cancel" id="ysCompanyCreditCancel">Vazgeç</button><button type="button" class="goal-primary" id="ysCompanyCreditSave" disabled>Mahsupla ve nakde ekle</button></div></section></div>';
  const modal=mountAccessibleModal(html),amountInput=modal.querySelector('#ysCompanyCreditAmount'),dateInput=modal.querySelector('#ysCompanyCreditDate'),preview=modal.querySelector('#ysCompanyCreditPreview'),saveButton=modal.querySelector('#ysCompanyCreditSave');
- const updatePreview=()=>{
-  const amount=parseMoneyInput(amountInput.value),valid=Number.isFinite(amount)&&amount>0&&!!dateInput.value,after=valid?Math.round((balanceBefore+amount)*100)/100:balanceBefore;
-  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>Mevcut YS bakiyesi</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>Firma ek bakiyesi</span><b class="positive">+'+(valid?money(amount):money(0))+'</b></div><div class="ys-reconcile-preview-result '+(after<0?'negative':'positive')+'"><small>İŞLEM SONRASI YS BAKİYESİ</small><strong>'+money(after)+'</strong><span>'+(valid?'Firma ek bakiyesi YS Cüzdanına eklenecek. Ana Nakit değişmeyecek.':'Tutarı girerek yeni YS bakiyesini gör.')+'</span></div>';
+ const calculate=()=>{
+  const amount=parseMoneyInput(amountInput.value),allocation=ysCompanyCreditAllocationCore(balanceBefore,cashBefore,amount),valid=allocation.valid&&!!dateInput.value;
+  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>İşlem öncesi YS Cüzdanı</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>Firma eklemesi / YS mahsuplaşması</span><b class="positive">+'+money(valid?allocation.amount:0)+'</b></div><div class="ys-reconcile-preview-result '+(allocation.ysBalanceAfter<0?'negative':'positive')+'"><small>MAHSUPLAŞMA SONRASI YS BAKİYESİ</small><strong>'+money(allocation.ysBalanceAfter)+'</strong></div><div class="ys-reconcile-preview-line"><span>Mevcut Ana Nakit</span><b>'+money(cashBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>Ana Nakit’e eklenecek tutar</span><b class="positive">+'+money(valid?allocation.cashIncome:0)+'</b></div><div class="ys-reconcile-preview-result positive"><small>İŞLEM SONRASI ANA NAKİT</small><strong>'+money(valid?allocation.cashBalanceAfter:cashBefore)+'</strong><span>Mevcut nakit korunur; yalnızca yeni alınan tutar eklenir.</span></div>';
   saveButton.disabled=!valid;
+  return {...allocation,valid};
  };
- [amountInput,dateInput].forEach(input=>{input.addEventListener('input',updatePreview);input.addEventListener('change',updatePreview)});
+ [amountInput,dateInput].forEach(input=>{input.addEventListener('input',calculate);input.addEventListener('change',calculate)});
  const close=()=>modal.remove();
  modal.querySelector('#ysCompanyCreditClose').onclick=close;modal.querySelector('#ysCompanyCreditCancel').onclick=close;
  saveButton.onclick=()=>{
-  const amount=parseMoneyInput(amountInput.value),date=dateInput.value;
-  if(!Number.isFinite(amount)||amount<=0||!date){showAlertCard('Geçerli bir firma ek bakiyesi ve işlem tarihi gir.','Tutar kontrol edilmeli','error');return}
-  const after=Math.round((balanceBefore+amount)*100)/100,cashImpact=0,reconciliationId='yscompany-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),note=modal.querySelector('#ysCompanyCreditNote').value.trim();
-  data.transactions.unshift({id:'ys-wallet-'+reconciliationId,type:'ys_wallet',name:'Firma Ek Bakiyesi',category:'Firma Ek Geliri',amount:Math.round(amount*100)/100,date,time,account:String(ysAccount.name),ysWalletAction:'company_credit',ysBalanceBefore:balanceBefore,ysBalanceAfter:after,ysCashImpact:cashImpact,reconciliationId,ysReconciliationId:reconciliationId,note,createdAt:new Date().toISOString()});
-  save();close();nav('mutabakat');toast(money(amount)+' firma ek bakiyesi YS Cüzdanına eklendi.'+' Ana Nakit değişmedi.');
+  const result=calculate(),date=dateInput.value;
+  if(!result.valid||!date){showAlertCard('Geçerli ve sıfırdan büyük bir firma ek bakiyesi gir.','Tutar kontrol edilmeli','error');return}
+  const reconciliationId='yscompany-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),note=modal.querySelector('#ysCompanyCreditNote').value.trim(),createdAt=new Date().toISOString();
+  data.transactions.unshift({
+   id:'ys-wallet-'+reconciliationId,type:'ys_wallet',name:'Firma Ek Bakiyesi',category:'Firma Ek Geliri',
+   amount:result.amount,date,time,account:String(ysAccount.name),ysWalletAction:'company_credit',
+   ysBalanceBefore:balanceBefore,ysBalanceAfter:result.ysBalanceAfter,ysCashImpact:result.cashIncome,
+   ysCashAccountName:String(cashAccount.name),ysCashTransferAuto:true,
+   reconciliationId,ysReconciliationId:reconciliationId,note,createdAt
+  });
+  data.transactions.unshift({
+   id:'ys-company-cash-'+reconciliationId,type:'income',name:'Firma Ek Bakiyesi · Ana Nakit',
+   category:'Ek Gelir',amount:result.cashIncome,date,time,account:String(cashAccount.name),
+   ysCompanyCashIncome:true,ysReconciliationId:reconciliationId,note:note||'Firma tarafından alınan tutarın tamamı Ana Nakit’e aktarıldı.',
+   createdAt
+  });
+  save();close();nav('mutabakat');
+  toast('YS Cüzdanı '+money(balanceBefore)+' → '+money(result.ysBalanceAfter)+'. Ana Nakit’e '+money(result.cashIncome)+' eklendi.');
  };
  modal.onclick=e=>{if(e.target===modal)close()};
- updatePreview();
+ calculate();
 }
-
 
 function showYsCashTopUpModal(accountName){
  const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&(!accountName||String(a.name)===String(accountName)));
