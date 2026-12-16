@@ -4441,3 +4441,29 @@ html.keyboard-visible .confirm-card {
 
 /* Mutabakat icons: use the app's outlined, theme-aware SVG language */
 .reconciliation-page svg,.recon-modal svg{fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Mutabakat action entry cards */
+.recon-entry-section{margin:0 0 12px;padding:12px;border:1px solid var(--border,#e5e7ef);border-radius:17px;background:var(--surface,#fff)}
+.recon-entry-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.recon-entry-button{min-width:0;min-height:82px;padding:10px;border:1px solid var(--border,#e5e7ef);border-radius:13px;background:var(--surface-soft,#f7f8fb);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left}
+.recon-entry-button>span{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;background:rgba(20,177,181,.12);color:#17aab0}
+.recon-entry-button svg{width:15px;height:15px}
+.recon-entry-button b{font-size:10px;font-weight:800;color:var(--text,#202a3a)}
+.recon-entry-button small{font-size:9px;line-height:1.3;color:var(--muted,#7b8293)}
+.recon-entry-button.deposit>span{background:rgba(32,183,124,.12);color:#20a875}
+.recon-entry-button.collection>span{background:rgba(226,104,117,.12);color:#df6875}
+.recon-entry-button.company>span{background:rgba(72,169,230,.12);color:#399bd7}
+.recon-entry-button.topup>span{background:rgba(20,177,181,.12);color:#159fa7}
+.recon-weekly-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:10px 11px;border:1px dashed rgba(57,155,215,.35);border-radius:12px;background:rgba(57,155,215,.055)}
+.recon-weekly-entry>div{display:grid;gap:3px;min-width:0}
+.recon-weekly-entry b{font-size:10px;font-weight:800}
+.recon-weekly-entry small{font-size:9px;line-height:1.4;color:var(--muted,#7b8293)}
+.recon-weekly-entry button{flex:none;min-height:34px;padding:0 11px;border-radius:9px;background:rgba(57,155,215,.13);color:#3196d4;font-size:9px;font-weight:800}
+.recon-transaction-icon.firma_ek_bakiyesi{background:#eaf5fc;color:#399bd7}
+.recon-transaction-icon.nakit_yukleme,.recon-transaction-icon.transfer{background:#f0efff;color:#7971d9}
+.dark .recon-entry-section{background:#181c27;border-color:#2b3342}
+.dark .recon-entry-button{background:#202735;border-color:#344052}
+.dark .recon-entry-button b{color:#e8edf5}
+.dark .recon-weekly-entry{background:rgba(57,155,215,.08);border-color:rgba(57,155,215,.3)}
+@media(max-width:760px){.recon-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recon-weekly-entry{align-items:flex-start;flex-direction:column}.recon-weekly-entry button{width:100%}}

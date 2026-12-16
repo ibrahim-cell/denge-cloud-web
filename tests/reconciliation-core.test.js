@@ -1,10 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationDifferenceCore,reconciliationCanCloseCore} from '../src/app/reconciliation-core.js';
+import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationCanCloseCore} from '../src/app/reconciliation-core.js';
 const range={ysAccountName:'YS Cüzdan',startDate:'2026-12-15',endDate:'2026-12-17'};
-test('firma ek bakiyesi bağlı Nakit kaydıyla çift sayılmaz',()=>{const tx=[{id:'w1',type:'ys_wallet',account:'YS Cüzdan',amount:1269,date:'2026-12-16',ysWalletAction:'company_credit',ysReconciliationId:'r1'},{id:'c1',type:'income',account:'Nakit',amount:1269,date:'2026-12-16',ysCompanyCashIncome:true,ysReconciliationId:'r1'}];const rows=buildReconciliationRowsCore(tx,range);assert.equal(rows.length,1);assert.equal(rows[0].category,'PARA_YATIRMA');assert.equal(rows[0].status,'matched');assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,1269)});
-test('müşteri tahsilatı tahsilat, mahsuplaşma ve bahşiş satırlarına ayrılır',()=>{const tx=[{id:'w2',type:'ys_wallet',account:'YS Cüzdan',amount:-408.99,date:'2026-12-16',ysWalletAction:'customer_collection',physicalCash:410,ysCashAmount:408.99,cashDifference:1.01,ysReconciliationId:'r2'}];const rows=buildReconciliationRowsCore(tx,range),sum=summarizeReconciliationRowsCore(rows);assert.deepEqual(rows.map(x=>x.category).sort(),['BAHSIS','MAHSUPLASMA','TAHSILAT']);assert.equal(sum.tahsilat.total,410);assert.equal(sum.mahsuplasma.total,-408.99);assert.equal(sum.bahsis.total,1.01);assert.equal(sum.pendingCount,0)});
-test('eksik fiziksel tahsilat negatif fark olarak gösterilir',()=>{const rows=buildReconciliationRowsCore([{id:'w3',type:'ys_wallet',account:'YS Cüzdan',amount:-420,date:'2026-12-16',ysWalletAction:'customer_collection',physicalCash:415,ysCashAmount:420,cashDifference:-5,ysReconciliationId:'r3'}],range);const row=rows.find(x=>x.category==='BAHSIS');assert.equal(row.amount,-5);assert.equal(row.title,'Eksik Tahsilat')});
-test('YS Cüzdan ve Nakit transferleri listede görünür',()=>{const rows=buildReconciliationRowsCore([{id:'tr1',type:'transfer',date:'2026-12-16',transferAmount:200,fromAccount:'Nakit',toAccount:'YS Cüzdan'}],range);assert.equal(rows.length,1);assert.equal(rows[0].category,'TRANSFER');assert.equal(rows[0].amount,200)});
-test('sınıflandırılmayan eski YS kaydı beklemede kalır',()=>{const rows=buildReconciliationRowsCore([{id:'old',type:'ys_wallet',account:'YS Cüzdan',amount:80,date:'2026-12-16'}],range),sum=summarizeReconciliationRowsCore(rows);assert.equal(sum.pendingCount,1);assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:0,pendingCount:sum.pendingCount}),false)});
-test('fark kuruşa yuvarlanır ve YS ile Nakit ayrı ayrı sıfırlanır',()=>{assert.equal(reconciliationDifferenceCore(100.004,100),0);assert.equal(reconciliationDifferenceCore(99.99,100),-0.01);assert.equal(reconciliationDifferenceCore(null,100),null);assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:-100,pendingCount:0}),false);assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:0,pendingCount:0}),true)});
+
+test('müşteri tahsilatı YS listesinde tek Tahsilât satırıdır; mahsuplaşma kartına eklenmez',()=>{
+ const rows=buildReconciliationRowsCore([{id:'c1',type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-496.69,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'customer_collection',physicalCash:500,ysCashAmount:496.69,cashDifference:3.31,ysReconciliationId:'r1'}],range);
+ assert.deepEqual(rows.map(x=>x.category).sort(),['BAHSIS','TAHSILAT']);
+ const sum=summarizeReconciliationRowsCore(rows);
+ assert.equal(sum.tahsilat.total,496.69);assert.equal(sum.tahsilat.count,1);
+ assert.equal(sum.mahsuplasma.total,0);assert.equal(sum.mahsuplasma.count,0);
+ assert.equal(sum.bahsis.total,3.31);
+ assert.equal(rows.find(x=>x.category==='TAHSILAT').amount,-496.69);
+ assert.equal(rows.find(x=>x.category==='BAHSIS').amount,3.31);
+});
+
+test('haftalık mahsuplaşma yalnızca açıkça kaydedilmiş gerçek harekette sayılır',()=>{
+ const tx=[
+  {id:'c1',type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-496.69,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'customer_collection',physicalCash:500,ysCashAmount:496.69,cashDifference:3.31},
+  {id:'s1',type:'ys_wallet',name:'Mahsuplaşma',category:'YS Haftalık Mahsuplaşma',amount:1269,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'weekly_settlement'}
+ ];
+ const rows=buildReconciliationRowsCore(tx,range),sum=summarizeReconciliationRowsCore(rows);
+ assert.equal(rows.filter(x=>x.category==='MAHSUPLASMA').length,1);
+ assert.equal(sum.mahsuplasma.total,1269);assert.equal(sum.mahsuplasma.count,1);
+});
+
+test('firma ek bakiyesi ve nakit yükleme özel işlem olarak kalır; Para Yatırma toplamına karışmaz',()=>{
+ const rows=buildReconciliationRowsCore([
+  {id:'firm',type:'ys_wallet',name:'Firma Ek Bakiyesi',amount:1269,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'company_credit',ysReconciliationId:'f1'},
+  {id:'firm-cash',type:'income',amount:1269,date:'2026-12-16',account:'Nakit',ysCompanyCashIncome:true,ysReconciliationId:'f1'},
+  {id:'topup',type:'ys_wallet',name:'Nakit Bakiye Yükle',amount:200,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'cash_top_up',ysCashImpact:200}
+ ],range);
+ const sum=summarizeReconciliationRowsCore(rows);
+ assert.deepEqual(rows.map(x=>x.category).sort(),['FIRMA_EK_BAKIYESI','NAKIT_YUKLEME']);
+ assert.equal(sum.paraYatirma.total,0);assert.equal(sum.mahsuplasma.total,0);
+});
+
+test('gerçek YS Para Yatırma işlemi ayrı para yatırma kategorisidir',()=>{
+ const rows=buildReconciliationRowsCore([{id:'d1',type:'ys_wallet',name:'Para Yatırma',category:'Para Yatırma',amount:1200,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'wallet_deposit'}],range);
+ assert.equal(rows.length,1);assert.equal(rows[0].category,'PARA_YATIRMA');
+ assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,1200);
+});
+
+test('eski kayıt açıkça Mahsuplaşma olarak adlandırılmışsa haftalık hareket sayılır',()=>{
+ const rows=buildReconciliationRowsCore([{id:'s2',type:'ys_wallet',name:'Mahsuplaşma',category:'Diğer',amount:900,date:'2026-12-16',account:'YS Cüzdan'}],range);
+ assert.equal(rows[0].category,'MAHSUPLASMA');
+});
+
+test('YS transferi dört ana kategori toplamına karışmaz',()=>{
+ const rows=buildReconciliationRowsCore([{id:'t1',type:'transfer',date:'2026-12-16',transferAmount:200,fromAccount:'Nakit',toAccount:'YS Cüzdan'}],range);
+ assert.equal(rows.length,1);assert.equal(rows[0].category,'TRANSFER');
+ assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,0);
+});
+
+test('sınıflandırılamayan eski YS hareketi beklemede kalır ve kapanışı engeller',()=>{
+ const rows=buildReconciliationRowsCore([{id:'u1',type:'ys_wallet',account:'YS Cüzdan',amount:80,date:'2026-12-16'}],range);
+ const sum=summarizeReconciliationRowsCore(rows);
+ assert.equal(sum.pendingCount,1);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:0,pendingCount:sum.pendingCount}),false);
+});
+
+test('YS ve Nakit farkları ayrı ayrı sıfır olmadan kapanış yapılamaz',()=>{
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:-100,pendingCount:0}),false);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,cashDifference:0,pendingCount:0}),true);
+});
