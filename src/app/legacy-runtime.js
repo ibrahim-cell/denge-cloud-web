@@ -616,6 +616,19 @@ function accountReferenceIssuesMarkup(issues,accountCount){
  const transferBlocked=issues.some(issue=>issue.isTransfer)&&accountCount<2;
  return '<section class="account-issues card"><div class="account-issues-head"><div><b>Hesap bağlantısı bekleyen işlemler</b><span>'+issues.length+' işlem bakiyelere dahil değil</span></div><span class="account-issues-count">'+issues.length+'</span></div><p>Bu işlemlerin hesabı boş veya artık kayıtlı değil. Doğru hesabı eşleştirene kadar toplam bakiyelerde görünmezler; hiçbir işlem otomatik olarak başka hesaba aktarılmaz.</p><div class="account-issues-list">'+rows+'</div>'+(transferBlocked?'<small>Transferleri eşleştirmek için en az iki hesap bulunmalı.</small>':'')+'</section>';
 }
+// Used only to group/show transfers related to YS reconciliation. This classification
+// must never suppress either side of the financial balance movement.
+function isYsCashTransferAccounts(from,to){
+ const cashAccount=(data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit');
+ const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&[String(from),String(to)].includes(String(a.name||'')));
+ if(!cashAccount||!ysAccount)return false;
+ const cashName=String(cashAccount.name),ysName=String(ysAccount.name);
+ return (String(from)===cashName&&String(to)===ysName)||(String(from)===ysName&&String(to)===cashName);
+}
+function isYsCashTransfer(transaction){
+ const accounts=transferAccountsOf(transaction||{});
+ return isYsCashTransferAccounts(accounts.from,accounts.to);
+}
 function computedAccountBalances(){
  const out={};
  (data.accounts||[]).forEach(a=>{const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);let opening=Number(a.openingBalance!==undefined?a.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(a.balance||0)))||0;
