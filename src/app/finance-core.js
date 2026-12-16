@@ -14,6 +14,27 @@ export function roundMoney(value) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * A company wallet top-up is two sides of one real cash event:
+ * the full received amount improves the YS wallet and is added to physical cash.
+ * The YS wallet may remain negative; that does not reduce the physical cash received.
+ */
+export function ysCompanyCreditAllocationCore(ysBalanceBefore, cashBalanceBefore, firmAmount) {
+  const amount = roundMoney(firmAmount);
+  const ysBefore = roundMoney(ysBalanceBefore);
+  const cashBefore = roundMoney(cashBalanceBefore);
+  if (!(amount > 0)) {
+    return { valid: false, amount, ysBalanceAfter: ysBefore, cashIncome: 0, cashBalanceAfter: cashBefore };
+  }
+  return {
+    valid: true,
+    amount,
+    ysBalanceAfter: roundMoney(ysBefore + amount),
+    cashIncome: amount,
+    cashBalanceAfter: roundMoney(cashBefore + amount)
+  };
+}
+
 /** Parse money-like input to kuruş-safe number (TR format tolerant). */
 export function parseMoneyCore(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
