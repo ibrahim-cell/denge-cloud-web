@@ -616,17 +616,6 @@ function accountReferenceIssuesMarkup(issues,accountCount){
  const transferBlocked=issues.some(issue=>issue.isTransfer)&&accountCount<2;
  return '<section class="account-issues card"><div class="account-issues-head"><div><b>Hesap bağlantısı bekleyen işlemler</b><span>'+issues.length+' işlem bakiyelere dahil değil</span></div><span class="account-issues-count">'+issues.length+'</span></div><p>Bu işlemlerin hesabı boş veya artık kayıtlı değil. Doğru hesabı eşleştirene kadar toplam bakiyelerde görünmezler; hiçbir işlem otomatik olarak başka hesaba aktarılmaz.</p><div class="account-issues-list">'+rows+'</div>'+(transferBlocked?'<small>Transferleri eşleştirmek için en az iki hesap bulunmalı.</small>':'')+'</section>';
 }
-function isYsCashTransferAccounts(from,to){
- const cashAccount=(data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit');
- const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&[String(from),String(to)].includes(String(a.name||'')));
- if(!cashAccount||!ysAccount)return false;
- const cashName=String(cashAccount.name),ysName=String(ysAccount.name);
- return (String(from)===cashName&&String(to)===ysName)||(String(from)===ysName&&String(to)===cashName);
-}
-function isYsCashTransfer(transaction){
- const accounts=transferAccountsOf(transaction||{});
- return isYsCashTransferAccounts(accounts.from,accounts.to);
-}
 function computedAccountBalances(){
  const out={};
  (data.accounts||[]).forEach(a=>{const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);let opening=Number(a.openingBalance!==undefined?a.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(a.balance||0)))||0;
@@ -639,15 +628,9 @@ function computedAccountBalances(){
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
    const amount=transferAmountOf(t),accounts=transferAccountsOf(t);
-   if(isYsCashTransfer(t)){
-    const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&[String(accounts.from),String(accounts.to)].includes(String(a.name||'')));
-    const ysName=String(ysAccount&&ysAccount.name||'');
-    if(accounts.from===ysName&&out[ysName]!==undefined)out[ysName]-=amount;
-    if(accounts.to===ysName&&out[ysName]!==undefined)out[ysName]+=amount;
-    return;
-   }
-   if(accounts.from&&out[accounts.from]!==undefined)out[accounts.from]-=amount;
-   if(accounts.to&&out[accounts.to]!==undefined)out[accounts.to]+=amount;
+   // Every transfer moves money out of the source and into the destination.
+   // Nakit ↔ YS Cüzdan is a real two-sided account transfer as well.
+   applyTransferToBalancesCore(out,t);
    return;
   }
   const account=String(t.account||'');
@@ -684,8 +667,7 @@ function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,da
 function accountBalanceAtDate(account,date){
  return accountBalanceAtDateCore(
   account,date,data.transactions,accountOpeningBalanceOf(account),
-  accountTypeOf,transferAmountOf,transferAccountsOf,
-  (transaction,accountName)=>isYsCashTransfer(transaction)&&String(accountName)===(data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit')?.name
+  accountTypeOf,transferAmountOf,transferAccountsOf
  );
 }
 function accountBalanceSummaryAsOf(date){
