@@ -575,8 +575,25 @@ export function visibleTransactionHistoryCore(transactions) {
       .filter((item) => item && item.creditCardDebtPayment === true && item.id != null)
       .map((item) => String(item.id))
   );
+  const seenPaymentGroups = new Set();
   return list.filter((item) => {
-    if (!item || item.creditCardDebtPaymentReversal !== true) return true;
-    return !paymentIds.has(String(item.reversesCreditCardPaymentTransactionId || ''));
+    if (!item) return false;
+    if (item.creditCardDebtPaymentReversal === true) {
+      return !paymentIds.has(String(item.reversesCreditCardPaymentTransactionId || ''));
+    }
+    if (item.creditCardDebtPayment === true) {
+      const batchId = String(item.creditCardPaymentBatchId || '');
+      const legacyKey = [
+        String(item.date || ''),
+        String(item.time || ''),
+        String(item.name || ''),
+        String(item.fromAccount || item.sourceAccount || ''),
+        String(item.toAccount || item.targetAccount || item.account || '')
+      ].join('|');
+      const key = batchId ? 'batch:' + batchId : 'legacy:' + legacyKey;
+      if (seenPaymentGroups.has(key)) return false;
+      seenPaymentGroups.add(key);
+    }
+    return true;
   });
 }
