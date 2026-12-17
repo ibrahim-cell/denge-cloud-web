@@ -753,6 +753,27 @@ button{ -webkit-tap-highlight-color:transparent }
 }
 
 
+
+/* Compact category analytics: separate donut + ranked horizontal bars. */
+.analysis-page .report-category-list{padding:12px!important;overflow:hidden!important}
+.analysis-page .category-chart-layout{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-width:0}
+.analysis-page .category-chart-donut-wrap{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+.analysis-page .category-chart-donut{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;position:relative;box-shadow:0 0 0 1px rgba(173,197,225,.15),0 7px 18px rgba(0,0,0,.18)}
+.analysis-page .category-chart-donut:before{content:"";position:absolute;inset:13px;border-radius:50%;background:#14263B;border:1px solid rgba(160,188,222,.16)}
+.analysis-page .category-chart-donut>span{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px}
+.analysis-page .category-chart-donut b{font-size:19px;line-height:1.1;color:#F0F5FF}
+.analysis-page .category-chart-donut small,.analysis-page .category-chart-total{font-size:10px;color:#AFC0D4}
+.analysis-page .category-chart-total{font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.analysis-page .category-chart-bars{display:flex;flex-direction:column;gap:9px;min-width:0}
+.analysis-page .category-chart-bar{display:grid;grid-template-columns:7px minmax(54px,.8fr) minmax(36px,1fr) auto;align-items:center;gap:6px;width:100%;min-width:0;padding:0;border:0;background:transparent;color:#DCE7F5;text-align:left}
+.analysis-page .category-chart-bar:disabled{opacity:.85}
+.analysis-page .category-chart-bar>i{width:7px;height:7px;border-radius:50%}
+.analysis-page .category-chart-name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.analysis-page .category-chart-track{height:5px;border-radius:20px;background:#26384E;overflow:hidden}
+.analysis-page .category-chart-track b{display:block;height:100%;border-radius:20px}
+.analysis-page .category-chart-bar strong{font-size:10px;color:#F0F5FF;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:390px){.analysis-page .report-category-list{padding:10px!important}.analysis-page .category-chart-layout{grid-template-columns:88px minmax(0,1fr);gap:10px}.analysis-page .category-chart-donut{width:82px;height:82px}.analysis-page .category-chart-donut:before{inset:11px}.analysis-page .category-chart-name{font-size:10px}.analysis-page .category-chart-bar{grid-template-columns:6px minmax(46px,.8fr) minmax(24px,1fr) auto;gap:5px}.analysis-page .category-chart-bar strong{font-size:9px}}
+
 /* Deep Data / Aurora Analytics: analytics-only visual language.
    Shared Swiss + Nordic typography, radii and card structure remain intact. */
 .analysis-page{
