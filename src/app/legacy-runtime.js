@@ -1374,27 +1374,6 @@ function showYsCompanyCreditModal(accountName){
  };
  modal.onclick=e=>{if(e.target===modal)close()};calculate();
 }
-function showYsCashTopUpModal(accountName){
- const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&(!accountName||String(a.name)===String(accountName)));
- if(!ysAccount){showAlertCard('Önce YS Cüzdan hesabını oluştur.','YS Cüzdan gerekli','error');return}
- const balanceBefore=Number(computedAccountBalances()[ysAccount.name]||0);
- const html='<div class="settings-modal ys-reconcile-overlay" id="ysCashTopUpModal"><section class="settings-modal-card ys-reconcile-card" role="dialog" aria-modal="true" aria-labelledby="ysCashTopUpTitle"><div class="ys-reconcile-head"><span class="ys-reconcile-icon">'+sicon('wallet')+'</span><div><h3 id="ysCashTopUpTitle">YS Cüzdanına Bakiye Ekle</h3><p>Bu kayıt yalnızca YS Cüzdanını artırır. Ana Nakit kesinlikle etkilenmez.</p></div><button type="button" class="account-detail-close" id="ysCashTopUpClose" aria-label="Kapat">×</button></div><div class="ys-reconcile-account"><span>Mevcut YS Cüzdanı</span><b>'+money(balanceBefore)+'</b></div><label for="ysCashTopUpAmount">YS Cüzdanına eklenecek tutar</label><div class="ys-reconcile-input"><span>₺</span><input id="ysCashTopUpAmount" inputmode="decimal" placeholder="Örn. 1.800,00" autocomplete="off"></div><div class="ys-reconcile-preview" id="ysCashTopUpPreview"></div><label for="ysCashTopUpDate">İşlem tarihi</label><input id="ysCashTopUpDate" class="field" type="date" value="'+localDateISO()+'"><label for="ysCashTopUpNote">Açıklama <small>(isteğe bağlı)</small></label><input id="ysCashTopUpNote" class="field" maxlength="100" placeholder="Örn. YS cüzdan bakiye yüklemesi"><div class="ys-reconcile-footnote">YS Cüzdanı bakiyesi artar. Nakit, Banka ve diğer hesapların bakiyesi değişmez.</div><div class="ys-reconcile-actions"><button type="button" class="goal-cancel" id="ysCashTopUpCancel">Vazgeç</button><button type="button" class="goal-primary" id="ysCashTopUpSave" disabled>Bakiye yükle</button></div></section></div>';
- const modal=mountAccessibleModal(html),amountInput=modal.querySelector('#ysCashTopUpAmount'),dateInput=modal.querySelector('#ysCashTopUpDate'),preview=modal.querySelector('#ysCashTopUpPreview'),saveButton=modal.querySelector('#ysCashTopUpSave');
- const calculate=()=>{
-  const amount=parseMoneyInput(amountInput.value),valid=Number.isFinite(amount)&&amount>0&&!!dateInput.value,after=valid?roundMoney(balanceBefore+amount):balanceBefore;
-  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>Mevcut YS Cüzdanı</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>Eklenecek tutar</span><b class="positive">+'+money(valid?amount:0)+'</b></div><div class="ys-reconcile-preview-result"><small>İŞLEM SONRASI YS CÜZDANI</small><strong>'+money(after)+'</strong><span>Ana Nakit etkisi: ₺0,00</span></div>';
-  saveButton.disabled=!valid;return{valid,amount,after};
- };
- [amountInput,dateInput].forEach(input=>{input.addEventListener('input',calculate);input.addEventListener('change',calculate)});
- const close=()=>modal.remove();modal.querySelector('#ysCashTopUpClose').onclick=close;modal.querySelector('#ysCashTopUpCancel').onclick=close;
- saveButton.onclick=()=>{
-  const result=calculate();if(!result.valid){showAlertCard('Pozitif bir YS Cüzdan bakiye yükleme tutarı gir.','Tutar kontrol edilmeli','error');return}
-  const date=dateInput.value,id='ys-topup-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),note=modal.querySelector('#ysCashTopUpNote').value.trim();
-  data.transactions.unshift({id:'ys-wallet-'+id,type:'ys_wallet',name:'YS Cüzdanına Bakiye Ekle',category:'YS Bakiye Yükleme',amount:roundMoney(result.amount),date,time,account:String(ysAccount.name),ysWalletAction:'cash_top_up',ysBalanceBefore:balanceBefore,ysBalanceAfter:result.after,ysCashImpact:0,ysCashAccountName:'',reconciliationId:id,ysReconciliationId:id,note,createdAt:new Date().toISOString()});
-  save();close();nav('mutabakat');toast(money(result.amount)+' YS Cüzdanına eklendi. Ana Nakit değişmedi.');
- };
- modal.onclick=e=>{if(e.target===modal)close()};calculate();
-}
 function showYsReconciliationModal(accountName){
  const ysAccount=(data.accounts||[]).find(a=>isYsCourierAccount(a)&&(!accountName||String(a.name)===String(accountName)));
  const cashAccount=(data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit');
@@ -2441,7 +2420,7 @@ function mutabakat(){
  const history=(data.reconciliationPeriods||[]).slice().sort((a,b)=>String(b.closedAt||'').localeCompare(String(a.closedAt||''))).slice(0,3);
  const historyHtml=history.length?'<section class="recon-history"><div class="recon-section-heading"><b>Kapanış Geçmişi</b><small>'+data.reconciliationPeriods.length+' kayıt</small></div>'+history.map(x=>'<div class="recon-history-row"><span><b>'+reconciliationDateLabel(x.startDate)+' – '+reconciliationDateLabel(x.endDate)+'</b><small>'+reconciliationDateLabel(String(x.closedAt||x.endDate).slice(0,10))+'</small></span><strong>'+money(x.calculatedYsBalance)+'</strong><span class="recon-history-badge">Kapalı</span></div>').join('')+'</section>':'';
  const syncText=typeof navigator!=='undefined'&&navigator.onLine?'Çevrimiçi · Kapanış Denge Cloud ile eşitlenir':'Çevrimdışı · Kayıt cihazda saklanır, bağlantı gelince eşitlenir';
- const actionPanel='<section class="recon-entry-section"><div class="recon-section-heading"><b>Günlük işlem kaydı</b><small>Günlük YS hareketlerini buradan ekle</small></div><div class="recon-entry-grid"><button type="button" class="recon-entry-button deposit" id="reconAddDeposit"><span>'+sicon('wallet')+'</span><b>YS Para Yatırma</b><small>YS cüzdanına yatırılan tutar</small></button><button type="button" class="recon-entry-button collection" id="reconAddCollection"><span>'+sicon('bike')+'</span><b>Müşteri Tahsilatı</b><small>Fiziki nakit ve YS düşüşü</small></button><button type="button" class="recon-entry-button company" id="reconAddCompany"><span>'+sicon('wallet')+'</span><b>Firma Ek Bakiyesi</b><small>Firma ödemesini kaydet</small></button><button type="button" class="recon-entry-button topup" id="reconAddTopUp"><span>'+sicon('arrow-left-right')+'</span><b>YS Bakiye Yükle</b><small>Ana Nakit etkilenmez</small></button></div><div class="recon-weekly-entry"><div><b>Haftalık Mahsuplaşma</b><small>Yalnızca Yemeksepeti Cüzdanında gerçekleşen haftalık hareketi gir.</small></div><button type="button" id="reconAddWeeklySettlement">Mahsuplaşma Kaydet</button></div></section>';
+ const actionPanel='<section class="recon-entry-section"><div class="recon-section-heading"><b>Günlük işlem kaydı</b><small>Günlük YS hareketlerini buradan ekle</small></div><div class="recon-entry-grid"><button type="button" class="recon-entry-button deposit" id="reconAddDeposit"><span>'+sicon('wallet')+'</span><b>YS Para Yatırma</b><small>YS cüzdanına yatırılan tutar</small></button><button type="button" class="recon-entry-button collection" id="reconAddCollection"><span>'+sicon('bike')+'</span><b>Müşteri Tahsilatı</b><small>Fiziki nakit ve YS düşüşü</small></button><button type="button" class="recon-entry-button company" id="reconAddCompany"><span>'+sicon('wallet')+'</span><b>Firma Ek Bakiyesi</b><small>Firma ödemesini kaydet</small></button></div><div class="recon-weekly-entry"><div><b>Haftalık Mahsuplaşma</b><small>Yalnızca Yemeksepeti Cüzdanında gerçekleşen haftalık hareketi gir.</small></div><button type="button" id="reconAddWeeklySettlement">Mahsuplaşma Kaydet</button></div></section>';
  return '<div class="reconciliation-page"><div class="header recon-header"><button class="iconbtn" data-nav="home" aria-label="Geri">‹</button><h1>Mutabakat</h1><button type="button" class="recon-new-period" id="reconNewPeriod" aria-label="Yeni dönem başlat">'+sicon('plus')+'</button></div>'+
  '<section class="recon-intro"><div><b>YS Cüzdan kontrolü</b><p>YS uygulamasındaki gerçek cüzdan bakiyesini doğrula.</p></div><span>'+sicon('shield-check')+'</span></section>'+
  actionPanel+
@@ -2513,7 +2492,6 @@ function bindMutabakatControls(){
  const weekly=document.getElementById('reconAddWeeklySettlement');if(weekly)weekly.onclick=()=>showYsWalletManualEntryModal('weekly_settlement');
  const collection=document.getElementById('reconAddCollection');if(collection&&ysAccount)collection.onclick=()=>showYsReconciliationModal(ysAccount.name);
  const company=document.getElementById('reconAddCompany');if(company&&ysAccount)company.onclick=()=>showYsCompanyCreditModal(ysAccount.name);
- const topUp=document.getElementById('reconAddTopUp');if(topUp&&ysAccount)topUp.onclick=()=>showYsCashTopUpModal(ysAccount.name);
 }
 function profile(){
  const catCount=(data.categories?.income?.length||0)+(data.categories?.expense?.length||0);
