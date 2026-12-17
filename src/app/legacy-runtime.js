@@ -3657,7 +3657,7 @@ function creditCardPaymentGroup(tx){
  const batchId=String(tx&&tx.creditCardPaymentBatchId||'');
  if(batchId)return (data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId);
  // Backward compatibility: earlier builds split one payment over several statement rows
- // but did not persist a batch ID. Group only matching same-second transfer fragments.
+ // but did not persist a batch ID. Group only matching same-minute transfer fragments.
  const legacy=(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&!item.creditCardPaymentBatchId&&String(item.date||'')===String(tx.date||'')&&String(item.time||'')===String(tx.time||'')&&String(item.name||'')===String(tx.name||'')&&String(item.fromAccount||'')===String(tx.fromAccount||'')&&String(item.toAccount||'')===String(tx.toAccount||''));
  return legacy.length?legacy:[tx];
 }
