@@ -413,3 +413,141 @@ button{ -webkit-tap-highlight-color:transparent }
   .dark .navitem.active,.dark .navitem.active:nth-child(3){background:transparent!important;color:#55D9C1!important}
   .dark .navitem.active:after{background:#55D9C1}
 }
+
+
+/* Home dashboard refinement based on approved compact reference.
+   Presentation only: no balances, account visibility rules or finance logic changed. */
+.home-balance{
+  padding:18px!important;
+  border-radius:25px!important;
+  background:
+    radial-gradient(ellipse at 88% 12%,rgba(40,190,178,.28),transparent 42%),
+    linear-gradient(132deg,#073F3A 0%,#075F55 54%,#087D70 100%)!important;
+  border:1px solid rgba(91,224,195,.35)!important;
+  box-shadow:0 12px 30px rgba(0,105,89,.20),inset 0 1px 0 rgba(255,255,255,.10)!important;
+  overflow:hidden!important;
+}
+.dark .home-balance{
+  background:
+    radial-gradient(ellipse at 88% 12%,rgba(37,186,170,.26),transparent 42%),
+    linear-gradient(132deg,#073B37 0%,#07574F 55%,#087466 100%)!important;
+  border-color:rgba(76,210,185,.32)!important;
+}
+.home-balance .balance-top{margin-bottom:2px}
+.home-balance .balance-top .muted{font-size:13px!important;color:#B9E8DC!important}
+.home-balance .balance-main{display:flex;align-items:center;gap:9px;min-width:0}
+.home-balance .balance-main strong{
+  display:block;min-width:0;max-width:100%;
+  font-size:clamp(27px,8.4vw,36px)!important;
+  line-height:1.12!important;letter-spacing:-1.2px!important;
+  white-space:nowrap!important;overflow:visible!important;
+  font-variant-numeric:tabular-nums;
+}
+.home-balance .balance-direction{
+  width:38px!important;height:38px!important;min-width:38px!important;
+  border-radius:12px!important;background:rgba(19,210,169,.16)!important;
+  color:#55E4C0!important;border:1px solid rgba(85,228,192,.35)!important;
+}
+.home-balance .balance-eye{
+  margin-left:auto;flex:none;color:#C4F2E7!important;
+  background:rgba(255,255,255,.10)!important;border:1px solid rgba(255,255,255,.16)!important;
+}
+.home-balance-breakdown{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;
+  margin-top:12px!important;padding-top:12px!important;
+  border-top:1px solid rgba(183,241,225,.22)!important;
+}
+.home-balance-item{
+  display:grid!important;
+  grid-template-columns:38px minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:center!important;
+  column-gap:9px!important;row-gap:2px!important;
+  min-width:0!important;min-height:72px!important;
+  padding:9px 10px!important;
+  border:1px solid rgba(179,238,224,.18)!important;
+  border-radius:16px!important;
+  background:rgba(5,34,37,.23)!important;
+  overflow:hidden!important;
+}
+.home-balance-icon{
+  grid-column:1!important;grid-row:1 / span 2!important;
+  display:grid!important;place-items:center!important;
+  width:36px!important;height:36px!important;min-width:36px!important;
+  border-radius:12px!important;background:rgba(33,209,169,.16)!important;
+  color:#69E5C5!important;
+}
+.home-balance-icon svg{width:20px!important;height:20px!important}
+.home-balance-icon.bank{background:rgba(153,131,255,.18)!important;color:#B6A5FF!important}
+.home-balance-icon.credit{background:rgba(255,125,145,.16)!important;color:#FF9BAA!important}
+.home-balance-icon.fuel{background:rgba(40,193,220,.16)!important;color:#69DDED!important}
+.home-balance-label{
+  grid-column:2!important;grid-row:1!important;
+  display:block!important;min-width:0!important;
+  color:#BDE6DB!important;font-size:12px!important;
+  font-weight:650!important;line-height:1.2!important;
+  overflow-wrap:anywhere!important;
+}
+.home-balance-item strong{
+  grid-column:2!important;grid-row:2!important;
+  display:block!important;min-width:0!important;max-width:100%!important;
+  color:#FFFFFF!important;font-size:clamp(14px,4.3vw,21px)!important;
+  font-weight:850!important;line-height:1.12!important;
+  letter-spacing:-.55px!important;
+  white-space:nowrap!important;overflow:visible!important;
+  font-variant-numeric:tabular-nums!important;
+  font-feature-settings:"tnum"!important;
+}
+.home-balance-item strong.home-balance-negative{color:#FFB6BE!important}
+.home-balance-footer{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  min-height:42px!important;margin-top:10px!important;padding:0 12px!important;
+  border-radius:14px!important;
+  border:1px solid rgba(176,238,223,.20)!important;
+  background:rgba(255,255,255,.07)!important;
+  color:#D7F5EB!important;font-size:12px!important;font-weight:700!important;
+}
+.home-balance-footer-arrow{color:#67E3C2!important}
+.expected-income-home{
+  min-height:72px!important;margin-top:12px!important;
+  border-radius:19px!important;padding:11px 13px!important;
+}
+.expected-income-home b{font-size:15px!important}
+.expected-income-home small{font-size:12px!important}
+.home-money-grid{gap:9px!important;margin-top:11px!important}
+.money-card{
+  min-height:66px!important;padding:10px 12px!important;
+  border-radius:17px!important;min-width:0!important;overflow:hidden!important;
+}
+.money-card small{font-size:11px!important}
+.money-card b{
+  display:block!important;max-width:100%!important;
+  font-size:clamp(14px,4.1vw,20px)!important;
+  line-height:1.2!important;letter-spacing:-.35px!important;
+  white-space:nowrap!important;font-variant-numeric:tabular-nums!important;
+}
+.home-actions{gap:9px!important;margin-top:10px!important}
+.home-action{min-height:58px!important;border-radius:17px!important}
+.home-action b{font-size:14px!important}
+.home-head{margin-bottom:13px!important}
+.home-greeting{font-size:22px!important;line-height:1.2!important}
+.home-greeting-subtitle{font-size:13px!important}
+.home-date{font-size:12px!important}
+@media(max-width:380px){
+  .home-balance{padding:14px!important}
+  .home-balance-item{grid-template-columns:32px minmax(0,1fr)!important;column-gap:7px!important;padding:8px!important;min-height:66px!important}
+  .home-balance-icon{width:32px!important;height:32px!important;min-width:32px!important}
+  .home-balance-item strong{font-size:clamp(13px,4vw,17px)!important;letter-spacing:-.6px!important}
+  .home-balance .balance-main strong{font-size:clamp(25px,8vw,32px)!important}
+  .home-balance-breakdown{gap:7px!important}
+}
+@media(min-width:430px){
+  .home-balance-item strong{font-size:21px!important}
+}
+@media(min-width:900px){
+  .home-balance{max-width:900px!important;padding:22px!important}
+  .home-balance-item{min-height:78px!important}
+  .home-balance-item strong{font-size:22px!important}
+}
