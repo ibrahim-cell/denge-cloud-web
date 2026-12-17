@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore } from './reconciliation-core.js';
@@ -867,14 +867,24 @@ function nav(p){
  }
 }
 window.addEventListener('popstate',()=>{const route=window.location.pathname.replace(/^\/+|\/+$/g,'');const nextPage=route==='mutabakat'?'mutabakat':'home';if(page!==nextPage){page=nextPage;render(true)}});
+function creditCardPaymentCancellationState(tx){
+ if(!tx||tx.creditCardDebtPayment!==true)return {group:[],reversals:[],cancelled:false};
+ const group=creditCardPaymentGroup(tx);
+ const reversalByOriginal=new Map((data.transactions||[]).filter(item=>item&&item.creditCardDebtPaymentReversal===true).map(item=>[String(item.reversesCreditCardPaymentTransactionId||''),item]));
+ const reversals=group.map(item=>reversalByOriginal.get(String(item.id))).filter(Boolean);
+ const cancelled=group.length>0&&group.every(item=>!!item.creditCardDebtPaymentCancelled||reversalByOriginal.has(String(item.id)));
+ return {group,reversals,cancelled};
+}
 function txRow(t,del=false){
- const isTransfer=t.type==='transfer',isDebt=t.type==='debt',isYsWallet=t.type==='ys_wallet';
- const cls=isTransfer?'transfer':isDebt?'debt':isYsWallet?'ys-wallet':(t.amount>0?'income':'expense');
+ const isTransfer=t.type==='transfer',isDebt=t.type==='debt',isYsWallet=t.type==='ys_wallet',isCardPayment=t.creditCardDebtPayment===true;
+ const paymentState=isCardPayment?creditCardPaymentCancellationState(t):null;
+ const cancelled=!!(paymentState&&paymentState.cancelled);
+ const cls=(isTransfer?'transfer':isDebt?'debt':isYsWallet?'ys-wallet':(t.amount>0?'income':'expense'))+(cancelled?' credit-card-payment-cancelled':'');
  const icon=isTransfer?'⇄':isDebt?'₺':isYsWallet?'YS':getCategoryIcon(t.category);
  const accounts=isTransfer?transferAccountsOf(t):null;
- const meta=isTransfer?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')):(isDebt?(esc(t.person||'')+' · '+esc(t.debtTypeLabel||'Borç/Alacak')):(isYsWallet?(t.ysWalletAction==='company_credit'?'Haftalık mahsuplaşma':('Fiziksel '+money(t.physicalCash)+' · YS mahsuplaşması '+money(t.ysCashAmount))):(esc(t.category||'')+' · '+esc(t.time||''))));
- const amountLabel=isTransfer?money(transferAmountOf(t)):money(Math.abs(Number(t.amount)||0)),txTitle=isYsWallet&&t.ysWalletAction==='company_credit'?'Haftalık Mahsuplaşma':(t.name||t.category||'Transfer');
- return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(txTitle)+'</b><span>'+meta+'</span></div><strong class="'+cls+'">'+(isTransfer?'':(t.amount>0?'+':'−'))+amountLabel+'</strong></div></div>';
+ const meta=isTransfer?(esc(accounts.from||'—')+' → '+esc(accounts.to||'—')+(cancelled?' · <i class="tx-inline-status cancelled">İptal edildi</i>':'')):(isDebt?(esc(t.person||'')+' · '+esc(t.debtTypeLabel||'Borç/Alacak')):(isYsWallet?(t.ysWalletAction==='company_credit'?'Haftalık mahsuplaşma':('Fiziksel '+money(t.physicalCash)+' · YS mahsuplaşması '+money(t.ysCashAmount))):(esc(t.category||'')+' · '+esc(t.time||''))));
+ const amountLabel=isTransfer?money(transferAmountOf(t)):money(Math.abs(Number(t.amount)||0)),txTitle=isCardPayment?'Kredi Kartı borç ödemesi':isYsWallet&&t.ysWalletAction==='company_credit'?'Haftalık Mahsuplaşma':(t.name||t.category||'Transfer');
+ return '<div class="tx-action"><div class="txrow '+cls+'" data-detail="'+esc(String(t.id))+'"><div class="caticon">'+icon+'</div><div class="txmain"><b>'+esc(txTitle)+'</b><span>'+meta+'</span></div><strong class="'+(cancelled?'cancelled-amount':cls)+'">'+(isTransfer?'':(t.amount>0?'+':'−'))+amountLabel+'</strong></div></div>';
 }
 function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1><span class="header-actions">'+(add?'<button class="round" data-nav="add">＋</button>':'')+'</span></div>'}
 function quickAddFab(){return '<button type="button" class="quick-add-fab" id="quickAddFab" aria-label="Hızlı işlem ekle" title="Hızlı işlem ekle">'+sicon('plus')+'</button>'}
@@ -926,7 +936,7 @@ function home(){
  const net=Number(summary.net||0);
  const visibleBalanceAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&isAccountShownInNetBalance(a));
  const monthKey=currentMonth(),monthTx=data.transactions.filter(t=>String(t.date||'').slice(0,7)===monthKey),income=monthTx.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0).reduce((a,t)=>a+Number(t.amount||0),0),expenseGross=-monthTx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0).reduce((a,t)=>a+Number(t.amount||0),0),expense=Math.max(0,expenseGross-monthTx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0).reduce((a,t)=>a+Number(t.amount||0),0));
- const date=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',year:'numeric'}).format(new Date()),recent=sortTransactionsNewestFirst(data.transactions).filter(t=>t.type!=='ys_wallet').slice(0,4),catIcon=t=>t.category==='Market'?'tag':t.category==='Yemek'?'tag':t.category==='Ulaşım'?'card':t.category==='Maaş'?'wallet':'card';
+ const date=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',year:'numeric'}).format(new Date()),recent=visibleTransactionHistoryCore(sortTransactionsNewestFirst(data.transactions)).filter(t=>t.type!=='ys_wallet').slice(0,4),catIcon=t=>t.category==='Market'?'tag':t.category==='Yemek'?'tag':t.category==='Ulaşım'?'card':t.category==='Maaş'?'wallet':'card';
  const profileName=String(data.settings&&data.settings.profileName||'').trim(),hour=new Date().getHours();
  const greeting=hour>=5&&hour<12?'Günaydın':hour>=12&&hour<18?'İyi günler':hour>=18&&hour<23?'İyi akşamlar':'İyi geceler';
  const greetingEmoji=hour>=5&&hour<12?'☀️':hour>=12&&hour<18?'👋':hour>=18&&hour<23?'🌙':'🌙';
@@ -951,7 +961,7 @@ function transactions(){
  const categoryOptions=[...new Set([...(data.categories?.income||[]),...(data.categories?.expense||[]),...(data.transactions||[]).map(t=>String(t.category||'')).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'tr'));
  const accountOptions=[...new Set((data.accounts||[]).map(a=>String(a.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
  const searchTerm=q?q.toLocaleLowerCase('tr-TR'):'';
- let arr=sortTransactionsNewestFirst(data.transactions).filter(t=>{
+ let arr=visibleTransactionHistoryCore(sortTransactionsNewestFirst(data.transactions)).filter(t=>{
   if(searchTerm&&!Object.values(t||{}).map(v=>String(v??'')).join(' ').toLocaleLowerCase('tr-TR').includes(searchTerm))return false;
   if(filter==='activity'&&(t.type==='transfer'||t.type==='debt'||t.type==='ys_wallet'||Number(t.amount||0)===0))return false;
   if(filter==='income'&&!(t.type!=='transfer'&&t.type!=='debt'&&t.type!=='ys_wallet'&&Number(t.amount||0)>0))return false;
@@ -3662,12 +3672,15 @@ function creditCardPaymentGroup(tx){
  return legacy.length?legacy:[tx];
 }
 function showCreditCardDebtPaymentDetail(tx){
- const group=creditCardPaymentGroup(tx);
+ const state=creditCardPaymentCancellationState(tx),group=state.group;
  const amount=creditRound(group.reduce((sum,item)=>sum+Math.abs(Number(transferAmountOf(item))||0),0));
- const accounts=transferAccountsOf(tx),cancelled=group.every(item=>!!item.creditCardDebtPaymentCancelled);
- const action=cancelled?'<p class="credit-form-hint">Bu ödeme iptal edildi. Ters transfer geçmişte korunuyor; Gider kaydı oluşturulmadı.</p>':'<div class="tx-modal-actions"><button class="tx-delete-btn" id="creditCardDebtCancel" type="button">'+sicon('undo')+' Ödemeyi iptal et</button></div>';
+ const reversedAmount=creditRound(state.reversals.reduce((sum,item)=>sum+Math.abs(Number(transferAmountOf(item))||0),0));
+ const netEffect=creditRound(amount-reversedAmount),accounts=transferAccountsOf(tx),cancelled=state.cancelled;
+ const reverseDates=[...new Set(state.reversals.map(item=>String(item.date||'')).filter(Boolean))];
+ const cancellationBreakdown=state.reversals.length?'<div class="credit-cancelled-breakdown"><div><span>İlk ödeme</span><b>'+money(amount)+'</b></div><div><span>İptal / ters transfer</span><b>'+money(reversedAmount)+'</b></div><div class="net"><span>Net bakiye etkisi</span><b>'+money(netEffect)+'</b></div><small>İptal tarihi: '+esc(reverseDates.join(', ')||'—')+'</small></div>':'';
+ const action=cancelled?'<p class="credit-form-hint">Bu ödeme iptal edildi. Orijinal ödeme ve ters transfer geçmişte birlikte korunuyor; Gider kaydı oluşturulmadı.</p>':'<div class="tx-modal-actions"><button class="tx-delete-btn" id="creditCardDebtCancel" type="button">'+sicon('undo')+' Ödemeyi iptal et</button></div>';
  const modal=document.createElement('div');modal.className='tx-detail-modal';modal.id='creditCardDebtPaymentDetail';
- modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('card')+'</span><div><h3>Kredi kartı borç ödemesi</h3><p>'+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" id="creditCardDebtClose" type="button">×</button></div><div class="tx-detail-amount transfer">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Kredi kartı</small><b>'+esc(accounts.to||tx.account||'—')+'</b></div><div class="tx-detail-cell"><small>İşlem</small><b>Gider değil · Transfer</b></div><div class="tx-detail-cell"><small>Durum</small><b>'+ (cancelled?'İptal edildi':'Ödendi')+'</b></div><div class="tx-detail-cell"><small>Bağlı ekstre satırı</small><b>'+group.filter(item=>item.creditPlanId!=null).length+'</b></div></div>'+action+'</div>';
+ modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('card')+'</span><div><h3>Kredi kartı borç ödemesi</h3><p>'+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" id="creditCardDebtClose" type="button">×</button></div><div class="tx-detail-amount transfer">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Kredi kartı</small><b>'+esc(accounts.to||tx.account||'—')+'</b></div><div class="tx-detail-cell"><small>İşlem</small><b>Gider değil · Transfer</b></div><div class="tx-detail-cell"><small>Durum</small><b>'+ (cancelled?'İptal edildi':'Ödendi')+'</b></div><div class="tx-detail-cell"><small>Bağlı ekstre satırı</small><b>'+group.filter(item=>item.creditPlanId!=null).length+'</b></div></div>'+cancellationBreakdown+action+'</div>';
  document.body.appendChild(modal);
  const close=()=>modal.remove();modal.querySelector('#creditCardDebtClose').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};
  const cancel=modal.querySelector('#creditCardDebtCancel');if(cancel)cancel.onclick=()=>{close();showTransactionDelete(tx.id)};
@@ -4008,6 +4021,8 @@ function showExpenseRefundModal(expenseId){
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function showCreditCardDebtPaymentReversalDetail(tx){
+ const original=findTx(tx.reversesCreditCardPaymentTransactionId);
+ if(original&&original.creditCardDebtPayment){showCreditCardDebtPaymentDetail(original);return}
  const original=findTx(tx.reversesCreditCardPaymentTransactionId),accounts=transferAccountsOf(tx),amount=transferAmountOf(tx);
  const modal=document.createElement('div');modal.className='tx-detail-modal';
  modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('undo')+'</span><div><h3>Kredi kartı ödeme iptali</h3><p>'+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" type="button">×</button></div><div class="tx-detail-amount transfer">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Hedef hesap</small><b>'+esc(accounts.to||'—')+'</b></div><div class="tx-detail-cell"><small>Bağlı ödeme</small><b>'+esc(original&&original.name||'Ödeme hareketi')+'</b></div><div class="tx-detail-cell"><small>Muhasebe etkisi</small><b>Ters transfer · Gider yok</b></div></div><p class="credit-form-hint">Bu hareket, önceki kredi kartı borç ödemesini iptal etmek için oluşturuldu. Geçmiş ve hesap mutabakatı için korunur.</p></div>';
