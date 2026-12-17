@@ -189,6 +189,10 @@
     if (!syncPrefs.autoSync || !uid || !navigator.onLine || !configured) return false;
     const retry = readRetryState(uid);
     autoRetryCount = Number(retry.count) || 0;
+    if (autoRetryCount >= MAX_AUTO_RETRIES && Number(retry.nextAt) <= Date.now()) {
+      setStatus('queued', text('retryPaused'));
+      return false;
+    }
     autoRetryCount = Math.min(autoRetryCount, MAX_AUTO_RETRIES - 1);
     let delay;
     if (Number(retry.nextAt) > Date.now()) {
@@ -648,11 +652,38 @@
     }
     const uid = session.user.id;
     const run = (async () => {
-      syncing = true;
-      try {
-        setStatus('syncing', text('sending'));
-        let attempts = 0;
-        while (attempts < 3) {
+      const execute = async () => {
+        syncing = true;
+        try {
+          setStatus('syncing', text('sending'));
+
+          // Tabs share localStorage but keep separate in-memory revision state.
+          // Refresh the server revision after acquiring the cross-tab lock so
+          // a second open tab does not repeatedly submit an obsolete revision.
+          const latestRow = await fetchRemoteRow();
+          if (latestRow && Number(latestRow.revision || 0) > baseRevision) {
+            const remote = inferDeletedFromBase(baseSnapshot || {}, latestRow.payload || {});
+            const latestLocal = currentLocal();
+            const merged = preserveProfileSettings(
+              mergeDeletionMetadata(mergeValue(baseSnapshot || {}, latestLocal, remote), remote),
+              latestLocal
+            );
+            saveBase(uid, Number(latestRow.revision || 0), remote);
+            if (!same(latestLocal, merged)) applyLocal(merged, true);
+            saveUserLocal(uid);
+            if (same(merged, remote)) {
+              clearPending(uid);
+              resetRetryState(uid);
+              status.lastSyncAt = latestRow.updated_at || new Date().toISOString();
+              setStatus('synced', text('synced'));
+              startPolling();
+              return;
+            }
+            storePending(uid, merged);
+          }
+
+          let attempts = 0;
+          while (attempts < 3) {
           attempts++;
           const local = currentLocal();
           const result = await rpcSave(local);
@@ -691,9 +722,16 @@
         }
         setStatus('queued', text('queued'));
         scheduleAutoRetry();
-      } finally {
-        syncing = false;
+        } finally {
+          syncing = false;
+        }
+      };
+      // Web Locks serialize cloud writes across browser tabs on supported
+      // browsers. The server-side revision check remains the final safeguard.
+      if (navigator.locks && typeof navigator.locks.request === 'function') {
+        return navigator.locks.request('denge-cloud-sync-v1:' + uid, { mode: 'exclusive' }, execute);
       }
+      return execute();
     })();
     pushPromise = run;
     try { await run; }

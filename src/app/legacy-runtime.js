@@ -2852,7 +2852,7 @@ function cloudSettings(){
  const autoHint=en?'Send new records when online':'İnternet varken yeni kayıtları gönder';
  const retryLabel=en?'Retry after failure':'Hata sonrası yeniden deneme';
  const retryHint=prefs.autoSync!==false
-  ?(en?'3 attempts · pauses if all fail':'3 deneme · başarısızsa duraklatılır')
+  ?(en?'6 attempts · pauses if all fail':'6 deneme · başarısızsa duraklatılır')
   :(en?'Automatic sync off · manual sync only':'Otomatik kapalı · manuel eşitleme');
  const minutes=value=>en?value+' min':value+' dk';
  return '<section class="cloud-panel" id="cloudPanel">'
@@ -3258,7 +3258,7 @@ function updateCloudPanel(supplied){
  if(auth)auth.hidden=!!s.userId;if(sync)sync.hidden=!s.userId;if(out)out.hidden=!s.userId;if(options)options.hidden=!s.userId;
  if(toggle){toggle.classList.toggle('on',prefs.autoSync!==false);toggle.setAttribute('aria-checked',prefs.autoSync!==false?'true':'false')}
  if(retry){retry.value=String(prefs.retryMinutes||15);retry.disabled=prefs.autoSync===false}
- if(hint)hint.textContent=prefs.autoSync===false?(en?'Automatic off · manual sync only':'Otomatik kapalı · manuel eşitleme'):(en?'3 attempts · pauses if all fail':'3 deneme · başarısızsa duraklatılır');
+ if(hint)hint.textContent=prefs.autoSync===false?(en?'Automatic off · manual sync only':'Otomatik kapalı · manuel eşitleme'):(en?'6 attempts · pauses if all fail':'6 deneme · başarısızsa duraklatılır');
  if(last)last.textContent=s.lastSyncAt?(en?'Last successful sync: ':'Son başarılı eşitleme: ')+new Date(s.lastSyncAt).toLocaleString(en?'en-US':'tr-TR'):'';
 }
 function showCloudAuthModal(initialMode='login'){
