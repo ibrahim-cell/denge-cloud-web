@@ -3627,12 +3627,13 @@ function showCreditCurrentDebtPaymentModal(){
   const sourceAfter=creditRound(Number(latestBalances[account]||0)-amount);
   const commit=()=>{
    let remaining=creditRound(amount),created=0;
+   const paymentBatchId=creditUID('cardpayment');
    const statementPlans=creditPlans().filter(plan=>plan&&plan.kind==='cardStatement'&&plan.status==='active'&&String(plan.cardAccount||'')===String(card));
    const rows=statementPlans.flatMap(plan=>creditRows(plan).filter(row=>creditDue(row)>0.009).map(row=>({plan,row}))).sort((a,b)=>String(a.row.dueDate||'').localeCompare(String(b.row.dueDate||'')));
    const time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
    const addTransfer=(value,plan,row)=>{
-    const txId=creditUID('tx'),tx={id:txId,type:'transfer',name:card+' borç ödemesi',category:'Transfer',amount:0,transferAmount:creditRound(value),date,time,account:card,fromAccount:account,toAccount:card,creditCardDebtPayment:true};
-    if(plan&&row){tx.creditPlanId=String(plan.id);tx.creditInstallmentId=String(row.id);tx.creditPaymentKind='card';row.payments=Array.isArray(row.payments)?row.payments:[];row.payments.push({id:creditUID('payment'),amount:creditRound(value),date,transactionId:txId,transactionIds:[txId],account,principalPaid:0,interestPaid:0,kkdfPaid:0,bsmvPaid:0,estimatedCost:0});row.status=creditDue(row)<=0.009?'paid':'partial';}
+    const txId=creditUID('tx'),tx={id:txId,type:'transfer',name:card+' borç ödemesi',category:'Transfer',amount:0,transferAmount:creditRound(value),date,time,account:card,fromAccount:account,toAccount:card,creditCardDebtPayment:true,creditCardPaymentBatchId:paymentBatchId};
+    if(plan&&row){tx.creditPlanId=String(plan.id);tx.creditInstallmentId=String(row.id);tx.creditPaymentKind='card';row.payments=Array.isArray(row.payments)?row.payments:[];row.payments.push({id:creditUID('payment'),amount:creditRound(value),date,transactionId:txId,transactionIds:[txId],account,principalPaid:0,interestPaid:0,kkdfPaid:0,bsmvPaid:0,estimatedCost:0,batchId:paymentBatchId});row.status=creditDue(row)<=0.009?'paid':'partial';}
     data.transactions.unshift(tx);created++;
    };
    rows.forEach(({plan,row})=>{
@@ -3651,6 +3652,60 @@ function showCreditCurrentDebtPaymentModal(){
   commit();
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
+}
+function showCreditCardDebtPaymentDetail(tx){
+ const batchId=String(tx.creditCardPaymentBatchId||'');
+ const group=batchId?(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId):[tx];
+ const amount=creditRound(group.reduce((sum,item)=>sum+Math.abs(Number(transferAmountOf(item))||0),0));
+ const accounts=transferAccountsOf(tx);
+ const modal=document.createElement('div');modal.className='tx-detail-modal';modal.id='creditCardDebtPaymentDetail';
+ modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('card')+'</span><div><h3>Kredi kartı borç ödemesi</h3><p>'+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" id="creditCardDebtClose" type="button">×</button></div><div class="tx-detail-amount transfer">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Kredi kartı</small><b>'+esc(accounts.to||tx.account||'—')+'</b></div><div class="tx-detail-cell"><small>İşlem</small><b>Gider değil · Transfer</b></div><div class="tx-detail-cell"><small>Bağlı ekstre satırı</small><b>'+group.filter(item=>item.creditPlanId!=null).length+'</b></div></div><div class="tx-modal-actions"><button class="tx-delete-btn" id="creditCardDebtCancel" type="button">'+sicon('undo')+' Ödemeyi iptal et</button></div></div>';
+ document.body.appendChild(modal);
+ const close=()=>modal.remove();modal.querySelector('#creditCardDebtClose').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};
+ modal.querySelector('#creditCardDebtCancel').onclick=()=>{close();showTransactionDelete(tx.id)};
+}
+async function cancelCreditCardDebtPayment(id){
+ const selected=findTx(id);if(!selected||!selected.creditCardDebtPayment)return;
+ const batchId=String(selected.creditCardPaymentBatchId||'');
+ const group=batchId?(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId):[selected];
+ const removeIds=new Set(group.map(item=>String(item.id)));
+ const touchedPlans=new Set();
+ (data.creditPlans||[]).forEach(plan=>{
+  creditRows(plan).forEach(row=>{
+   const payments=Array.isArray(row.payments)?row.payments:[];
+   const kept=[];
+   let changed=false;
+   payments.forEach(payment=>{
+    const paymentIds=(Array.isArray(payment.transactionIds)&&payment.transactionIds.length?payment.transactionIds:[payment.transactionId]).filter(value=>value!=null).map(String);
+    const belongs=(batchId&&String(payment.batchId||'')===batchId)||paymentIds.some(value=>removeIds.has(value));
+    if(belongs){
+     paymentIds.forEach(value=>removeIds.add(value));
+     changed=true;
+    }else kept.push(payment);
+   });
+   if(changed){row.payments=kept;row.status=creditDue(row)<=0.009?'paid':creditPaid(row)>0.009?'partial':'planned';touchedPlans.add(plan);}
+  });
+  if(touchedPlans.has(plan)){
+   if(plan.status==='completed'&&creditRows(plan).some(row=>creditDue(row)>0.009))plan.status='active';
+   creditReminder(plan);
+  }
+ });
+ const removeList=Array.from(removeIds);
+ removeList.forEach(txId=>{if(typeof markTransactionDeleted==='function')markTransactionDeleted(txId)});
+ data.transactions=(data.transactions||[]).filter(item=>!removeIds.has(String(item.id)));
+ save();render(true);
+ const amount=creditRound(group.reduce((sum,item)=>sum+Math.abs(Number(transferAmountOf(item))||0),0));
+ const cloud=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
+ if(!cloud||!cloud.userId){toast(money(amount)+' ödeme iptal edildi; hesap ve kart bakiyeleri geri alındı. Gider oluşturulmadı. Cloud eşitlemesi için giriş yapmalısın.');return}
+ if(!navigator.onLine){toast(money(amount)+' ödeme iptal edildi; hesap ve kart bakiyeleri geri alındı. İnternet gelince Cloud ile eşitlenecek.');return}
+ try{
+  await window.DengeCloud.syncNow();updateCloudPanel();
+  toast(money(amount)+' kart borcu ödemesi iptal edildi. Bakiye ve ekstre planı geri alındı; gider kaydı oluşturulmadı.');
+ }catch(error){
+  updateCloudPanel();
+  const detail=window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(error):(error&&error.message?error.message:'');
+  showAlertCard('Ödeme iptal edildi ve yerel bakiyeler geri alındı; Cloud eşitlemesi tamamlanamadı.'+(detail?' '+detail:''),'Denge Cloud','error');
+ }
 }
 function deleteCreditPaymentTransaction(id){
  const tx=data.transactions.find(x=>String(x.id)===String(id)&&x.creditPlanId!=null);if(!tx)return;
@@ -3878,6 +3933,7 @@ function showDebtTransactionDetail(id,tx,debt){
 function showTransactionDetail(id){
  const t=findTx(id);if(!t)return;
  if(t.type==='ys_wallet'||t.ysReconciliationId){showYsReconciliationDetail(id,t);return}
+ if(t.creditCardDebtPayment){showCreditCardDebtPaymentDetail(t);return}
  if(t.creditPlanId!=null){showCreditPaymentDetail(t);return}
  if(t.type==='debt'){
   const debt=findDebtForTransaction(t);
@@ -4015,15 +4071,17 @@ async function deleteTransactionAndSync(id){
 }
 function showTransactionDelete(id){
  const t=findTx(id);if(!t)return;
+ const cardDebtPayment=!!t.creditCardDebtPayment;
  const debt=t.type==='debt'?findDebtForTransaction(t):null;
  const payment=debt&&isDebtPaymentTransaction(t);
  const isTransfer=t.type==='transfer';
- const description=payment?'Bu ödeme hareketi silinecek ve kalan borç yeniden hesaplanacak.':debt?'Bu borç / alacak kaydı ve bağlı tüm ödeme hareketleri silinecek. Hesap bakiyeleri de güncellenecek.':isTransfer?'Bu transfer silinecek. Kaynak ve hedef hesap bakiyeleri işlem kayıtlarından otomatik olarak yeniden hesaplanacak.':(t.name||t.category)+' işlemini silmek istediğine emin misin? Bu işlem geri alınamaz.';
- const title=payment?'Ödeme hareketini sil':debt?'Borç / alacak kaydını sil':isTransfer?'Transferi sil':'İşlemi sil';
- const html='<div class="alert-card-wrap" id="txDeleteWrap"><div class="alert-card"><div class="alert-icon">'+sicon('trash')+'</div><h3>'+title+'</h3><p>'+esc(description)+'</p><div class="alert-actions"><button class="alert-cancel" id="txDelCancel">Vazgeç</button><button class="alert-danger" id="txDelOk">Sil</button></div></div></div>';
+ const description=cardDebtPayment?'Bu ödeme iptal edilecek. Ödeme tutarı kaynak Nakit/Banka hesabına geri döner, kredi kartı borcu aynı tutarda yeniden artar. Bağlı ekstre taksiti bekleyen duruma alınır. Gider kaydı oluşturulmaz.':payment?'Bu ödeme hareketi silinecek ve kalan borç yeniden hesaplanacak.':debt?'Bu borç / alacak kaydı ve bağlı tüm ödeme hareketleri silinecek. Hesap bakiyeleri de güncellenecek.':isTransfer?'Bu transfer silinecek. Kaynak ve hedef hesap bakiyeleri işlem kayıtlarından otomatik olarak yeniden hesaplanacak.':(t.name||t.category)+' işlemini silmek istediğine emin misin? Bu işlem geri alınamaz.';
+ const title=cardDebtPayment?'Kredi kartı ödemesini iptal et':payment?'Ödeme hareketini sil':debt?'Borç / alacak kaydını sil':isTransfer?'Transferi sil':'İşlemi sil';
+ const actionLabel=cardDebtPayment?'Ödemeyi iptal et':'Sil';
+ const html='<div class="alert-card-wrap" id="txDeleteWrap"><div class="alert-card"><div class="alert-icon">'+sicon(cardDebtPayment?'undo':'trash')+'</div><h3>'+title+'</h3><p>'+esc(description)+'</p><div class="alert-actions"><button class="alert-cancel" id="txDelCancel">Vazgeç</button><button class="alert-danger" id="txDelOk">'+actionLabel+'</button></div></div></div>';
  document.body.insertAdjacentHTML('beforeend',html);const modal=document.getElementById('txDeleteWrap');
  document.getElementById('txDelCancel').onclick=()=>modal.remove();
- document.getElementById('txDelOk').onclick=()=>{modal.remove();deleteTransactionAndSync(id)};
+ document.getElementById('txDelOk').onclick=()=>{modal.remove();if(cardDebtPayment)cancelCreditCardDebtPayment(id);else deleteTransactionAndSync(id)};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function showEditTransaction(id){
