@@ -9,7 +9,8 @@ import {
   debtAccruedInterestCore,
   debtOutstandingCore,
   debtPrincipalRemainingCore,
-  ysCompanyCreditAllocationCore
+  ysCompanyCreditAllocationCore,
+  visibleTransactionHistoryCore
 } from '../src/app/finance-core.js';
 
 const accountTypeOf = (account) => account.type;
@@ -33,6 +34,22 @@ test('kredi kartı borç ödemesi iptali ters transfer ile iki bakiyeyi geri al�
   assert.equal(after.Banka, before.Banka);
   assert.equal(after['Kredi Kartı'], before['Kredi Kartı']);
   assert.equal(transactions.some(transaction => transaction.type === 'expense'), false);
+});
+
+test('transaction history hides a paired credit-card payment reversal but preserves both ledger rows', () => {
+  const original = { id: 'payment-1', type: 'transfer', creditCardDebtPayment: true, fromAccount: 'Banka', toAccount: 'Kredi Kartı' };
+  const reversal = { id: 'reverse-1', type: 'transfer', creditCardDebtPaymentReversal: true, reversesCreditCardPaymentTransactionId: 'payment-1', fromAccount: 'Kredi Kartı', toAccount: 'Banka' };
+  const other = { id: 'ordinary', type: 'expense', amount: -25 };
+  const ledger = [reversal, original, other];
+  const visible = visibleTransactionHistoryCore(ledger);
+  assert.deepEqual(visible.map(item => item.id), ['payment-1', 'ordinary']);
+  assert.equal(ledger.length, 3);
+  assert.equal(ledger.includes(reversal), true);
+});
+
+test('transaction history keeps an unpaired reversal visible for reconciliation', () => {
+  const orphan = { id: 'reverse-orphan', type: 'transfer', creditCardDebtPaymentReversal: true, reversesCreditCardPaymentTransactionId: 'missing' };
+  assert.deepEqual(visibleTransactionHistoryCore([orphan]).map(item => item.id), ['reverse-orphan']);
 });
 
 test('account balance at date includes opening balance, income, expense and transfers only up to that date', () => {
