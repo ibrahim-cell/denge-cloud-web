@@ -4460,3 +4460,15 @@ html.keyboard-visible .confirm-card {
 .dark .recon-entry-button{background:#202735;border-color:#344052}
 .dark .recon-entry-button b{color:#e8edf5}
 @media(max-width:760px){.recon-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recon-entry-button.settlement{grid-column:1/-1}}
+
+
+/* Closed credit card state: retained for debt and history, excluded from active use. */
+.account-status-badge{display:inline-flex;vertical-align:middle;margin-left:6px;padding:2px 6px;border-radius:999px;background:rgba(148,163,184,.14);color:var(--muted,#8b94a5);font-size:9px;font-weight:800;letter-spacing:.02em}
+.account-closed-note{display:flex;align-items:center;gap:8px;margin:12px 0;padding:11px 12px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:rgba(148,163,184,.08);color:var(--muted,#8b94a5);font-size:11px;line-height:1.5}
+.account-closed-note svg{width:16px;height:16px;flex:none;color:#9aa4b5}
+.account-card-status-action{width:100%;min-height:42px;margin:12px 0 2px;padding:9px 12px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(148,163,184,.26);border-radius:12px;background:rgba(125,136,154,.10);color:var(--text,#dce3ee);font-size:11px;font-weight:800}
+.account-card-status-action svg{width:15px;height:15px}
+.account-is-closed{border-color:rgba(148,163,184,.22)!important}
+.account-group.account-closed .account-section-head b{color:var(--muted,#8b94a5)}
+.dark .account-closed-note{background:rgba(148,163,184,.07);border-color:#344052;color:#aab5c5}
+.dark .account-card-status-action{background:#202735;border-color:#394455;color:#dbe4ee}
