@@ -4023,7 +4023,7 @@ function showExpenseRefundModal(expenseId){
 function showCreditCardDebtPaymentReversalDetail(tx){
  const original=findTx(tx.reversesCreditCardPaymentTransactionId);
  if(original&&original.creditCardDebtPayment){showCreditCardDebtPaymentDetail(original);return}
- const original=findTx(tx.reversesCreditCardPaymentTransactionId),accounts=transferAccountsOf(tx),amount=transferAmountOf(tx);
+ const accounts=transferAccountsOf(tx),amount=transferAmountOf(tx);
  const modal=document.createElement('div');modal.className='tx-detail-modal';
  modal.innerHTML='<div class="tx-modal-card"><div class="tx-modal-head"><span class="tx-modal-icon">'+sicon('undo')+'</span><div><h3>Kredi kartı ödeme iptali</h3><p>'+esc(tx.date||'')+' · '+esc(tx.time||'')+'</p></div><button class="tx-close" type="button">×</button></div><div class="tx-detail-amount transfer">'+money(amount)+'</div><div class="tx-detail-grid"><div class="tx-detail-cell"><small>Kaynak hesap</small><b>'+esc(accounts.from||'—')+'</b></div><div class="tx-detail-cell"><small>Hedef hesap</small><b>'+esc(accounts.to||'—')+'</b></div><div class="tx-detail-cell"><small>Bağlı ödeme</small><b>'+esc(original&&original.name||'Ödeme hareketi')+'</b></div><div class="tx-detail-cell"><small>Muhasebe etkisi</small><b>Ters transfer · Gider yok</b></div></div><p class="credit-form-hint">Bu hareket, önceki kredi kartı borç ödemesini iptal etmek için oluşturuldu. Geçmiş ve hesap mutabakatı için korunur.</p></div>';
  document.body.appendChild(modal);const close=()=>modal.remove();modal.querySelector('.tx-close').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};
