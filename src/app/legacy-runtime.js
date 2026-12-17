@@ -3598,6 +3598,7 @@ function showCreditPaymentModal(planId,rowId){
   creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(creditLoan(p)?'Kredi taksiti kaydedildi.':'Kart ödemesi transfer olarak kaydedildi.');
  };m.onclick=e=>{if(e.target===m)m.remove()};
 
+}
 function showCreditCurrentDebtPaymentModal(){
  const balances=computedAccountBalances(),accounts=creditPayAccounts();
  const cards=creditCards().filter(name=>{
@@ -3650,8 +3651,6 @@ function showCreditCurrentDebtPaymentModal(){
   commit();
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
-}
-
 }
 function deleteCreditPaymentTransaction(id){
  const tx=data.transactions.find(x=>String(x.id)===String(id)&&x.creditPlanId!=null);if(!tx)return;
