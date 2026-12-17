@@ -691,7 +691,14 @@
             const serverPayload = cleanPayload(result.payload || local);
             saveBase(uid, Number(result.revision || 0), serverPayload);
             const latestRaw = currentLocal();
-            const newest = mergeDeletionMetadata(latestRaw, serverPayload);
+            // The RPC may append records that were missing from this device's
+            // snapshot. Merge against the just-confirmed server payload before
+            // deciding whether the outbox is clear; tombstone-only merging here
+            // caused a permanent mismatch and repeated identical 200 writes.
+            const newest = mergeDeletionMetadata(
+              mergeValue(serverPayload, latestRaw, serverPayload),
+              serverPayload
+            );
             if (!same(latestRaw, newest)) applyLocal(newest, true);
             if (same(newest, serverPayload)) {
               clearPending(uid);
