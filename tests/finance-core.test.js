@@ -9,7 +9,8 @@ import {
   debtAccruedInterestCore,
   debtOutstandingCore,
   debtPrincipalRemainingCore,
-  ysCompanyCreditAllocationCore
+  ysCompanyCreditAllocationCore,
+  visibleTransactionHistoryCore
 } from '../src/app/finance-core.js';
 
 const accountTypeOf = (account) => account.type;
@@ -33,6 +34,33 @@ test('kredi kartı borç ödemesi iptali ters transfer ile iki bakiyeyi geri al�
   assert.equal(after.Banka, before.Banka);
   assert.equal(after['Kredi Kartı'], before['Kredi Kartı']);
   assert.equal(transactions.some(transaction => transaction.type === 'expense'), false);
+});
+
+test('transaction history groups split card payment fragments and hides paired reversal rows while preserving ledger', () => {
+  const first = { id: 'payment-1a', type: 'transfer', creditCardDebtPayment: true, creditCardPaymentBatchId: 'batch-1', fromAccount: 'Banka', toAccount: 'Kredi Kartı', transferAmount: 250 };
+  const second = { id: 'payment-1b', type: 'transfer', creditCardDebtPayment: true, creditCardPaymentBatchId: 'batch-1', fromAccount: 'Banka', toAccount: 'Kredi Kartı', transferAmount: 150 };
+  const reverseFirst = { id: 'reverse-1a', type: 'transfer', creditCardDebtPaymentReversal: true, reversesCreditCardPaymentTransactionId: 'payment-1a', fromAccount: 'Kredi Kartı', toAccount: 'Banka', transferAmount: 250 };
+  const reverseSecond = { id: 'reverse-1b', type: 'transfer', creditCardDebtPaymentReversal: true, reversesCreditCardPaymentTransactionId: 'payment-1b', fromAccount: 'Kredi Kartı', toAccount: 'Banka', transferAmount: 150 };
+  const other = { id: 'ordinary', type: 'expense', amount: -25 };
+  const ledger = [reverseFirst, first, second, reverseSecond, other];
+  const visible = visibleTransactionHistoryCore(ledger);
+  assert.deepEqual(visible.map(item => item.id), ['payment-1a', 'ordinary']);
+  assert.equal(first.transferAmount + second.transferAmount, 400);
+  assert.equal(ledger.length, 5);
+  assert.equal(ledger.includes(reverseFirst), true);
+  assert.equal(ledger.includes(reverseSecond), true);
+});
+
+test('transaction history groups legacy split card payments without batch metadata', () => {
+  const base = { type: 'transfer', creditCardDebtPayment: true, date: '2026-12-17', time: '01:30', name: 'Kart borç ödemesi', fromAccount: 'Banka', toAccount: 'Kart' };
+  const first = { ...base, id: 'legacy-a', transferAmount: 70 };
+  const second = { ...base, id: 'legacy-b', transferAmount: 30 };
+  assert.deepEqual(visibleTransactionHistoryCore([first, second]).map(item => item.id), ['legacy-a']);
+});
+
+test('transaction history keeps an unpaired reversal visible for reconciliation', () => {
+  const orphan = { id: 'reverse-orphan', type: 'transfer', creditCardDebtPaymentReversal: true, reversesCreditCardPaymentTransactionId: 'missing' };
+  assert.deepEqual(visibleTransactionHistoryCore([orphan]).map(item => item.id), ['reverse-orphan']);
 });
 
 test('account balance at date includes opening balance, income, expense and transfers only up to that date', () => {
