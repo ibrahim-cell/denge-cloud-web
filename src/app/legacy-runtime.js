@@ -281,6 +281,8 @@ function processRecurring(){
  let changed=false;
  data.recurring.forEach(r=>{
   if(!r||r.active===false||r.id==null)return;
+  const linkedAccount=(data.accounts||[]).find(account=>String(account.name)===String(r.account));
+  if(isAccountClosed(linkedAccount))return;
   const day=normalizeRecurringDay(r.dayOfMonth,1);
   if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true}
   if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
@@ -2739,7 +2741,7 @@ function receiveExpectedIncome(id){
 }
 function payExpectedExpense(id){
  const record=(data.expectedIncomes||[]).find(x=>String(x.id)===String(id));if(!record||record.status!=='pending'||record.kind!=='expense')return;
- if(!(data.accounts||[]).some(a=>isRealAccount(a.name)&&String(a.name)===String(record.account))){showAlertCard('Bu gider için seçilen hesap artık mevcut değil. Önce tekrarlayan işlemi veya bekleyen kaydı güncelle.','Hesap bulunamadı','error');return}
+ const paymentAccount=(data.accounts||[]).find(a=>isRealAccount(a.name)&&String(a.name)===String(record.account));if(!paymentAccount){showAlertCard('Bu gider için seçilen hesap artık mevcut değil. Önce tekrarlayan işlemi veya bekleyen kaydı güncelle.','Hesap bulunamadı','error');return}if(isAccountClosed(paymentAccount)){showAlertCard('Bu bekleyen giderin hesabı kapatılmış. Ödemeyi kaydetmeden önce bekleyen kaydı düzenleyip açık bir hesap seç.','Kapalı hesap kullanılamaz','error');return}
  const transactionId='expected-expense-paid-'+encodeURIComponent(String(record.id));
  const existing=(data.transactions||[]).find(t=>String(t.expectedExpenseId||'')===String(record.id)||String(t.id)===transactionId);
  if(existing){record.status='paid';record.realizedTransactionId=existing.id;record.paidAt=record.paidAt||new Date().toISOString();save();render(true);toast('Bu gider daha önce ödenmiş olarak kaydedilmiş.');return}
