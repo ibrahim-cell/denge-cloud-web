@@ -19,6 +19,22 @@ const transferAccountsOf = (transaction) => ({
   to: String(transaction.toAccount || transaction.targetAccount || transaction.account || '')
 });
 
+test('kredi kartı borç ödemesi iptali ters transfer ile iki bakiyeyi geri alır ve gider oluşturmaz', () => {
+  const accounts = [
+    { name: 'Banka', type: 'bank', openingBalance: 10000, createdAt: '2026-01-01' },
+    { name: 'Kredi Kartı', type: 'credit', creditLimit: 5000, openingBalance: 5000, creditOpeningBalanceSet: true, createdAt: '2026-01-01' }
+  ];
+  const before = computedBalancesCore(accounts, [], { today: '2026-01-31' });
+  const transactions = [
+    { id: 'payment', date: '2026-01-10', type: 'transfer', transferAmount: 2000, fromAccount: 'Banka', toAccount: 'Kredi Kartı' },
+    { id: 'reversal', date: '2026-01-11', type: 'transfer', transferAmount: 2000, fromAccount: 'Kredi Kartı', toAccount: 'Banka' }
+  ];
+  const after = computedBalancesCore(accounts, transactions, { today: '2026-01-31' });
+  assert.equal(after.Banka, before.Banka);
+  assert.equal(after['Kredi Kartı'], before['Kredi Kartı']);
+  assert.equal(transactions.some(transaction => transaction.type === 'expense'), false);
+});
+
 test('account balance at date includes opening balance, income, expense and transfers only up to that date', () => {
   const account = { name: 'Nakit', type: 'cash', createdAt: '2026-01-01' };
   const transactions = [
