@@ -660,3 +660,94 @@ button{ -webkit-tap-highlight-color:transparent }
 .bottom-nav .nav-item.active svg,.bottom-nav button.active svg{
  color:#42EED7!important;filter:drop-shadow(0 0 5px rgba(43,239,211,.45))!important;stroke-width:2.35!important;
 }
+
+
+/* Compact petrol-glass bottom navigation standard (mobile). */
+.bottom{
+  box-sizing:border-box!important;
+  height:68px!important;
+  min-height:68px!important;
+  padding:5px 8px calc(5px + env(safe-area-inset-bottom))!important;
+  gap:2px!important;
+  background:rgba(5,25,31,.82)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(155%)!important;
+  backdrop-filter:blur(22px) saturate(155%)!important;
+  border-top:1px solid rgba(151,224,216,.18)!important;
+  box-shadow:0 -8px 24px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+.navitem{
+  position:relative!important;
+  display:flex!important;
+  flex:1 1 0!important;
+  min-width:0!important;
+  min-height:54px!important;
+  height:54px!important;
+  padding:4px 2px 7px!important;
+  margin:0!important;
+  gap:3px!important;
+  border:0!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#91A7A5!important;
+  font-size:10.5px!important;
+  line-height:1.15!important;
+  font-weight:550!important;
+}
+.navitem .navicon{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:23px!important;height:23px!important;min-width:23px!important;
+  color:inherit!important;
+}
+.navitem .navicon svg{width:22px!important;height:22px!important;stroke-width:1.9!important}
+.navitem.active,
+.navitem.active:nth-child(3){
+  background:transparent!important;
+  color:#54E6D0!important;
+  box-shadow:none!important;
+  font-weight:750!important;
+}
+.navitem.active .navicon,
+.navitem.active:nth-child(3) .navicon{
+  color:#54E6D0!important;
+  filter:drop-shadow(0 0 5px rgba(63,235,209,.25))!important;
+}
+.navitem.active:after{
+  content:""!important;
+  position:absolute!important;
+  left:50%!important;bottom:0!important;
+  width:19px!important;height:2px!important;
+  border-radius:99px!important;
+  background:#54E6D0!important;
+  box-shadow:0 0 8px rgba(63,235,209,.32)!important;
+  transform:translateX(-50%)!important;
+}
+.navitem:nth-child(3),
+.navitem:nth-child(3) .navicon{
+  background:transparent!important;
+  color:#91A7A5!important;
+  box-shadow:none!important;
+}
+.dark .bottom{
+  background:rgba(5,25,31,.82)!important;
+  border-top:1px solid rgba(151,224,216,.18)!important;
+}
+.dark .navitem{color:#91A7A5!important;background:transparent!important}
+.dark .navitem.active,
+.dark .navitem.active:nth-child(3),
+.dark .navitem.active .navicon,
+.dark .navitem.active:nth-child(3) .navicon{color:#54E6D0!important;background:transparent!important}
+.dark .navitem:nth-child(3),
+.dark .navitem:nth-child(3) .navicon{background:transparent!important;color:#91A7A5!important;box-shadow:none!important}
+@media(max-width:380px){
+ .bottom{height:66px!important;min-height:66px!important;padding-left:4px!important;padding-right:4px!important}
+ .navitem{font-size:10px!important}
+ .navitem .navicon{width:21px!important;height:21px!important;min-width:21px!important}
+ .navitem .navicon svg{width:21px!important;height:21px!important}
+}
+@media(min-width:900px){
+ .bottom{height:auto!important;min-height:0!important;padding:14px 10px!important}
+ .navitem{height:44px!important;min-height:44px!important;padding:8px 12px!important;flex-direction:row!important;justify-content:flex-start!important;gap:10px!important;font-size:13px!important}
+ .navitem .navicon{width:21px!important;height:21px!important}
+ .navitem.active:after{left:7px!important;bottom:7px!important;width:2px!important;height:22px!important;transform:none!important}
+}
