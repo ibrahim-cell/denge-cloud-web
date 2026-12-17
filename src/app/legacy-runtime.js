@@ -1052,10 +1052,12 @@ function networth(){
  daily.set(today,{date:today,value:current,updatedAt:new Date().toISOString(),_live:true}); const all=Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date));
  const range=window.netWorthRange||'30',days=range==='7'?7:range==='365'?365:range==='all'?null:30;
  const cutoff=new Date();if(days){cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-days+1)}
- const points=days?all.filter(x=>new Date(x.date+'T00:00:00')>=cutoff):all;
+ const rangePoints=days?all.filter(x=>new Date(x.date+'T00:00:00')>=cutoff):all;
+ // 1 yıllık görünümde her ayın son mevcut snapshot'ını kullan; 7/30 gün ve Tümü günlük kalır.
+ const points=range==='365'?Array.from(rangePoints.reduce((map,item)=>{const key=item.date.slice(0,7),prev=map.get(key);if(!prev||item.date>prev.date)map.set(key,item);return map},new Map()).values()):rangePoints;
  const first=points[0],last=points[points.length-1],delta=first&&last?creditRound(Number(last.value)-Number(first.value)):0;
  const selectedDate=/^\d{4}-\d{2}-\d{2}$/.test(netWorthAsOfDate)?netWorthAsOfDate:today,historical=accountBalanceSummaryAsOf(selectedDate);
- const fmt=d=>new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short'}).format(new Date(d+'T00:00:00'));
+ const fmt=d=>new Intl.DateTimeFormat('tr-TR',range==='365'?{month:'short',year:'2-digit'}:{day:'numeric',month:'short'}).format(new Date(d+'T00:00:00'));
  let chart='<div class="nw-empty">Günlük geçmiş kayıtları biriktikçe grafik burada görünecek.</div>';
  if(points.length){
   const vals=points.map(x=>Number(x.value)),min=Math.min(0,...vals),max=Math.max(0,...vals),span=max-min||1;
