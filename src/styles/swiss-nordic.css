@@ -551,3 +551,112 @@ button{ -webkit-tap-highlight-color:transparent }
   .home-balance-item{min-height:78px!important}
   .home-balance-item strong{font-size:22px!important}
 }
+
+
+/* Approved home reference palette: deeper teal, vivid category colors and legible icons.
+   CSS-only visual layer; account data and financial calculations remain untouched. */
+.home-balance{
+ background:
+  radial-gradient(ellipse at 88% 9%,rgba(35,220,190,.34),transparent 39%),
+  radial-gradient(ellipse at 8% 100%,rgba(0,156,142,.22),transparent 45%),
+  linear-gradient(138deg,#003D3A 0%,#00584F 52%,#006B60 100%)!important;
+ border:1px solid rgba(77,241,203,.62)!important;
+ box-shadow:0 0 0 1px rgba(45,219,185,.12),0 0 24px rgba(0,232,189,.16),0 14px 34px rgba(0,0,0,.23),inset 0 1px 0 rgba(226,255,247,.18)!important;
+}
+.dark .home-balance{background:
+ radial-gradient(ellipse at 88% 9%,rgba(35,220,190,.34),transparent 39%),
+ radial-gradient(ellipse at 8% 100%,rgba(0,156,142,.22),transparent 45%),
+ linear-gradient(138deg,#003D3A 0%,#00584F 52%,#006B60 100%)!important}
+.home-balance .balance-top .muted{color:#D5FFF3!important;font-weight:700!important}
+.home-balance .balance-main strong{color:#F2FFFB!important;text-shadow:0 2px 14px rgba(82,255,214,.17)!important}
+.home-balance .balance-direction{
+ background:linear-gradient(145deg,rgba(0,230,169,.32),rgba(0,160,129,.20))!important;
+ color:#69FFD1!important;border-color:rgba(93,255,213,.65)!important;
+ box-shadow:0 0 16px rgba(0,255,193,.18),inset 0 1px 0 rgba(255,255,255,.15)!important;
+}
+.home-balance .balance-eye{color:#E5FFF8!important;background:rgba(2,35,38,.36)!important;border-color:rgba(172,255,235,.38)!important}
+.home-balance-breakdown{border-top-color:rgba(164,255,230,.30)!important}
+.home-balance-item{
+ background:linear-gradient(145deg,rgba(5,55,57,.80),rgba(3,39,43,.76))!important;
+ border-color:rgba(119,246,216,.34)!important;
+ box-shadow:inset 0 1px 0 rgba(232,255,249,.08),0 5px 14px rgba(0,0,0,.13)!important;
+}
+.home-balance-item:active{border-color:rgba(119,255,222,.72)!important}
+.home-balance-label{color:#E0FFF6!important;font-weight:700!important}
+.home-balance-item strong{color:#FFFFFF!important;text-shadow:0 1px 8px rgba(0,0,0,.20)!important}
+.home-balance-item:nth-child(1) .home-balance-icon{
+ color:#38F5B0!important;background:linear-gradient(145deg,rgba(0,229,145,.32),rgba(0,157,111,.20))!important;
+ border:1px solid rgba(67,255,186,.42)!important;box-shadow:0 0 15px rgba(0,255,165,.16)!important;
+}
+.home-balance-item:nth-child(2) .home-balance-icon{
+ color:#C4A0FF!important;background:linear-gradient(145deg,rgba(153,99,255,.34),rgba(111,70,207,.20))!important;
+ border:1px solid rgba(190,153,255,.46)!important;box-shadow:0 0 15px rgba(159,113,255,.18)!important;
+}
+.home-balance-item:nth-child(3) .home-balance-icon{
+ color:#45F0EA!important;background:linear-gradient(145deg,rgba(0,213,210,.32),rgba(0,143,171,.20))!important;
+ border:1px solid rgba(67,242,234,.46)!important;box-shadow:0 0 15px rgba(0,221,224,.16)!important;
+}
+.home-balance-item:nth-child(4) .home-balance-icon{
+ color:#56D8FF!important;background:linear-gradient(145deg,rgba(0,171,230,.34),rgba(0,117,191,.20))!important;
+ border:1px solid rgba(85,215,255,.46)!important;box-shadow:0 0 15px rgba(0,181,255,.17)!important;
+}
+.home-balance-icon svg{stroke-width:2.15!important;filter:drop-shadow(0 1px 3px currentColor)!important}
+.home-balance-footer{
+ color:#E4FFF8!important;background:linear-gradient(90deg,rgba(0,205,167,.20),rgba(4,65,65,.38))!important;
+ border-color:rgba(107,246,215,.34)!important;
+}
+.home-balance-footer-arrow{color:#74FFDA!important}
+.home-head .home-notification-button,
+.home-head .home-menu-button{
+ background:linear-gradient(145deg,rgba(0,201,177,.22),rgba(4,71,76,.48))!important;
+ color:#D8FFF5!important;border:1px solid rgba(95,238,211,.38)!important;
+ box-shadow:0 5px 16px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.12)!important;
+}
+.home-head .home-notification-button svg,
+.home-head .home-menu-button svg{stroke-width:2.1!important}
+.expected-income-home{
+ background:linear-gradient(110deg,#142F3C 0%,#1C3449 100%)!important;
+ border:1px solid rgba(143,180,255,.32)!important;
+ box-shadow:0 8px 20px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.expected-income-home-icon{
+ color:#D5B5FF!important;background:linear-gradient(145deg,rgba(164,111,255,.32),rgba(112,76,205,.22))!important;
+ border:1px solid rgba(199,164,255,.42)!important;box-shadow:0 0 15px rgba(158,112,255,.15)!important;
+}
+.money-income{
+ background:linear-gradient(120deg,#006A4B 0%,#008A61 100%)!important;
+ color:#E2FFF2!important;border-color:rgba(75,244,177,.48)!important;
+ box-shadow:0 7px 18px rgba(0,173,112,.17),inset 0 1px 0 rgba(255,255,255,.14)!important;
+}
+.money-expense{
+ background:linear-gradient(120deg,#7B2939 0%,#A83248 100%)!important;
+ color:#FFE8ED!important;border-color:rgba(255,143,162,.43)!important;
+ box-shadow:0 7px 18px rgba(193,49,76,.16),inset 0 1px 0 rgba(255,255,255,.12)!important;
+}
+.money-income small,.money-expense small{opacity:.92!important}
+.money-income b,.money-expense b{color:#FFFFFF!important;text-shadow:0 1px 7px rgba(0,0,0,.18)!important}
+.home-action{
+ border-width:1px!important;
+ box-shadow:0 7px 18px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.13)!important;
+}
+.home-action>span{
+ width:39px!important;height:39px!important;border-radius:13px!important;
+ box-shadow:0 0 15px currentColor!important;
+}
+.income-action{
+ background:linear-gradient(120deg,#006B4D,#008C64)!important;
+ color:#E4FFF3!important;border-color:rgba(75,244,177,.48)!important;
+}
+.income-action>span{background:linear-gradient(145deg,#00C985,#009B70)!important;color:#E8FFF7!important}
+.expense-action{
+ background:linear-gradient(120deg,#792938,#A12F47)!important;
+ color:#FFE8ED!important;border-color:rgba(255,143,162,.45)!important;
+}
+.expense-action>span{background:linear-gradient(145deg,#E94D69,#B82F4D)!important;color:#FFF0F3!important}
+.dark .income-action,.dark .expense-action{filter:none!important}
+.bottom-nav .nav-item.active,.bottom-nav button.active{
+ color:#42EED7!important;text-shadow:0 0 12px rgba(43,239,211,.35)!important;
+}
+.bottom-nav .nav-item.active svg,.bottom-nav button.active svg{
+ color:#42EED7!important;filter:drop-shadow(0 0 5px rgba(43,239,211,.45))!important;stroke-width:2.35!important;
+}
