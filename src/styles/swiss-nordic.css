@@ -792,6 +792,46 @@ button{ -webkit-tap-highlight-color:transparent }
 .analysis-page .report-vertical-chart.year-view .report-vertical-values b{font-size:8px}
 @media(max-width:390px){.analysis-page .report-bars.report-dual-bars{padding:12px 8px!important}.analysis-page .report-vertical-chart{gap:4px}.analysis-page .report-vertical-group{grid-template-rows:32px 112px 18px;gap:5px}.analysis-page .report-vertical-columns{height:112px;gap:3px;padding:0 2px}.analysis-page .report-vertical-columns i{flex-basis:14px;max-width:14px}.analysis-page .report-vertical-values b{font-size:8px}.analysis-page .report-vertical-group>span{font-size:9px}}
 
+
+/* Net Worth History refresh — compact hierarchy and Aurora area chart. */
+.nw-page{max-width:760px!important;margin:0 auto!important;padding:16px 16px calc(100px + env(safe-area-inset-bottom))!important;display:flex!important;flex-direction:column!important;gap:14px!important;color:#EDF4FF!important}
+.nw-page .nw-header{display:grid!important;grid-template-columns:48px minmax(0,1fr) 48px!important;align-items:center!important;gap:10px!important;margin:0 0 2px!important}
+.nw-page .nw-header h1{font-size:clamp(18px,5vw,23px)!important;line-height:1.2!important;text-align:center!important;margin:0!important;letter-spacing:-.45px!important}
+.nw-page .nw-back{width:44px!important;height:44px!important;border-radius:15px!important;background:linear-gradient(145deg,#EDE8FF,#DCD4FF)!important;color:#705BE0!important;box-shadow:0 5px 16px rgba(0,0,0,.16)!important}
+.nw-page .nw-hero{padding:20px 21px!important;min-height:0!important;border-radius:24px!important;background:radial-gradient(circle at 90% 5%,rgba(185,164,255,.38),transparent 42%),linear-gradient(135deg,#5548C8 0%,#7968E8 55%,#8B7AF4 100%)!important;border:1px solid rgba(199,187,255,.48)!important;box-shadow:0 12px 28px rgba(69,57,170,.20),inset 0 1px 0 rgba(255,255,255,.22)!important;display:flex!important;flex-direction:column!important;gap:7px!important}
+.nw-page .nw-hero>span{font-size:13px!important;color:#E6E1FF!important;font-weight:650!important}
+.nw-page .nw-hero>strong{font-size:clamp(29px,8vw,38px)!important;line-height:1.08!important;letter-spacing:-1px!important;color:#FFFFFF!important;font-variant-numeric:tabular-nums!important}
+.nw-page .nw-hero>small{font-size:12px!important;color:rgba(255,255,255,.82)!important}
+.nw-page>.networth-breakdown{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin:0!important}
+.nw-page .networth-breakdown>div{min-width:0!important;padding:13px 14px!important;border-radius:18px!important;background:linear-gradient(145deg,#142A39,#102431)!important;border:1px solid rgba(139,169,205,.18)!important;box-shadow:0 7px 18px rgba(0,0,0,.12)!important;display:flex!important;flex-direction:column!important;gap:5px!important}
+.nw-page .networth-breakdown small{font-size:11px!important;color:#9FB4C4!important}
+.nw-page .networth-breakdown b{font-size:clamp(16px,4.6vw,21px)!important;line-height:1.15!important;color:#EAF5F3!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+.nw-page .networth-breakdown .liability b{color:#FF8996!important}
+.nw-page .nw-card{padding:17px!important;margin:0!important;border-radius:22px!important;background:linear-gradient(150deg,#172337 0%,#111E30 100%)!important;border:1px solid rgba(139,169,205,.18)!important;box-shadow:0 10px 25px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.035)!important;color:#EDF4FF!important}
+.nw-page .nw-card-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;flex-wrap:wrap!important;margin-bottom:13px!important}
+.nw-page .nw-card-head>b{font-size:15px!important;font-weight:800!important;color:#F1F5FF!important}
+.nw-page .nw-card-head>strong{font-size:17px!important;font-variant-numeric:tabular-nums!important}
+.nw-page .nw-up{color:#45D5A5!important}.nw-page .nw-down{color:#FF8996!important}
+.nw-page .nw-ranges{display:flex!important;gap:7px!important;flex-wrap:wrap!important;margin:0 0 12px!important}
+.nw-page .nw-ranges button{min-height:35px!important;padding:0 13px!important;border-radius:999px!important;background:#223148!important;border:1px solid rgba(155,177,210,.10)!important;color:#B8C7DA!important;font-size:11px!important;font-weight:700!important}
+.nw-page .nw-ranges button.active{background:linear-gradient(135deg,#7565E8,#8C78F5)!important;border-color:rgba(196,183,255,.45)!important;color:#FFFFFF!important;box-shadow:0 4px 13px rgba(117,101,232,.22)!important}
+.nw-page .nw-chart-wrap{padding:7px 0 0!important}
+.nw-page .nw-chart{display:block!important;width:100%!important;height:auto!important;min-height:150px!important;overflow:visible!important}
+.nw-page .nw-chart-labels{display:flex!important;justify-content:space-between!important;margin-top:3px!important;color:#9FB2C7!important;font-size:11px!important}
+.nw-page .nw-empty{padding:32px 12px!important;text-align:center!important;color:#9FB2C7!important;font-size:12px!important}
+.nw-page .nw-info .nw-card-head{align-items:flex-start!important;flex-direction:column!important}
+.nw-page #netWorthAsOfDate{width:100%!important;max-width:100%!important;min-height:46px!important;border-radius:14px!important;background:#102B37!important;border:1px solid rgba(80,207,190,.24)!important;color:#E8F5F2!important;padding:0 13px!important;font-size:14px!important}
+.nw-page .nw-info>.networth-breakdown{margin:0 0 12px!important}
+.nw-page .nw-info .report-year-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:6px 10px!important;padding:11px 0!important;border-bottom:1px solid rgba(139,169,205,.13)!important;color:#DCE7F5!important}
+.nw-page .nw-info .report-year-row strong{font-size:14px!important;font-variant-numeric:tabular-nums!important}
+.nw-page .nw-info .report-year-row small{grid-column:1/-1!important;color:#91A7BC!important;font-size:10px!important}
+.nw-page .report-year-list{margin-top:5px!important}
+.nw-page .nw-info>p{color:#91A7BC!important;font-size:11px!important;line-height:1.55!important;margin:12px 0 0!important}
+.nw-page .networth-net-card{padding:15px 17px!important;border-radius:18px!important;background:linear-gradient(120deg,rgba(38,151,133,.20),rgba(26,74,86,.28))!important;border:1px solid rgba(68,213,187,.22)!important;display:flex!important;justify-content:space-between!important;align-items:center!important;gap:10px!important}
+.nw-page .networth-net-card small{color:#A9C7C4!important;font-size:11px!important}
+.nw-page .networth-net-card strong{color:#65E2C3!important;font-size:19px!important;font-variant-numeric:tabular-nums!important}
+@media(max-width:390px){.nw-page{padding-left:12px!important;padding-right:12px!important;gap:11px!important}.nw-page .nw-hero{padding:17px 18px!important;border-radius:21px!important}.nw-page .nw-card{padding:14px!important;border-radius:19px!important}.nw-page .nw-chart{min-height:132px!important}.nw-page .nw-ranges{gap:5px!important}.nw-page .nw-ranges button{padding:0 11px!important}}
+
 /* Deep Data / Aurora Analytics: analytics-only visual language.
    Shared Swiss + Nordic typography, radii and card structure remain intact. */
 .analysis-page{
