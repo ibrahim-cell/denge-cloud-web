@@ -3653,9 +3653,16 @@ function showCreditCurrentDebtPaymentModal(){
  };
  m.onclick=e=>{if(e.target===m)m.remove()};
 }
+function creditCardPaymentGroup(tx){
+ const batchId=String(tx&&tx.creditCardPaymentBatchId||'');
+ if(batchId)return (data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId);
+ // Backward compatibility: earlier builds split one payment over several statement rows
+ // but did not persist a batch ID. Group only matching same-second transfer fragments.
+ const legacy=(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&!item.creditCardPaymentBatchId&&String(item.date||'')===String(tx.date||'')&&String(item.time||'')===String(tx.time||'')&&String(item.name||'')===String(tx.name||'')&&String(item.fromAccount||'')===String(tx.fromAccount||'')&&String(item.toAccount||'')===String(tx.toAccount||''));
+ return legacy.length?legacy:[tx];
+}
 function showCreditCardDebtPaymentDetail(tx){
- const batchId=String(tx.creditCardPaymentBatchId||'');
- const group=batchId?(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId):[tx];
+ const group=creditCardPaymentGroup(tx);
  const amount=creditRound(group.reduce((sum,item)=>sum+Math.abs(Number(transferAmountOf(item))||0),0));
  const accounts=transferAccountsOf(tx);
  const modal=document.createElement('div');modal.className='tx-detail-modal';modal.id='creditCardDebtPaymentDetail';
@@ -3667,7 +3674,7 @@ function showCreditCardDebtPaymentDetail(tx){
 async function cancelCreditCardDebtPayment(id){
  const selected=findTx(id);if(!selected||!selected.creditCardDebtPayment)return;
  const batchId=String(selected.creditCardPaymentBatchId||'');
- const group=batchId?(data.transactions||[]).filter(item=>item.creditCardDebtPayment&&String(item.creditCardPaymentBatchId||'')===batchId):[selected];
+ const group=creditCardPaymentGroup(selected);
  const removeIds=new Set(group.map(item=>String(item.id)));
  const touchedPlans=new Set();
  (data.creditPlans||[]).forEach(plan=>{
@@ -3989,6 +3996,7 @@ function showExpenseRefundModal(expenseId){
 async function deleteTransactionAndSync(id){
  const deletedTx=(data.transactions||[]).find(item=>String(item.id)===String(id));
  if(!deletedTx)return;
+ if(deletedTx.creditCardDebtPayment){await cancelCreditCardDebtPayment(id);return}
  if(deletedTx.creditPlanId!=null){deleteCreditPaymentTransaction(id);return}
  const isYsReconciliation=deletedTx.type==='ys_wallet'||!!deletedTx.ysReconciliationId;
  const debt=deletedTx.type==='debt'?findDebtForTransaction(deletedTx):null;
