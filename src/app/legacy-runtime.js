@@ -3531,7 +3531,7 @@ function creditCenter(){
   const value=loan?creditLoanPrincipalAsOf(p,localDateISO()):creditFuture(p);
   return '<article class="credit-plan-card"><div class="credit-plan-top"><span class="credit-plan-icon '+(loan&&!cardRestructure?'loan':'card')+'">'+sicon(cardRestructure?'card':loan?'bank':'card')+'</span><div class="credit-plan-heading"><b>'+esc(p.name||'Ödeme planı')+'</b><small>'+esc(p.lender||'')+' · '+(cardRestructure?'Yapılandırılmış kredi kartı borcu':loan?'Banka kredisi':'Kart taksitleri')+'</small></div><span class="credit-plan-badge">'+(p.status==='completed'?'Tamamlandı':'Aktif')+'</span></div><div class="credit-plan-metrics"><div><small>'+(loan?'Kalan anapara':'Gelecek taksit yükü')+'</small><b>'+money(value)+'</b></div><div><small>Sonraki vade</small><b>'+(next?creditDateText(next.dueDate):'—')+'</b></div><div><small>Sonraki taksit</small><b>'+(next?money(creditDue(next)):'—')+'</b></div></div><div class="credit-plan-foot"><span>'+esc(loan?p.paymentAccount||'Ödeme hesabı yok':p.cardAccount||'Kart hesabı yok')+'</span><span>'+rows.filter(r=>creditDue(r)<=0.009).length+'/'+rows.length+' ödendi</span></div><details class="credit-schedule-details"><summary>Ödeme çizelgesi · '+rows.length+' dönem <span>Görüntüle</span></summary><div class="credit-schedule-list">'+rowHtml+'</div></details>'+(loan&&p.status==='active'?'<button class="credit-plan-action" type="button" data-credit-restructure="'+esc(String(p.id))+'">Yapılandırma oluştur</button>':'')+(p.status==='active'&&!rows.some(r=>(r.payments||[]).length||r.importedPaidDate)?'<button class="credit-plan-delete" type="button" data-credit-delete="'+esc(String(p.id))+'">Kaydı sil</button>':'')+'</article>';
  };
- return '<div class="credit-center-page"><div class="credit-center-head"><button class="iconbtn" data-nav="profile">‹</button><div><h1>Kredi ve Borç Yönetim Merkezi</h1><p>Krediler, kart taksitleri ve yapılandırma</p></div></div><section class="credit-center-hero"><div><span>Aktif kredilerin kalan ödeme yükümlülüğü</span><strong>'+money(loanDebt)+'</strong><small>Banka kredisi yükümlülüğü</small></div><div class="credit-center-orbit">'+sicon('bank')+'</div></section><div class="credit-center-summary"><div><small>Kredi kartı mevcut borcu</small><b>'+money(cardDebt)+'</b></div><div><small>Gelecek kart taksit yükü</small><b>'+money(cardFuture)+'</b></div><div><small>Aktif plan</small><b>'+plans.filter(p=>p.status==='active').length+'</b></div></div><div class="credit-center-actions"><button id="creditAddLoan" type="button"><span>'+sicon('bank')+'</span><b>Kredi ekle</b></button><button id="creditAddCard" type="button"><span>'+sicon('card')+'</span><b>Kart taksiti</b></button><button id="creditAddStatement" type="button"><span>'+sicon('invoice')+'</span><b>Ekstre borcu</b></button><button id="creditImport" type="button"><span>'+sicon('cloud')+'</span><b>PDF / Excel aktar</b></button></div><section class="credit-upcoming-section"><div class="section-title"><h2>Yaklaşan ödemeler</h2><span>En yakın 6 vade</span></div>'+(dueHtml||'<div class="credit-empty">Yaklaşan ödeme bulunmuyor.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Banka kredileri</h2><span>'+loans.length+' plan</span></div>'+(loans.length?loans.map(renderPlan).join(''):'<div class="credit-empty">Henüz banka kredisi yok. Manuel kayıt veya PDF/Excel aktarımıyla başlayabilirsin.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Yapılandırılmış kredi kartı borçları</h2><span>'+cardRestructures.length+' plan</span></div>'+(cardRestructures.length?cardRestructures.map(renderPlan).join(''):'<div class="credit-empty">Yapılandırılmış kredi kartı borcu bulunmuyor.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Kredi kartı çizelgeleri</h2><span>'+cards.length+' plan</span></div>'+(cards.length?cards.map(renderPlan).join(''):'<div class="credit-empty">Henüz kart taksit veya ekstre çizelgesi yok.</div>')+'</section><p class="credit-center-note">Planlanan taksitler hesabı değiştirmez. Banka kredisi ve yapılandırılmış kredi kartı ödemelerinde anapara yükümlülüğü azaltır; faiz ve masraflar giderdir. Kart alışverişi taksit ödemeleri banka hesabından karta transferdir ve ikinci kez gider yazılmaz.</p></div>';
+ return '<div class="credit-center-page"><div class="credit-center-head"><button class="iconbtn" data-nav="profile">‹</button><div><h1>Kredi ve Borç Yönetim Merkezi</h1><p>Krediler, kart taksitleri ve yapılandırma</p></div></div><section class="credit-center-hero"><div><span>Aktif kredilerin kalan ödeme yükümlülüğü</span><strong>'+money(loanDebt)+'</strong><small>Banka kredisi yükümlülüğü</small></div><div class="credit-center-orbit">'+sicon('bank')+'</div></section><div class="credit-center-summary"><div><small>Kredi kartı mevcut borcu</small><b>'+money(cardDebt)+'</b><button type="button" class="credit-summary-pay-btn" id="creditPayCurrentDebt" '+(cardDebt>0.009?'':'disabled')+'>'+sicon('wallet')+'<span>Borcu öde</span></button></div><div><small>Gelecek kart taksit yükü</small><b>'+money(cardFuture)+'</b></div><div><small>Aktif plan</small><b>'+plans.filter(p=>p.status==='active').length+'</b></div></div><div class="credit-center-actions"><button id="creditAddLoan" type="button"><span>'+sicon('bank')+'</span><b>Kredi ekle</b></button><button id="creditAddCard" type="button"><span>'+sicon('card')+'</span><b>Kart taksiti</b></button><button id="creditAddStatement" type="button"><span>'+sicon('invoice')+'</span><b>Ekstre borcu</b></button><button id="creditImport" type="button"><span>'+sicon('cloud')+'</span><b>PDF / Excel aktar</b></button></div><section class="credit-upcoming-section"><div class="section-title"><h2>Yaklaşan ödemeler</h2><span>En yakın 6 vade</span></div>'+(dueHtml||'<div class="credit-empty">Yaklaşan ödeme bulunmuyor.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Banka kredileri</h2><span>'+loans.length+' plan</span></div>'+(loans.length?loans.map(renderPlan).join(''):'<div class="credit-empty">Henüz banka kredisi yok. Manuel kayıt veya PDF/Excel aktarımıyla başlayabilirsin.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Yapılandırılmış kredi kartı borçları</h2><span>'+cardRestructures.length+' plan</span></div>'+(cardRestructures.length?cardRestructures.map(renderPlan).join(''):'<div class="credit-empty">Yapılandırılmış kredi kartı borcu bulunmuyor.</div>')+'</section><section class="credit-plans-section"><div class="section-title"><h2>Kredi kartı çizelgeleri</h2><span>'+cards.length+' plan</span></div>'+(cards.length?cards.map(renderPlan).join(''):'<div class="credit-empty">Henüz kart taksit veya ekstre çizelgesi yok.</div>')+'</section><p class="credit-center-note">Planlanan taksitler hesabı değiştirmez. Banka kredisi ve yapılandırılmış kredi kartı ödemelerinde anapara yükümlülüğü azaltır; faiz ve masraflar giderdir. Kart alışverişi taksit ödemeleri banka hesabından karta transferdir ve ikinci kez gider yazılmaz.</p></div>';
 }
 function showCreditLoanModal(oldId){
  const accounts=creditPayAccounts();if(!accounts.length){showAlertCard('Ödeme için Nakit veya Banka hesabı oluştur.','Hesap gerekli','error');return}
@@ -3597,6 +3597,61 @@ function showCreditPaymentModal(planId,rowId){
   row.status=creditDue(row)<=0.009?'paid':'partial';if(creditRows(p).every(r=>creditDue(r)<=0.009)&&(!creditLoan(p)||creditLoanPrincipalAsOf(p,date)<=0.009))p.status='completed';
   creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(creditLoan(p)?'Kredi taksiti kaydedildi.':'Kart ödemesi transfer olarak kaydedildi.');
  };m.onclick=e=>{if(e.target===m)m.remove()};
+
+function showCreditCurrentDebtPaymentModal(){
+ const balances=computedAccountBalances(),accounts=creditPayAccounts();
+ const cards=creditCards().filter(name=>{
+  const card=(data.accounts||[]).find(a=>String(a.name)===String(name));
+  return card&&!isAccountClosed(card)&&creditDebtCore(Number(balances[name]||0),Math.max(0,Number(card.creditLimit)||0))>0.009;
+ });
+ if(!cards.length){showAlertCard('Ödenecek mevcut kart borcu bulunmuyor.','Kart borcu yok','info');return}
+ if(!accounts.length){showAlertCard('Ödeme için Nakit veya Banka hesabı oluştur.','Hesap gerekli','error');return}
+ const debtOf=name=>{
+  const card=(data.accounts||[]).find(a=>String(a.name)===String(name));
+  return creditRound(creditDebtCore(Number(computedAccountBalances()[name]||0),Math.max(0,Number(card?.creditLimit)||0)));
+ };
+ const firstCard=cards[0],firstDebt=debtOf(firstCard),today=localDateISO();
+ const defaultAccount=accounts.includes('Banka')?'Banka':accounts[0];
+ const html='<div class="settings-modal" id="creditCurrentDebtModal"><div class="settings-modal-card credit-editor-card"><h3>Kredi kartı borcu öde</h3><p>Güncel kart borcunu Nakit veya Banka hesabından kapat.</p><label>Kredi kartı</label><select id="creditCurrentCard" class="field">'+creditOptions(cards,firstCard)+'</select><div class="credit-payment-due"><small>Güncel ödenmemiş borç</small><strong id="creditCurrentDebtValue">'+money(firstDebt)+'</strong><span>Ödeme kadar kart borcu azalır.</span></div><label>Ödeme tutarı</label><input id="creditCurrentAmount" class="field" inputmode="decimal" value="'+String(firstDebt).replace('.',',')+'"><label>Ödeme hesabı</label><select id="creditCurrentAccount" class="field">'+creditOptions(accounts,defaultAccount)+'</select><label>Ödeme tarihi</label><input id="creditCurrentDate" class="field" type="date" value="'+today+'" max="'+today+'"><p class="credit-form-hint">Bu işlem gider değildir; seçilen hesaptan karta transfer kaydı oluşturur. Net bakiye ikinci kez düşmez. Kayıtlı ekstre planı varsa ödeme o planın kalanına da işlenir.</p><div class="expected-income-modal-actions"><button id="creditCurrentCancel" type="button" class="secondary">Vazgeç</button><button id="creditCurrentSave" type="button" class="primary">Ödemeyi gerçekleştir</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const m=document.getElementById('creditCurrentDebtModal'),cardField=m.querySelector('#creditCurrentCard'),amountField=m.querySelector('#creditCurrentAmount'),debtValue=m.querySelector('#creditCurrentDebtValue');
+ m.querySelector('#creditCurrentCancel').onclick=()=>m.remove();
+ cardField.onchange=()=>{const value=debtOf(cardField.value);debtValue.textContent=money(value);amountField.value=String(value).replace('.',',')};
+ m.querySelector('#creditCurrentSave').onclick=()=>{
+  const card=cardField.value,account=m.querySelector('#creditCurrentAccount').value,date=creditDate(m.querySelector('#creditCurrentDate').value),amount=parseMoneyExpression(amountField.value);
+  const latestBalances=computedAccountBalances(),selectedCard=(data.accounts||[]).find(a=>String(a.name)===String(card));
+  const debt=selectedCard?creditRound(creditDebtCore(Number(latestBalances[card]||0),Math.max(0,Number(selectedCard.creditLimit)||0))):0;
+  if(!selectedCard||!cards.includes(card)||!accounts.includes(account)||!date||date>today||!Number.isFinite(amount)||amount<=0){showAlertCard('Kartı, ödeme hesabını, tarihi ve tutarı kontrol et.','Geçersiz ödeme','error');return}
+  if(amount>debt+0.009){showAlertCard('Ödeme tutarı güncel kart borcunu aşamaz. Kalan borç: '+money(debt),'Tutar fazla','error');return}
+  const sourceAfter=creditRound(Number(latestBalances[account]||0)-amount);
+  const commit=()=>{
+   let remaining=creditRound(amount),created=0;
+   const statementPlans=creditPlans().filter(plan=>plan&&plan.kind==='cardStatement'&&plan.status==='active'&&String(plan.cardAccount||'')===String(card));
+   const rows=statementPlans.flatMap(plan=>creditRows(plan).filter(row=>creditDue(row)>0.009).map(row=>({plan,row}))).sort((a,b)=>String(a.row.dueDate||'').localeCompare(String(b.row.dueDate||'')));
+   const time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+   const addTransfer=(value,plan,row)=>{
+    const txId=creditUID('tx'),tx={id:txId,type:'transfer',name:card+' borç ödemesi',category:'Transfer',amount:0,transferAmount:creditRound(value),date,time,account:card,fromAccount:account,toAccount:card,creditCardDebtPayment:true};
+    if(plan&&row){tx.creditPlanId=String(plan.id);tx.creditInstallmentId=String(row.id);tx.creditPaymentKind='card';row.payments=Array.isArray(row.payments)?row.payments:[];row.payments.push({id:creditUID('payment'),amount:creditRound(value),date,transactionId:txId,transactionIds:[txId],account,principalPaid:0,interestPaid:0,kkdfPaid:0,bsmvPaid:0,estimatedCost:0});row.status=creditDue(row)<=0.009?'paid':'partial';}
+    data.transactions.unshift(tx);created++;
+   };
+   rows.forEach(({plan,row})=>{
+    if(remaining<=0.009)return;
+    const part=creditRound(Math.min(remaining,creditDue(row)));
+    if(part<=0.009)return;
+    addTransfer(part,plan,row);remaining=creditRound(remaining-part);
+    if(creditRows(plan).every(item=>creditDue(item)<=0.009))plan.status='completed';
+    creditReminder(plan);
+   });
+   if(remaining>0.009)addTransfer(remaining,null,null);
+   save();m.remove();page='creditCenter';render(true);
+   toast(money(amount)+' kart borcu ödemesi kaydedildi. '+(created>1?'Ödeme ekstre planlarına dağıtıldı.':''));
+  };
+  if(sourceAfter<-.009){showBalanceWarning(account+' hesabının ödeme sonrası bakiyesi '+money(sourceAfter)+' olacak. Devam etmek istiyor musun?',commit,'Ödeme hesabı eksiye düşecek');return}
+  commit();
+ };
+ m.onclick=e=>{if(e.target===m)m.remove()};
+}
+
 }
 function deleteCreditPaymentTransaction(id){
  const tx=data.transactions.find(x=>String(x.id)===String(id)&&x.creditPlanId!=null);if(!tx)return;
@@ -3666,6 +3721,7 @@ function showCreditImportModal(){
  confirm.onclick=()=>{if(!parsed||!parsed.rows.length)return;const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};if(loan)details.paymentAccount=m.querySelector('#creditImportLoanAccount').value;else{details.cardAccount=m.querySelector('#creditImportCardAccount').value;details.paymentAccount=m.querySelector('#creditImportCardPayment').value}if(!details.paymentAccount||(!loan&&!details.cardAccount)){showAlertCard('Ödeme ve kart hesaplarını seç.','Hesap gerekli','error');return}if(creditPlans().some(p=>p.sourceFingerprint&&p.sourceFingerprint===meta.fingerprint)){showAlertCard('Bu belge daha önce aktarılmış.','Mükerrer belge','error');return}const p=creditImportedPlan(parsed,details);creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(p.schedule.length+' taksit aktarıldı.')};
  m.onclick=e=>{if(e.target===m)m.remove()};
 }
+ const currentDebtPay=document.getElementById('creditPayCurrentDebt');if(currentDebtPay)currentDebtPay.onclick=showCreditCurrentDebtPaymentModal;
 function creditBindActions(){
  const a=document.getElementById('creditAddLoan');if(a)a.onclick=()=>showCreditLoanModal();const b=document.getElementById('creditAddCard');if(b)b.onclick=()=>showCreditCardPlanModal();const c=document.getElementById('creditAddStatement');if(c)c.onclick=()=>showCreditStatementModal();const d=document.getElementById('creditImport');if(d)d.onclick=()=>showCreditImportModal();
  document.querySelectorAll('[data-credit-pay]').forEach(x=>x.onclick=()=>{const pair=String(x.dataset.creditPay||'').split('|');if(pair.length===2)showCreditPaymentModal(pair[0],pair[1])});

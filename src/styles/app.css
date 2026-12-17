@@ -4471,4 +4471,10 @@ html.keyboard-visible .confirm-card {
 .account-is-closed{border-color:rgba(148,163,184,.22)!important}
 .account-group.account-closed .account-section-head b{color:var(--muted,#8b94a5)}
 .dark .account-closed-note{background:rgba(148,163,184,.07);border-color:#344052;color:#aab5c5}
+
+/* Direct payment for the current credit-card balance. */
+.credit-summary-pay-btn{width:100%;min-height:29px;margin-top:8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d9d0ff;border-radius:9px;background:linear-gradient(135deg,#7654e8,#9277f5);color:#fff;font-size:10px;font-weight:700;line-height:1;cursor:pointer}
+.credit-summary-pay-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.credit-summary-pay-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.45)}
+body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradient(135deg,#6344d5,#8064eb);color:#fff}
 .dark .account-card-status-action{background:#202735;border-color:#394455;color:#dbe4ee}
