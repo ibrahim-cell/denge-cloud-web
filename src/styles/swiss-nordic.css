@@ -774,6 +774,24 @@ button{ -webkit-tap-highlight-color:transparent }
 .analysis-page .category-chart-bar strong{font-size:10px;color:#F0F5FF;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:390px){.analysis-page .report-category-list{padding:10px!important}.analysis-page .category-chart-layout{grid-template-columns:88px minmax(0,1fr);gap:10px}.analysis-page .category-chart-donut{width:82px;height:82px}.analysis-page .category-chart-donut:before{inset:11px}.analysis-page .category-chart-name{font-size:10px}.analysis-page .category-chart-bar{grid-template-columns:6px minmax(46px,.8fr) minmax(24px,1fr) auto;gap:5px}.analysis-page .category-chart-bar strong{font-size:9px}}
 
+
+/* Monthly comparison: vertical grouped columns, keeping existing metric values. */
+.analysis-page .report-bars.report-dual-bars{padding:14px 12px!important;overflow-x:auto!important}
+.analysis-page .report-vertical-chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0;align-items:end}
+.analysis-page .report-vertical-group{display:grid;grid-template-rows:34px 126px 20px;gap:7px;min-width:0;text-align:center}
+.analysis-page .report-vertical-values{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-width:0;white-space:nowrap}
+.analysis-page .report-vertical-values b{font-size:9px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.analysis-page .report-vertical-values .income{color:#55D9A2!important}
+.analysis-page .report-vertical-values .expense{color:#FF8996!important}
+.analysis-page .report-vertical-columns{height:126px;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:0 4px;border-bottom:1px solid rgba(139,169,205,.22);background:linear-gradient(to top,rgba(139,169,205,.055) 1px,transparent 1px);background-size:100% 25%;border-radius:7px 7px 0 0}
+.analysis-page .report-vertical-columns i{display:block;flex:0 1 17px;width:17px;min-width:5px;max-width:17px;min-height:0;border-radius:5px 5px 2px 2px;box-shadow:0 0 10px rgba(66,217,192,.10)}
+.analysis-page .report-vertical-columns .income-bar{background:linear-gradient(180deg,#62E5B6,#20B98D)!important}
+.analysis-page .report-vertical-columns .expense-bar{background:linear-gradient(180deg,#FF8996,#D65E78)!important}
+.analysis-page .report-vertical-group>span{font-size:10px;color:#B8C8DA;white-space:nowrap}
+.analysis-page .report-vertical-chart.year-view{grid-template-columns:repeat(12,minmax(42px,1fr));min-width:570px;gap:5px}
+.analysis-page .report-vertical-chart.year-view .report-vertical-values b{font-size:8px}
+@media(max-width:390px){.analysis-page .report-bars.report-dual-bars{padding:12px 8px!important}.analysis-page .report-vertical-chart{gap:4px}.analysis-page .report-vertical-group{grid-template-rows:32px 112px 18px;gap:5px}.analysis-page .report-vertical-columns{height:112px;gap:3px;padding:0 2px}.analysis-page .report-vertical-columns i{flex-basis:14px;max-width:14px}.analysis-page .report-vertical-values b{font-size:8px}.analysis-page .report-vertical-group>span{font-size:9px}}
+
 /* Deep Data / Aurora Analytics: analytics-only visual language.
    Shared Swiss + Nordic typography, radii and card structure remain intact. */
 .analysis-page{
