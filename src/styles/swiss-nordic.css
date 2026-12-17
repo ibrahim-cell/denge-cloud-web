@@ -324,3 +324,92 @@ button{ -webkit-tap-highlight-color:transparent }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Compact navigation: no active tile; use teal icon/label and a slim indicator. */
+.bottom{
+  min-height:68px!important;
+  padding:7px 8px calc(7px + env(safe-area-inset-bottom))!important;
+  gap:2px!important;
+}
+.navitem{
+  position:relative!important;
+  min-width:0!important;
+  min-height:50px!important;
+  padding:5px 2px 7px!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#84958D!important;
+  font-size:10px!important;
+  font-weight:550!important;
+  gap:3px!important;
+}
+.navitem .navicon{
+  width:22px!important;
+  height:22px!important;
+  color:inherit!important;
+}
+.navitem .navicon svg{width:21px!important;height:21px!important}
+.navitem.active,
+.navitem.active:nth-child(3){
+  background:transparent!important;
+  color:#55D9C1!important;
+  box-shadow:none!important;
+  font-weight:750!important;
+}
+.navitem.active .navicon,
+.navitem.active:nth-child(3) .navicon{color:#55D9C1!important}
+.navitem.active:after{
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:0;
+  width:18px;
+  height:2px;
+  border-radius:99px;
+  background:#55D9C1;
+  transform:translateX(-50%);
+}
+.navitem:nth-child(3),
+.navitem:nth-child(3) .navicon{
+  background:transparent!important;
+  color:#84958D!important;
+  box-shadow:none!important;
+}
+.dark .bottom{
+  background:rgba(11,25,32,.97)!important;
+  border-top:1px solid #294149!important;
+  box-shadow:0 -4px 18px rgba(0,0,0,.16)!important;
+}
+.dark .navitem{color:#91A59C!important;background:transparent!important}
+.dark .navitem.active,
+.dark .navitem.active:nth-child(3),
+.dark .navitem.active .navicon,
+.dark .navitem.active:nth-child(3) .navicon{color:#55D9C1!important;background:transparent!important}
+.dark .navitem:nth-child(3),
+.dark .navitem:nth-child(3) .navicon{background:transparent!important;color:#91A59C!important;box-shadow:none!important}
+@media(min-width:900px){
+  .bottom{min-height:0!important;padding:18px 12px!important;gap:5px!important}
+  .navitem{
+    min-height:44px!important;
+    padding:10px 12px!important;
+    border-radius:10px!important;
+    flex-direction:row!important;
+    justify-content:flex-start!important;
+    gap:11px!important;
+    font-size:13px!important;
+  }
+  .navitem .navicon{width:20px!important;height:20px!important}
+  .navitem.active,.navitem.active:nth-child(3){
+    background:transparent!important;
+    color:#176B50!important;
+  }
+  .navitem.active:after{
+    left:8px;bottom:7px;width:3px;height:22px;transform:none;
+  }
+  .dark .navitem.active,.dark .navitem.active:nth-child(3){background:transparent!important;color:#55D9C1!important}
+  .dark .navitem.active:after{background:#55D9C1}
+}
