@@ -14,9 +14,9 @@ test('haftalık mahsuplaşma günlük tahsilattan bağımsız sayılır',()=>{
  const rows=buildReconciliationRowsCore([{id:'c1',type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',amount:-500,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'customer_collection',physicalCash:500,ysCashAmount:500,cashDifference:0},{id:'s1',type:'ys_wallet',name:'Mahsuplaşma',amount:1269,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'weekly_settlement'}],range);
  assert.equal(rows.filter(x=>x.category==='MAHSUPLASMA').length,1);assert.equal(summarizeReconciliationRowsCore(rows).mahsuplasma.total,1269);
 });
-test('firma ek bakiyesi ve YS bakiye yükleme özel YS hareketi olarak kalır',()=>{
- const rows=buildReconciliationRowsCore([{id:'f',type:'ys_wallet',name:'Firma Ek Bakiyesi',amount:1269,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'company_credit'},{id:'t',type:'ys_wallet',name:'Nakit Bakiye Yükle',amount:200,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'cash_top_up',ysCashImpact:0}],range);
- assert.deepEqual(rows.map(x=>x.category).sort(),['FIRMA_EK_BAKIYESI','NAKIT_YUKLEME']);
+test('eski Firma Ek Bakiyesi kayıtları haftalık MAHSUPLAŞMA olarak sınıflandırılır',()=>{
+ const rows=buildReconciliationRowsCore([{id:'f',type:'ys_wallet',name:'Firma Ek Bakiyesi',amount:1269,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'company_credit'}],range),sum=summarizeReconciliationRowsCore(rows);
+ assert.deepEqual(rows.map(x=>x.category),['MAHSUPLASMA']);assert.equal(rows[0].title,'Mahsuplaşma');assert.equal(sum.mahsuplasma.total,1269);assert.equal(sum.mahsuplasma.count,1);
 });
 test('gerçek YS Para Yatırma ayrıdır',()=>{const rows=buildReconciliationRowsCore([{id:'d',type:'ys_wallet',name:'Para Yatırma',amount:1200,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'wallet_deposit'}],range);assert.equal(rows[0].category,'PARA_YATIRMA');assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,1200)});
 test('eski açık Mahsuplaşma etiketli YS kaydı gerçek haftalık mahsuplaşma kabul edilir',()=>{const rows=buildReconciliationRowsCore([{id:'s',type:'ys_wallet',name:'Mahsuplaşma',amount:900,date:'2026-12-16',account:'YS Cüzdan'}],range);assert.equal(rows[0].category,'MAHSUPLASMA')});

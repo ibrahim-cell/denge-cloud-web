@@ -14,7 +14,7 @@ export function buildReconciliationRowsCore(transactions,options={}){
   if(!t||!inPeriod(t))return;
   if(t.type==='ys_wallet'&&String(t.account||'')===account){
    const action=normalizedText(t.ysWalletAction),words=normalizedText(t.name)+' '+normalizedText(t.category);
-   if(action==='company_credit'){add(t,'FIRMA_EK_BAKIYESI',amountOf(t.amount),'Firma Ek Bakiyesi',t.note||'YS Cüzdanına firma tarafından eklenen tutar');return}
+   if(action==='company_credit'){add(t,'MAHSUPLASMA',amountOf(t.amount),'Mahsuplaşma',t.note||'Firma tarafından haftalık olarak YS Cüzdanına yansıtılan mahsuplaşma tutarı');return}
    if(action==='cash_top_up'){add(t,'NAKIT_YUKLEME',amountOf(t.amount),'YS Cüzdanına Bakiye Ekle',t.note||'Yalnızca YS Cüzdanını artırır; Ana Nakit etkilenmez');return}
    if(action==='wallet_deposit'||/para yatirma/.test(words)){add(t,'PARA_YATIRMA',amountOf(t.amount),t.name||'Para Yatırma',t.note||t.reference||'YS Cüzdanına yatırılan gerçek tutar');return}
    if(action==='weekly_settlement'||action==='settlement'||/mahsuplasma|weekly settlement/.test(words)){add(t,'MAHSUPLASMA',amountOf(t.amount),t.name||'Haftalık Mahsuplaşma',t.note||t.reference||'Yemeksepeti haftalık mahsuplaşma hareketi');return}
