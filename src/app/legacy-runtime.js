@@ -3678,6 +3678,8 @@ async function cancelCreditCardDebtPayment(id){
  const activeGroup=group.filter(item=>!item.creditCardDebtPaymentCancelled&&
   !(data.transactions||[]).some(candidate=>candidate.creditCardDebtPaymentReversal&&String(candidate.reversesCreditCardPaymentTransactionId||'')===String(item.id)));
  if(!activeGroup.length){showAlertCard('Bu ödeme daha önce iptal edilmiş.','İşlem zaten iptal edildi','info');return}
+ const invalidTransfer=activeGroup.some(item=>{const pair=transferAccountsOf(item);return !(transferAmountOf(item)>0)||!pair.from||!pair.to||pair.from===pair.to});
+ if(invalidTransfer){showAlertCard('Ödeme tutarı veya hesap bağlantısı doğrulanamadı. Hiçbir kayıt değiştirilmedi.','İptal edilemedi','error');return}
  const activeIds=new Set(activeGroup.map(item=>String(item.id)));
  const batchId=String(selected.creditCardPaymentBatchId||'');
  const touchedPlans=new Set();
