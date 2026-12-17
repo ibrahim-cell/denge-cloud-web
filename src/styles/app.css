@@ -4478,3 +4478,61 @@ html.keyboard-visible .confirm-card {
 .credit-summary-pay-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.45)}
 body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradient(135deg,#6344d5,#8064eb);color:#fff}
 .dark .account-card-status-action{background:#202735;border-color:#394455;color:#dbe4ee}
+
+/* Credit-card payment cancellation: one compact history row with an auditable detail. */
+.txrow.credit-card-payment-cancelled .caticon{
+  background:#25223e;
+  color:#a9a0d6;
+}
+.txrow.credit-card-payment-cancelled .txmain b{
+  color:#aeb1c2;
+}
+.txrow.credit-card-payment-cancelled .txmain .tx-inline-status{
+  display:inline-flex;
+  align-items:center;
+  margin-left:5px;
+  padding:2px 6px;
+  border-radius:999px;
+  background:#30283c;
+  color:#c4a8d2;
+  font-size:9px;
+  font-style:normal;
+  font-weight:800;
+  vertical-align:1px;
+}
+.txrow.credit-card-payment-cancelled>strong.cancelled-amount{
+  color:#9299aa!important;
+  text-decoration:line-through;
+  text-decoration-thickness:1px;
+}
+.credit-cancelled-breakdown{
+  display:grid;
+  gap:8px;
+  margin-top:14px;
+  padding:13px;
+  border:1px solid #e8e5f4;
+  border-radius:14px;
+  background:#f7f5ff;
+}
+.credit-cancelled-breakdown>div{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:11px;
+}
+.credit-cancelled-breakdown>div span{color:#85839b}
+.credit-cancelled-breakdown>div b{font-size:12px;color:#323047}
+.credit-cancelled-breakdown>div.net{
+  padding-top:8px;
+  border-top:1px solid #e3deef;
+}
+.credit-cancelled-breakdown>div.net b{color:#159866}
+.credit-cancelled-breakdown>small{color:#9299aa;font-size:9px}
+.dark .txrow.credit-card-payment-cancelled .caticon{background:#29263e;color:#aaa0c9}
+.dark .txrow.credit-card-payment-cancelled .txmain b{color:#aeb1c2}
+.dark .txrow.credit-card-payment-cancelled .txmain .tx-inline-status{background:#352c43;color:#d0b1df}
+.dark .credit-cancelled-breakdown{background:#201e31;border-color:#37334c}
+.dark .credit-cancelled-breakdown>div span,.dark .credit-cancelled-breakdown>small{color:#a3a0b8}
+.dark .credit-cancelled-breakdown>div b{color:#e5e2f2}
+.dark .credit-cancelled-breakdown>div.net{border-color:#37334c}
