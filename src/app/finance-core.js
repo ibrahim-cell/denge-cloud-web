@@ -562,3 +562,21 @@ export function accountSummaryTotalsCore(assets, accountLiabilities, loanLiabili
     net: roundMoney(totalAssets - totalLiabilities)
   };
 }
+
+/**
+ * Keep the original credit-card payment as the single history row.
+ * A matching reversal remains in the ledger for balance calculations, but is
+ * not rendered as a second independent user-facing transaction.
+ */
+export function visibleTransactionHistoryCore(transactions) {
+  const list = Array.isArray(transactions) ? transactions : [];
+  const paymentIds = new Set(
+    list
+      .filter((item) => item && item.creditCardDebtPayment === true && item.id != null)
+      .map((item) => String(item.id))
+  );
+  return list.filter((item) => {
+    if (!item || item.creditCardDebtPaymentReversal !== true) return true;
+    return !paymentIds.has(String(item.reversesCreditCardPaymentTransactionId || ''));
+  });
+}
