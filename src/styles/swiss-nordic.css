@@ -1206,3 +1206,30 @@ button{ -webkit-tap-highlight-color:transparent }
 @media(min-width:900px){
   .bottom{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;width:244px!important}
 }
+
+
+/* Hotfix: force all five mobile tabs into a centered, full-viewport grid. */
+@media(max-width:899px){
+  .bottom{
+    position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+    bottom:max(4px,env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:calc(100vw - 24px)!important;max-width:560px!important;min-width:0!important;
+    display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    align-items:center!important;justify-items:stretch!important;justify-content:initial!important;
+    overflow:visible!important;padding:10px 7px 14px!important;
+  }
+  .bottom>.navitem,.bottom>.navitem:nth-child(n){
+    position:relative!important;inset:auto!important;transform:none!important;
+    display:flex!important;flex:initial!important;width:100%!important;max-width:none!important;
+    min-width:0!important;height:100%!important;min-height:96px!important;
+    margin:0!important;padding:8px 1px 16px!important;
+    justify-self:stretch!important;align-self:stretch!important;
+    white-space:nowrap!important;overflow:visible!important;
+  }
+  .bottom>.navitem:after{left:50%!important;right:auto!important;transform:translateX(-50%)!important}
+}
+@media(max-width:420px){
+  .bottom{width:calc(100vw - 16px)!important;padding-left:4px!important;padding-right:4px!important}
+  .bottom>.navitem,.bottom>.navitem:nth-child(n){font-size:11.5px!important}
+}
