@@ -4777,3 +4777,29 @@ body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradien
   .home-money-grid .money-card{padding:7px 9px!important}
   .home-money-grid .money-card b{font-size:13px!important}
 }
+
+
+/* Mutabakat: calculated YS balance is the primary result at the top. */
+.recon-top-balance{
+  margin:0 0 12px!important;
+  padding:15px 16px!important;
+  min-height:0!important;
+  border-radius:17px!important;
+  background:linear-gradient(125deg,rgba(0,128,112,.34),rgba(0,168,153,.18) 55%,rgba(0,168,255,.12))!important;
+  border:1px solid rgba(31,190,174,.38)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important;
+  display:grid!important;
+  grid-template-columns:1fr auto!important;
+  grid-template-areas:"label label" "value status" "diff diff"!important;
+  align-items:center!important;
+  gap:4px 10px!important;
+}
+.recon-top-balance>small{grid-area:label!important;font-size:11px!important}
+.recon-top-balance>strong{grid-area:value!important;font-size:25px!important;line-height:1.12!important}
+.recon-top-balance>.recon-main-status{grid-area:status!important;justify-self:end!important;align-self:center!important}
+.recon-top-balance>.recon-difference-inline{grid-area:diff!important;font-size:10px!important}
+.dark .recon-top-balance{background:linear-gradient(125deg,#07594f,#08776c 58%,#07566a)!important;border-color:rgba(49,207,185,.48)!important}
+@media(max-width:760px){
+  .recon-top-balance{padding:13px 14px!important;margin-bottom:10px!important}
+  .recon-top-balance>strong{font-size:24px!important}
+}
