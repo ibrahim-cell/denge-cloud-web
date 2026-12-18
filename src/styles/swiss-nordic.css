@@ -1826,3 +1826,41 @@ button{ -webkit-tap-highlight-color:transparent }
     font-weight:700!important;
   }
 }
+
+
+/* Balance details row: use the freed space as a full-width aligned link. */
+@media(max-width:899px){
+  .home-balance .home-balance-footer{
+    width:100%!important;
+    box-sizing:border-box!important;
+    height:38px!important;
+    min-height:38px!important;
+    max-height:38px!important;
+    margin:8px 0 0!important;
+    padding:0!important;
+  }
+  .home-balance .home-balance-details{
+    box-sizing:border-box!important;
+    display:flex!important;
+    flex:1 1 100%!important;
+    width:100%!important;
+    min-width:0!important;
+    height:38px!important;
+    min-height:38px!important;
+    padding:0 11px!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:10px!important;
+    border:1px solid rgba(116,239,213,.34)!important;
+    border-radius:10px!important;
+    background:rgba(4,86,78,.18)!important;
+    font-size:12px!important;
+    line-height:1.2!important;
+  }
+  .home-balance .home-balance-details .home-balance-footer-arrow{
+    flex:0 0 auto!important;
+    margin-left:auto!important;
+    font-size:16px!important;
+    opacity:.9!important;
+  }
+}
