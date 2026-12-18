@@ -1440,3 +1440,92 @@ button{ -webkit-tap-highlight-color:transparent }
     white-space:nowrap!important;
   }
 }
+
+
+/* Container-only compact pass — keep every text size unchanged. */
+@media(max-width:760px){
+  /* Main Net Balance surface: reduce only vertical box geometry. */
+  .home-balance{
+    padding:10px 12px!important;
+    border-radius:16px!important;
+  }
+  .home-balance .balance-top{
+    min-height:38px!important;
+    height:38px!important;
+  }
+  .home-balance .balance-top>.balance-eye{
+    width:40px!important;
+    min-width:40px!important;
+    height:40px!important;
+    min-height:40px!important;
+  }
+  .home-balance .balance-main{
+    min-height:24px!important;
+    margin:1px 0 0!important;
+  }
+  .home-balance-breakdown{
+    gap:5px!important;
+    margin-top:7px!important;
+  }
+  /* Fix the four account tiles to a genuinely shorter, predictable height. */
+  .home-balance-item{
+    box-sizing:border-box!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    justify-content:center!important;
+    gap:2px!important;
+    height:46px!important;
+    min-height:46px!important;
+    max-height:46px!important;
+    padding:4px 8px!important;
+    overflow:hidden!important;
+    border-radius:10px!important;
+  }
+  .home-balance-item-head{
+    width:100%!important;
+    min-height:16px!important;
+    height:16px!important;
+    gap:5px!important;
+  }
+  .home-balance-item .home-balance-icon{
+    width:16px!important;
+    min-width:16px!important;
+    height:16px!important;
+    min-height:16px!important;
+  }
+  .home-balance-footer{
+    height:29px!important;
+    min-height:29px!important;
+    max-height:29px!important;
+    margin-top:7px!important;
+    padding:0 1px!important;
+  }
+  /* Month income / expense boxes: retain the current typography. */
+  .home-money-grid{
+    gap:6px!important;
+    margin-top:6px!important;
+  }
+  .home-money-grid .money-card{
+    box-sizing:border-box!important;
+    height:40px!important;
+    min-height:40px!important;
+    max-height:40px!important;
+    padding:5px 9px!important;
+    border-radius:11px!important;
+    overflow:hidden!important;
+  }
+  /* Gelir / Gider action boxes also lose excess vertical padding. */
+  .home-actions{
+    gap:7px!important;
+    margin-top:7px!important;
+  }
+  .home-actions .home-action{
+    box-sizing:border-box!important;
+    height:43px!important;
+    min-height:43px!important;
+    max-height:43px!important;
+    padding:5px 9px!important;
+    border-radius:13px!important;
+  }
+}
