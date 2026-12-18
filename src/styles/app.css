@@ -4536,3 +4536,187 @@ body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradien
 .dark .credit-cancelled-breakdown>div span,.dark .credit-cancelled-breakdown>small{color:#a3a0b8}
 .dark .credit-cancelled-breakdown>div b{color:#e5e2f2}
 .dark .credit-cancelled-breakdown>div.net{border-color:#37334c}
+
+
+/* Net Balance card — compact hierarchy pass (2026-12-18).
+   Scoped to the home card; finance calculations and account data remain untouched. */
+.home-balance{
+  box-sizing:border-box!important;
+  padding:20px 17px!important;
+  border-radius:20px!important;
+}
+.home-balance .balance-top{
+  min-height:44px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:10px!important;
+}
+.home-balance .balance-top>.muted{
+  font-size:13px!important;
+  line-height:1.3!important;
+  font-weight:650!important;
+}
+.home-balance .balance-top>.balance-eye{
+  position:relative!important;
+  inset:auto!important;
+  z-index:3!important;
+  flex:0 0 44px!important;
+  width:44px!important;
+  min-width:44px!important;
+  height:44px!important;
+  min-height:44px!important;
+  margin:0!important;
+  padding:11px!important;
+  display:grid!important;
+  place-items:center!important;
+  border-radius:12px!important;
+  background:rgba(255,255,255,.075)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+}
+.home-balance .balance-top>.balance-eye svg{
+  width:20px!important;
+  height:20px!important;
+}
+.home-balance .balance-main{
+  width:100%!important;
+  min-height:0!important;
+  margin:6px 0 0!important;
+  padding:0!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+}
+.home-balance .balance-main>strong{
+  flex:0 1 auto!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  font-size:clamp(28px,7vw,32px)!important;
+  line-height:1.12!important;
+  font-weight:700!important;
+  letter-spacing:-.8px!important;
+  white-space:nowrap!important;
+}
+.home-balance .balance-main>.balance-direction{
+  flex:0 0 18px!important;
+  width:18px!important;
+  height:18px!important;
+  min-width:18px!important;
+  min-height:18px!important;
+  margin:0!important;
+  padding:0!important;
+  display:grid!important;
+  place-items:center!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:rgba(255,255,255,.72)!important;
+}
+.home-balance .balance-main>.balance-direction svg{
+  width:17px!important;
+  height:17px!important;
+  fill:currentColor!important;
+}
+.home-balance-breakdown{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;
+  margin:16px 0 0!important;
+  padding:0!important;
+  border:0!important;
+}
+.home-balance-item{
+  box-sizing:border-box!important;
+  min-width:0!important;
+  min-height:58px!important;
+  padding:10px 12px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  gap:5px!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:12px!important;
+  background:rgba(255,255,255,.06)!important;
+  box-shadow:none!important;
+}
+.home-balance-item-head{
+  min-width:0!important;
+  width:100%!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:7px!important;
+}
+.home-balance-item .home-balance-icon{
+  flex:0 0 19px!important;
+  width:19px!important;
+  height:19px!important;
+  grid-column:auto!important;
+  grid-row:auto!important;
+  border-radius:6px!important;
+  background:transparent!important;
+}
+.home-balance-item .home-balance-icon svg{
+  width:17px!important;
+  height:17px!important;
+}
+.home-balance-item .home-balance-label{
+  min-width:0!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  font-size:11px!important;
+  line-height:1.25!important;
+  font-weight:600!important;
+  color:rgba(244,241,255,.72)!important;
+}
+.home-balance-item .home-balance-item-amount{
+  display:block!important;
+  width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  font-size:14px!important;
+  line-height:1.2!important;
+  font-weight:700!important;
+  letter-spacing:-.15px!important;
+  color:#fff!important;
+}
+.home-balance-item .home-balance-item-amount.home-balance-negative{
+  color:#ff9eae!important;
+}
+.home-balance-footer{
+  min-height:40px!important;
+  margin:14px 0 0!important;
+  padding:0 2px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:10px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:rgba(244,241,255,.72)!important;
+  font-size:13px!important;
+  line-height:1.3!important;
+  font-weight:600!important;
+}
+.home-balance-footer-arrow{
+  flex:none!important;
+  font-size:17px!important;
+  color:rgba(255,255,255,.72)!important;
+}
+@media(max-width:360px){
+  .home-balance{padding:18px 14px!important}
+  .home-balance-item{padding:9px 10px!important}
+  .home-balance-item .home-balance-item-amount{font-size:13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .home-balance,.home-balance *{transition:none!important}
+}
