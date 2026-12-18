@@ -1048,3 +1048,55 @@ button{ -webkit-tap-highlight-color:transparent }
   .money-card{min-height:51px!important}
   .home-action{min-height:47px!important}
 }
+
+
+/* Refined mobile bottom navigation — Swiss + Nordic contrast and consistency. */
+@media(max-width:899px){
+  .bottom{
+    background:rgba(10,31,37,.97)!important;
+    border-top:1px solid rgba(111,205,188,.22)!important;
+    box-shadow:0 -6px 22px rgba(5,24,29,.20),inset 0 1px 0 rgba(255,255,255,.035)!important;
+    -webkit-backdrop-filter:blur(20px) saturate(145%)!important;
+    backdrop-filter:blur(20px) saturate(145%)!important;
+  }
+  .navitem{
+    color:#B0C2BC!important;
+    font-size:10.5px!important;
+    font-weight:600!important;
+    letter-spacing:.05px!important;
+  }
+  .navitem .navicon,
+  .navitem .navicon svg{
+    width:23px!important;
+    height:23px!important;
+  }
+  .navitem .navicon svg{stroke-width:1.85!important}
+  .navitem.active,
+  .navitem.active:nth-child(3){
+    color:#54E6D0!important;
+    font-weight:800!important;
+  }
+  .navitem.active .navicon,
+  .navitem.active:nth-child(3) .navicon{
+    color:#54E6D0!important;
+    filter:drop-shadow(0 0 4px rgba(63,235,209,.20))!important;
+  }
+  .navitem.active:after{
+    width:21px!important;
+    height:2.5px!important;
+    background:#54E6D0!important;
+    box-shadow:0 0 7px rgba(63,235,209,.28)!important;
+  }
+  .navitem:nth-child(3),
+  .navitem:nth-child(3) .navicon{
+    background:transparent!important;
+    color:#B0C2BC!important;
+    box-shadow:none!important;
+  }
+  .navitem.active:nth-child(3),
+  .navitem.active:nth-child(3) .navicon{color:#54E6D0!important}
+}
+@media(max-width:380px){
+  .navitem{font-size:10px!important}
+  .navitem .navicon,.navitem .navicon svg{width:22px!important;height:22px!important}
+}
