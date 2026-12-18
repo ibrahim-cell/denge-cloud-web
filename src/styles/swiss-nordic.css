@@ -1663,3 +1663,21 @@ button{ -webkit-tap-highlight-color:transparent }
     padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;
   }
 }
+
+
+/* Restore home quick-add FAB without disturbing the corrected bottom navigation. */
+@media(max-width:899px){
+  .app.has-quick-add:has(.home-head) .quick-add-fab{
+    display:grid!important;
+    position:fixed!important;
+    z-index:900!important;
+    right:20px!important;
+    bottom:calc(84px + env(safe-area-inset-bottom))!important;
+    width:54px!important;
+    height:54px!important;
+    min-width:54px!important;
+    min-height:54px!important;
+    margin:0!important;
+    transform:none;
+  }
+}
