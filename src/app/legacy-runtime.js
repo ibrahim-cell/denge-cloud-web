@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore } from './reconciliation-core.js';
@@ -656,8 +656,12 @@ function isYsCashTransfer(transaction){
  return isYsCashTransferAccounts(accounts.from,accounts.to);
 }
 function computedAccountBalances(){
- const out={};
- (data.accounts||[]).forEach(a=>{const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);let opening=Number(a.openingBalance!==undefined?a.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(a.balance||0)))||0;
+ const out={},cashBaselines=new Map();
+ (data.accounts||[]).forEach(a=>{
+  const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);
+  const cashBaseline=cashReconciliationBaselineCore(a);
+  let opening=Number(a.openingBalance!==undefined?a.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(a.balance||0)))||0;
+  if(cashBaseline.active){opening=cashBaseline.value;cashBaselines.set(name,a);}
   if(type==='credit'&&a.creditOpeningBalanceSet!==true&&limit>0&&opening===0&&Number(a.balance||0)===0)opening=limit;
   out[name]=opening;
  });
@@ -667,18 +671,21 @@ function computedAccountBalances(){
   if(/^\d{4}-\d{2}-\d{2}$/.test(txDate)&&txDate>localDateISO())return;
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
-   // Every transfer moves money out of the source and into the destination.
-   // Nakit ↔ YS Cüzdan is a real two-sided account transfer as well.
-   applyTransferToBalancesCore(out,t);
+   applyTransferToBalancesCore(out,t,(transaction,accountName)=>(
+    cashBaselines.has(String(accountName))&&
+    !isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction)
+   ));
    return;
   }
   const account=String(t.account||'');
-  // YS cüzdan hareketleri yalnızca YS Cüzdan hesabını etkiler; eski/bozuk kayıtlarda hesap Nakit görünse bile fiziksel nakde yazılmaz.
   if(type==='ys_wallet'){
    const walletAccount=(data.accounts||[]).find(a=>String(a.name||'')===account&&isYsCourierAccount(a));
    if(walletAccount&&out[account]!==undefined)out[account]+=Number(t.amount||0);
    return;
   }
+  const cashAccount=cashBaselines.get(account);
+  if(cashAccount&&!isAfterCashReconciliationCore(cashAccount,t))return;
+  if(t&&t.ysTipIncome===true&&!(Number(t.amount||0)>0&&account==='Nakit'))return;
   if(account&&out[account]!==undefined)out[account]+=Number(t.amount||0);
  });
  (data.accounts||[]).forEach(a=>{
@@ -699,10 +706,11 @@ function accountOpeningBalanceOf(account){
 }
 function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,date);}
 function accountBalanceAtDate(account,date){
- return accountBalanceAtDateCore(
-  account,date,normalizeYsCashEffects(data.transactions),accountOpeningBalanceOf(account),
-  accountTypeOf,transferAmountOf,transferAccountsOf
- );
+ const cashBaseline=cashReconciliationBaselineCore(account);
+ const useCashBaseline=cashBaseline.active&&String(date||'')>=String(account.cashBalanceReconciledAt||'').slice(0,10);
+ const transactions=useCashBaseline?data.transactions.filter(t=>isAfterCashReconciliationCore(account,t)):data.transactions;
+ const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account);
+ return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf);
 }
 function accountBalanceSummaryAsOf(date){
  const balances={};let assets=0,liabilities=0,creditCardDebt=0;
