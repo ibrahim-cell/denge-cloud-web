@@ -1699,3 +1699,130 @@ button{ -webkit-tap-highlight-color:transparent }
     filter:drop-shadow(0 1px 2px rgba(0,0,0,.18));
   }
 }
+
+
+/* Compact balance redesign: inline account rows, negative emphasis, month net and transfer action. */
+@media(max-width:899px){
+  .home-balance{
+    padding:12px!important;
+    border-radius:17px!important;
+  }
+  .home-balance .balance-top{
+    min-height:34px!important;
+    height:34px!important;
+  }
+  .home-balance .balance-main{
+    min-height:34px!important;
+    margin:2px 0 0!important;
+    gap:7px!important;
+  }
+  .home-balance .balance-main>strong{
+    font-size:clamp(27px,7.2vw,32px)!important;
+    line-height:1.08!important;
+  }
+  .home-balance-month-net{
+    margin:2px 0 0!important;
+    font-size:11px!important;
+    line-height:1.2!important;
+    font-weight:600!important;
+    opacity:.88!important;
+  }
+  .home-balance-month-net.positive{color:#75E6B0!important}
+  .home-balance-month-net.negative{color:#FF9AA7!important}
+  .home-balance-breakdown{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:5px 7px!important;
+    margin:8px 0 0!important;
+    padding:7px 0 0!important;
+    border-top:1px solid rgba(164,255,230,.25)!important;
+  }
+  .home-balance-item{
+    box-sizing:border-box!important;
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:6px!important;
+    height:34px!important;
+    min-height:34px!important;
+    max-height:34px!important;
+    min-width:0!important;
+    padding:4px 7px!important;
+    border-radius:9px!important;
+    overflow:hidden!important;
+    background:rgba(3,39,43,.48)!important;
+    border:1px solid rgba(119,246,216,.22)!important;
+    box-shadow:none!important;
+  }
+  .home-balance-item.is-negative{
+    background:rgba(127,29,45,.24)!important;
+    border-color:rgba(255,105,130,.68)!important;
+    box-shadow:inset 0 0 0 1px rgba(255,105,130,.08)!important;
+  }
+  .home-balance-item .home-balance-icon{
+    flex:0 0 17px!important;
+    width:17px!important;
+    min-width:17px!important;
+    height:17px!important;
+    min-height:17px!important;
+    border-radius:5px!important;
+  }
+  .home-balance-item .home-balance-icon svg{
+    width:14px!important;
+    height:14px!important;
+  }
+  .home-balance-item .home-balance-label{
+    flex:1 1 auto!important;
+    min-width:0!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:11px!important;
+    line-height:1.1!important;
+  }
+  .home-balance-item .home-balance-item-amount{
+    flex:0 0 auto!important;
+    margin-left:auto!important;
+    font-size:12px!important;
+    line-height:1.1!important;
+    font-weight:700!important;
+    white-space:nowrap!important;
+  }
+  .home-balance-footer{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:8px!important;
+    height:34px!important;
+    min-height:34px!important;
+    max-height:34px!important;
+    margin:8px 0 0!important;
+    padding:0 2px!important;
+    border:0!important;
+    background:transparent!important;
+  }
+  .home-balance-details{
+    display:flex!important;
+    align-items:center!important;
+    gap:5px!important;
+    min-width:0!important;
+    height:32px!important;
+    font-size:11px!important;
+    font-weight:650!important;
+    color:#D8FFF5!important;
+    cursor:pointer!important;
+  }
+  .home-balance-transfer{
+    flex:0 0 auto!important;
+    height:30px!important;
+    min-height:30px!important;
+    padding:0 10px!important;
+    border-radius:9px!important;
+    border:1px solid rgba(81,226,194,.4)!important;
+    background:rgba(10,104,94,.42)!important;
+    color:#BFFFF0!important;
+    font-size:11px!important;
+    font-weight:700!important;
+  }
+}
