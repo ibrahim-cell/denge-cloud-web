@@ -1,0 +1,220 @@
+/*
+   Mobile density fix — Stage 1 (Net Bakiye) + Stage 2 (home blocks)
+   Applied 2026-12-18 for denge-cloud.vercel.app mobile view
+   ============================================================ */
+
+/* --- Stage 1: Net Bakiye card — less crowded, clearer hierarchy --- */
+@media (max-width: 480px) {
+  .home-balance,
+  .balance.home-balance {
+    padding: 16px 16px 14px !important;
+    border-radius: 20px !important;
+  }
+
+  .home-balance .balance-main {
+    min-height: 36px !important;
+    gap: 8px !important;
+    margin: 4px 0 0 !important;
+  }
+
+  .home-balance .balance-main > strong {
+    font-size: clamp(26px, 7.2vw, 32px) !important;
+    letter-spacing: -0.8px !important;
+    font-weight: 750 !important;
+  }
+
+  .home-balance .balance-main > .balance-direction {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    border-radius: 10px !important;
+  }
+
+  .home-balance .balance-main > .balance-direction svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  .home-balance .balance-main > .balance-eye {
+    width: 28px !important;
+    height: 28px !important;
+    flex: 0 0 28px !important;
+    margin: 0 0 0 auto !important;
+    border-radius: 9px !important;
+  }
+
+  .home-balance .balance-main > .balance-eye svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  .home-balance-breakdown {
+    gap: 8px !important;
+    margin-top: 12px !important;
+    padding-top: 12px !important;
+  }
+
+  .home-balance-item {
+    padding: 8px 10px !important;
+    border-radius: 12px !important;
+    column-gap: 8px !important;
+    row-gap: 2px !important;
+  }
+
+  .home-balance-icon {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 9px !important;
+  }
+
+  .home-balance-icon svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .home-balance-label {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+  }
+
+  .home-balance-item strong {
+    font-size: 12.5px !important;
+    font-weight: 750 !important;
+  }
+
+  .home-balance-footer {
+    margin-top: 10px !important;
+    padding: 8px 10px !important;
+    border-radius: 11px !important;
+    font-size: 11px !important;
+    min-height: 40px !important;
+  }
+}
+
+/* --- Stage 2: Bekleyen İşlemler + Gelir/Gider + action buttons --- */
+@media (max-width: 480px) {
+  /* Vertical rhythm between home blocks */
+  .home-balance + .expected-income-home,
+  .balance.home-balance + .expected-income-home {
+    margin-top: 12px !important;
+  }
+
+  .expected-income-home {
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
+    min-height: 56px !important;
+    gap: 10px !important;
+  }
+
+  .expected-income-home-icon {
+    width: 36px !important;
+    height: 36px !important;
+    flex: 0 0 36px !important;
+    border-radius: 11px !important;
+  }
+
+  .expected-income-home-icon svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  .expected-income-home-copy b {
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+  }
+
+  .expected-income-home-copy small {
+    font-size: 11px !important;
+  }
+
+  .expected-income-home-count {
+    min-width: 22px !important;
+    height: 22px !important;
+    padding: 0 7px !important;
+    font-size: 11px !important;
+  }
+
+  .home-money-grid {
+    gap: 10px !important;
+    margin-top: 12px !important;
+  }
+
+  .home-money-grid .money-card {
+    min-height: 64px !important;
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+
+  .home-money-grid .money-card small {
+    font-size: 11px !important;
+    font-weight: 550 !important;
+    margin-bottom: 4px !important;
+    line-height: 1.25 !important;
+  }
+
+  .home-money-grid .money-card b {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.3px !important;
+    line-height: 1.2 !important;
+  }
+
+  .home-actions {
+    margin-top: 12px !important;
+    gap: 10px !important;
+  }
+
+  .home-actions .home-action,
+  .home-actions button {
+    min-height: 48px !important;
+    border-radius: 14px !important;
+    font-size: 14px !important;
+    font-weight: 650 !important;
+    gap: 8px !important;
+  }
+
+  .widget-note-card {
+    margin-top: 14px !important;
+    border-radius: 16px !important;
+    padding: 12px 14px !important;
+  }
+}
+
+/* Extra-small phones */
+@media (max-width: 360px) {
+  .home-balance,
+  .balance.home-balance {
+    padding: 14px 12px 12px !important;
+    border-radius: 18px !important;
+  }
+
+  .home-balance .balance-main > strong {
+    font-size: 24px !important;
+  }
+
+  .home-balance-item {
+    padding: 7px 8px !important;
+  }
+
+  .home-balance-item strong {
+    font-size: 12px !important;
+  }
+
+  .home-money-grid .money-card {
+    min-height: 58px !important;
+    padding: 10px 11px !important;
+  }
+
+  .home-money-grid .money-card b {
+    font-size: 14px !important;
+  }
+
+  .home-actions .home-action,
+  .home-actions button {
+    min-height: 46px !important;
+    font-size: 13px !important;
+  }
+}
