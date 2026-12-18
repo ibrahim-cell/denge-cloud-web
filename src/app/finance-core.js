@@ -71,6 +71,13 @@ export function isAfterCashReconciliationCore(account, transaction) {
   return eventAt !== null && eventAt > baseline.at;
 }
 
+/** Return only ledger events after the current cash baseline. */
+export function cashTransactionsAfterReconciliationCore(account, transactions) {
+  const list = Array.isArray(transactions) ? transactions : [];
+  if (!cashReconciliationBaselineCore(account).active) return list.slice();
+  return list.filter((transaction) => isAfterCashReconciliationCore(account, transaction));
+}
+
 /** Parse money-like input to kuruş-safe number (TR format tolerant). */
 export function parseMoneyCore(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
