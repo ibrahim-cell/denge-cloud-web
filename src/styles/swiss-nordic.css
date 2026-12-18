@@ -1681,3 +1681,21 @@ button{ -webkit-tap-highlight-color:transparent }
     transform:none;
   }
 }
+
+
+/* Denge multicolor floating action button finish. */
+@media(max-width:899px){
+  .app.has-quick-add:has(.home-head) .quick-add-fab{
+    background:linear-gradient(135deg,#19c6b4 0%,#268fe8 48%,#7657ed 100%)!important;
+    color:#fff!important;
+    border:1px solid rgba(255,255,255,.48)!important;
+    box-shadow:
+      0 0 0 3px rgba(37,190,190,.12),
+      0 7px 22px rgba(38,143,232,.28),
+      0 10px 28px rgba(118,87,237,.26)!important;
+  }
+  .app.has-quick-add:has(.home-head) .quick-add-fab svg{
+    stroke:#fff!important;
+    filter:drop-shadow(0 1px 2px rgba(0,0,0,.18));
+  }
+}
