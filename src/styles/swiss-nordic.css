@@ -1594,3 +1594,72 @@ button{ -webkit-tap-highlight-color:transparent }
     display:none!important;
   }
 }
+
+
+/* Definitive mobile bottom-nav positioning fix: cancel legacy centering transform. */
+@media(max-width:899px){
+  .bottom{
+    position:fixed!important;
+    top:auto!important;
+    left:12px!important;
+    right:12px!important;
+    bottom:max(5px,env(safe-area-inset-bottom))!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    height:68px!important;
+    min-height:68px!important;
+    margin:0!important;
+    transform:none!important;
+    translate:none!important;
+    box-sizing:border-box!important;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    align-items:stretch!important;
+    justify-items:stretch!important;
+    gap:0!important;
+    padding:4px 5px 5px!important;
+    overflow:hidden!important;
+    z-index:1000!important;
+  }
+  .bottom>.navitem,
+  .bottom>.navitem:nth-child(n){
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+    translate:none!important;
+    display:flex!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    height:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:3px 0 6px!important;
+    flex:none!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:3px!important;
+    box-sizing:border-box!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+  }
+  .bottom>.navitem .navicon,
+  .bottom>.navitem .navicon svg{
+    width:21px!important;
+    height:21px!important;
+    min-width:21px!important;
+    min-height:21px!important;
+    flex:none!important;
+  }
+  .bottom>.navitem:after{
+    left:50%!important;
+    right:auto!important;
+    bottom:2px!important;
+    transform:translateX(-50%)!important;
+  }
+  .app.has-quick-add .shell:has(.home-head){
+    padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;
+  }
+}
