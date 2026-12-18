@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, cashTransactionsAfterReconciliationCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore } from './reconciliation-core.js';
@@ -708,7 +708,7 @@ function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,da
 function accountBalanceAtDate(account,date){
  const cashBaseline=cashReconciliationBaselineCore(account);
  const useCashBaseline=cashBaseline.active&&String(date||'')>=String(account.cashBalanceReconciledAt||'').slice(0,10);
- const transactions=useCashBaseline?data.transactions.filter(t=>isAfterCashReconciliationCore(account,t)):data.transactions;
+ const transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions):data.transactions;
  const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account);
  return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf);
 }
