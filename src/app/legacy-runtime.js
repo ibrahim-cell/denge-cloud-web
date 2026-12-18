@@ -656,7 +656,7 @@ function isYsCashTransfer(transaction){
  return isYsCashTransferAccounts(accounts.from,accounts.to);
 }
 function computedAccountBalances(){
- const out={},cashBaselines=new Map();
+ const out={},cashBaselines=new Map(),physicalCashNames=new Set((data.accounts||[]).filter(a=>accountTypeOf(a)==='cash'&&!isYsCourierAccount(a)).map(a=>String(a.name||'')));
  (data.accounts||[]).forEach(a=>{
   const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);
   const cashBaseline=cashReconciliationBaselineCore(a);
@@ -685,7 +685,7 @@ function computedAccountBalances(){
   }
   const cashAccount=cashBaselines.get(account);
   if(cashAccount&&!isAfterCashReconciliationCore(cashAccount,t))return;
-  if(t&&t.ysTipIncome===true&&!(Number(t.amount||0)>0&&account==='Nakit'))return;
+  if(t&&t.ysTipIncome===true&&!(Number(t.amount||0)>0&&physicalCashNames.has(account)))return;
   if(account&&out[account]!==undefined)out[account]+=Number(t.amount||0);
  });
  (data.accounts||[]).forEach(a=>{
