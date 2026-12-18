@@ -1,38 +1,47 @@
 /*
-   Mobile density fix — Stage 1 (Net Bakiye) + Stage 2 (home blocks)
-   Applied 2026-12-18 for denge-cloud.vercel.app mobile view
+   Mobile density fix — refined pass
+   Net Bakiye labels, month-net, card height, action glow
    ============================================================ */
 
-/* --- Stage 1: Net Bakiye card — less crowded, clearer hierarchy --- */
 @media (max-width: 480px) {
+  /* ---- Card shell: shorter overall ---- */
   .home-balance,
   .balance.home-balance {
-    padding: 16px 16px 14px !important;
-    border-radius: 20px !important;
+    padding: 14px 14px 12px !important;
+    border-radius: 18px !important;
+  }
+
+  .home-balance .balance-top {
+    min-height: 28px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .home-balance .balance-top .muted {
+    font-size: 12px !important;
   }
 
   .home-balance .balance-main {
-    min-height: 36px !important;
+    min-height: 34px !important;
     gap: 8px !important;
-    margin: 4px 0 0 !important;
+    margin: 2px 0 0 !important;
   }
 
   .home-balance .balance-main > strong {
-    font-size: clamp(26px, 7.2vw, 32px) !important;
-    letter-spacing: -0.8px !important;
+    font-size: clamp(24px, 6.5vw, 30px) !important;
+    letter-spacing: -0.7px !important;
     font-weight: 750 !important;
   }
 
   .home-balance .balance-main > .balance-direction {
-    width: 32px !important;
-    height: 32px !important;
-    flex: 0 0 32px !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex: 0 0 30px !important;
     border-radius: 10px !important;
   }
 
   .home-balance .balance-main > .balance-direction svg {
-    width: 20px !important;
-    height: 20px !important;
+    width: 18px !important;
+    height: 18px !important;
   }
 
   .home-balance .balance-main > .balance-eye {
@@ -43,178 +52,242 @@
     border-radius: 9px !important;
   }
 
-  .home-balance .balance-main > .balance-eye svg {
-    width: 15px !important;
-    height: 15px !important;
+  /* ---- “Bu ay net” — compact secondary line ---- */
+  .home-balance-month-net {
+    display: block !important;
+    margin: 2px 0 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    opacity: 0.82 !important;
+    letter-spacing: 0 !important;
   }
 
+  /* ---- Account tiles: label MUST be visible ---- */
   .home-balance-breakdown {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px !important;
-    margin-top: 12px !important;
-    padding-top: 12px !important;
+    margin-top: 10px !important;
+    padding-top: 10px !important;
+    border-top: 1px solid rgba(239, 232, 255, 0.16) !important;
   }
 
   .home-balance-item {
-    padding: 8px 10px !important;
-    border-radius: 12px !important;
+    display: grid !important;
+    grid-template-columns: 22px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
     column-gap: 8px !important;
     row-gap: 2px !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    padding: 8px 10px !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
+    flex-direction: unset !important;
+    gap: 0 !important;
   }
 
-  .home-balance-icon {
-    width: 28px !important;
-    height: 28px !important;
-    border-radius: 9px !important;
+  .home-balance-item .home-balance-icon,
+  .home-balance-item > .home-balance-icon {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    width: 22px !important;
+    height: 22px !important;
+    flex: none !important;
+    border-radius: 7px !important;
+    display: grid !important;
+    place-items: center !important;
+    background: rgba(255, 255, 255, 0.08) !important;
   }
 
-  .home-balance-icon svg {
-    width: 16px !important;
-    height: 16px !important;
+  .home-balance-item .home-balance-icon svg {
+    width: 14px !important;
+    height: 14px !important;
   }
 
-  .home-balance-label {
-    font-size: 10px !important;
-    font-weight: 600 !important;
+  .home-balance-item .home-balance-label,
+  .home-balance-item > .home-balance-label {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 11px !important;
+    font-weight: 650 !important;
+    line-height: 1.2 !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
+  .home-balance-item .home-balance-item-amount,
+  .home-balance-item > strong,
   .home-balance-item strong {
-    font-size: 12.5px !important;
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
     font-weight: 750 !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.2px !important;
+    color: #fff !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .home-balance-item .home-balance-item-amount.home-balance-negative,
+  .home-balance-item strong.home-balance-negative {
+    color: #ffb0bc !important;
+  }
+
+  /* hide unused head wrapper if present */
+  .home-balance-item-head {
+    display: contents !important;
   }
 
   .home-balance-footer {
+    min-height: 34px !important;
     margin-top: 10px !important;
-    padding: 8px 10px !important;
-    border-radius: 11px !important;
-    font-size: 11px !important;
-    min-height: 40px !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    background: transparent !important;
+    border: 0 !important;
   }
-}
 
-/* --- Stage 2: Bekleyen İşlemler + Gelir/Gider + action buttons --- */
-@media (max-width: 480px) {
-  /* Vertical rhythm between home blocks */
+  /* ---- Vertical rhythm ---- */
   .home-balance + .expected-income-home,
   .balance.home-balance + .expected-income-home {
     margin-top: 12px !important;
   }
 
   .expected-income-home {
-    padding: 12px 14px !important;
-    border-radius: 16px !important;
-    min-height: 56px !important;
-    gap: 10px !important;
-  }
-
-  .expected-income-home-icon {
-    width: 36px !important;
-    height: 36px !important;
-    flex: 0 0 36px !important;
-    border-radius: 11px !important;
-  }
-
-  .expected-income-home-icon svg {
-    width: 20px !important;
-    height: 20px !important;
-  }
-
-  .expected-income-home-copy b {
-    font-size: 13.5px !important;
-    font-weight: 700 !important;
-  }
-
-  .expected-income-home-copy small {
-    font-size: 11px !important;
-  }
-
-  .expected-income-home-count {
-    min-width: 22px !important;
-    height: 22px !important;
-    padding: 0 7px !important;
-    font-size: 11px !important;
+    padding: 11px 13px !important;
+    border-radius: 14px !important;
+    min-height: 52px !important;
   }
 
   .home-money-grid {
-    gap: 10px !important;
-    margin-top: 12px !important;
+    gap: 8px !important;
+    margin-top: 10px !important;
   }
 
   .home-money-grid .money-card {
-    min-height: 64px !important;
-    padding: 12px 14px !important;
-    border-radius: 16px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: center !important;
+    min-height: 56px !important;
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
   }
 
   .home-money-grid .money-card small {
     font-size: 11px !important;
-    font-weight: 550 !important;
-    margin-bottom: 4px !important;
-    line-height: 1.25 !important;
+    margin-bottom: 3px !important;
   }
 
   .home-money-grid .money-card b {
-    font-size: 16px !important;
+    font-size: 15px !important;
     font-weight: 700 !important;
-    letter-spacing: -0.3px !important;
-    line-height: 1.2 !important;
   }
 
+  /* ---- Gelir / Gider buttons: less glow ---- */
   .home-actions {
-    margin-top: 12px !important;
-    gap: 10px !important;
-  }
-
-  .home-actions .home-action,
-  .home-actions button {
-    min-height: 48px !important;
-    border-radius: 14px !important;
-    font-size: 14px !important;
-    font-weight: 650 !important;
+    margin-top: 10px !important;
     gap: 8px !important;
   }
 
+  .home-actions .home-action,
+  .home-actions button.home-action,
+  .home-action {
+    min-height: 46px !important;
+    border-radius: 14px !important;
+    font-size: 14px !important;
+    font-weight: 650 !important;
+    box-shadow: none !important;
+    filter: none !important;
+  }
+
+  .home-action.income-action,
+  .income-action {
+    background: rgba(0, 140, 100, 0.22) !important;
+    border: 1px solid rgba(75, 244, 177, 0.28) !important;
+    color: #b8f5d8 !important;
+    box-shadow: none !important;
+    filter: none !important;
+  }
+
+  .home-action.expense-action,
+  .expense-action {
+    background: rgba(161, 47, 71, 0.22) !important;
+    border: 1px solid rgba(255, 143, 162, 0.28) !important;
+    color: #ffc0cb !important;
+    box-shadow: none !important;
+    filter: none !important;
+  }
+
+  .income-action > span,
+  .expense-action > span {
+    background: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
+    filter: none !important;
+  }
+
+  .income-action > span {
+    color: #7dffc0 !important;
+  }
+
+  .expense-action > span {
+    color: #ff9aab !important;
+  }
+
   .widget-note-card {
-    margin-top: 14px !important;
-    border-radius: 16px !important;
-    padding: 12px 14px !important;
+    margin-top: 12px !important;
+    border-radius: 14px !important;
+    padding: 11px 13px !important;
   }
 }
 
-/* Extra-small phones */
 @media (max-width: 360px) {
   .home-balance,
   .balance.home-balance {
-    padding: 14px 12px 12px !important;
-    border-radius: 18px !important;
+    padding: 12px 11px 10px !important;
+    border-radius: 16px !important;
   }
 
   .home-balance .balance-main > strong {
-    font-size: 24px !important;
+    font-size: 22px !important;
+  }
+
+  .home-balance-month-net {
+    font-size: 10px !important;
   }
 
   .home-balance-item {
     padding: 7px 8px !important;
   }
 
+  .home-balance-item .home-balance-label {
+    font-size: 10px !important;
+  }
+
+  .home-balance-item .home-balance-item-amount,
   .home-balance-item strong {
     font-size: 12px !important;
   }
 
-  .home-money-grid .money-card {
-    min-height: 58px !important;
-    padding: 10px 11px !important;
-  }
-
-  .home-money-grid .money-card b {
-    font-size: 14px !important;
-  }
-
   .home-actions .home-action,
-  .home-actions button {
-    min-height: 46px !important;
+  .home-action {
+    min-height: 44px !important;
     font-size: 13px !important;
   }
 }
