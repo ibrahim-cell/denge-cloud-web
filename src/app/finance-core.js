@@ -35,6 +35,42 @@ export function ysCompanyCreditAllocationCore(ysBalanceBefore, cashBalanceBefore
   };
 }
 
+/**
+ * Physical-cash reconciliation is a new ledger baseline, not an extra
+ * transaction. Only movements strictly after the reconciliation timestamp
+ * are applied on top of the reconciled physical amount.
+ */
+export function cashReconciliationBaselineCore(account) {
+  const at = Date.parse(String(account && account.cashBalanceReconciledAt || ''));
+  const value = Number(account && account.cashBalanceReconciledValue);
+  if (!Number.isFinite(at) || !Number.isFinite(value) || value < 0) {
+    return { active: false, at: null, value: null };
+  }
+  return { active: true, at, value: roundMoney(value) };
+}
+
+/** Resolve a ledger event timestamp without mutating its source record. */
+export function cashTransactionTimestampCore(transaction) {
+  if (!transaction) return null;
+  const createdAt = Date.parse(String(transaction.createdAt || ''));
+  if (Number.isFinite(createdAt)) return createdAt;
+  const id = Number(transaction.id);
+  if (Number.isFinite(id) && id >= 1e12) return id;
+  const date = String(transaction.date || '').slice(0, 10);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return null;
+  const time = String(transaction.time || '00:00').slice(0, 5);
+  const localDate = Date.parse(date + 'T' + (/^\\d{2}:\\d{2}$/.test(time) ? time : '00:00') + ':00');
+  return Number.isFinite(localDate) ? localDate : null;
+}
+
+/** True only for movements after the last physical-cash reconciliation. */
+export function isAfterCashReconciliationCore(account, transaction) {
+  const baseline = cashReconciliationBaselineCore(account);
+  if (!baseline.active) return true;
+  const eventAt = cashTransactionTimestampCore(transaction);
+  return eventAt !== null && eventAt > baseline.at;
+}
+
 /** Parse money-like input to kuruş-safe number (TR format tolerant). */
 export function parseMoneyCore(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
