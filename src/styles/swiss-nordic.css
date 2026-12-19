@@ -2118,3 +2118,137 @@ button{ -webkit-tap-highlight-color:transparent }
   body.dark .expected-income-home-copy b{color:#EDF5FA!important}
   body.dark .expected-income-home-copy small{color:#A9BBC7!important}
 }
+
+
+/* Analytics page — Nordic Light palette, readable contrast and consistent cards. */
+body:not(.dark) .analysis-page{
+  --analytics-bg:#F6F2E8;
+  --analytics-panel:#FFFEFA;
+  --analytics-panel-2:#F2F0E9;
+  --analytics-line:rgba(49,79,73,.16);
+  --analytics-ink:#243630;
+  --analytics-muted:#77847E;
+  --analytics-teal:#168B78;
+  --analytics-purple:#7560DF;
+  --analytics-amber:#B98227;
+  --analytics-coral:#D65D70;
+  color:var(--analytics-ink)!important;
+}
+body:not(.dark) .analysis-page .analysis-top h1,
+body:not(.dark) .analysis-page .report-section-title b,
+body:not(.dark) .analysis-page .analysis-card-head span{
+  color:#263A35!important;
+}
+body:not(.dark) .analysis-page .analysis-back{color:#72827B!important}
+body:not(.dark) .analysis-page .report-period-switch,
+body:not(.dark) .analysis-page .analysis-tabs{
+  background:#F0EEE8!important;
+  border:1px solid rgba(49,79,73,.13)!important;
+  box-shadow:inset 0 1px 2px rgba(40,55,48,.04)!important;
+}
+body:not(.dark) .analysis-page .report-period-switch button,
+body:not(.dark) .analysis-page .analysis-tabs button{color:#68756F!important}
+body:not(.dark) .analysis-page .report-period-switch button.active,
+body:not(.dark) .analysis-page .analysis-tabs button.active{
+  background:linear-gradient(135deg,#7560DF,#8A78EB)!important;
+  color:#FFFFFF!important;
+  border:1px solid rgba(105,83,215,.35)!important;
+  box-shadow:0 4px 12px rgba(117,96,223,.18)!important;
+}
+body:not(.dark) .analysis-page .month-trigger{
+  background:#FFFDF7!important;
+  color:#6253B7!important;
+  border:1px solid rgba(117,96,223,.24)!important;
+}
+body:not(.dark) .analysis-page .month-menu{
+  background:#FFFEFA!important;
+  border-color:var(--analytics-line)!important;
+  box-shadow:0 14px 32px rgba(40,50,45,.14)!important;
+}
+body:not(.dark) .analysis-page .month-menu button{color:#52635D!important}
+body:not(.dark) .analysis-page .month-menu button.selected{
+  background:rgba(117,96,223,.12)!important;color:#6253B7!important;
+}
+body:not(.dark) .analysis-page .report-summary-card,
+body:not(.dark) .analysis-page .analysis-main-card,
+body:not(.dark) .analysis-page .report-category-list,
+body:not(.dark) .analysis-page .report-comparison>div,
+body:not(.dark) .analysis-page .report-finance-breakdown,
+body:not(.dark) .analysis-page .report-category-grid,
+body:not(.dark) .analysis-page .report-forecast,
+body:not(.dark) .analysis-page .report-drilldown,
+body:not(.dark) .analysis-page .report-week-picker{
+  background:#FFFEFA!important;
+  border:1px solid rgba(49,79,73,.13)!important;
+  border-radius:18px!important;
+  color:#263A35!important;
+  box-shadow:0 7px 20px rgba(44,57,50,.065),inset 0 1px 0 rgba(255,255,255,.9)!important;
+}
+body:not(.dark) .analysis-page .report-summary-card small,
+body:not(.dark) .analysis-page .report-summary-card span,
+body:not(.dark) .analysis-page .report-section-title span,
+body:not(.dark) .analysis-page .analysis-card-head span,
+body:not(.dark) .analysis-page .analysis-donut-inner span,
+body:not(.dark) .analysis-page .report-comparison small,
+body:not(.dark) .analysis-page .report-category-main>small,
+body:not(.dark) .analysis-page .report-forecast small{
+  color:#7B8781!important;
+}
+body:not(.dark) .analysis-page .report-summary-card b,
+body:not(.dark) .analysis-page .report-comparison strong,
+body:not(.dark) .analysis-page .report-category-value,
+body:not(.dark) .analysis-page .report-category-main>b,
+body:not(.dark) .analysis-page .analysis-legend-row b{
+  color:#263A35!important;
+}
+body:not(.dark) .analysis-page .report-summary-card .income,
+body:not(.dark) .analysis-page .analysis-card-head strong.income{color:#168B68!important}
+body:not(.dark) .analysis-page .report-summary-card .expense,
+body:not(.dark) .analysis-page .analysis-card-head strong.expense{color:#D65D70!important}
+body:not(.dark) .analysis-page .analysis-donut-inner{
+  background:#203B42!important;
+  border:1px solid rgba(49,79,73,.16)!important;
+  box-shadow:0 3px 12px rgba(30,50,45,.12)!important;
+}
+body:not(.dark) .analysis-page .analysis-donut-inner b{color:#F7FBF8!important}
+body:not(.dark) .analysis-page .analysis-legend-row span:nth-child(2){color:#52635D!important}
+body:not(.dark) .analysis-page .analysis-dot{box-shadow:0 0 6px currentColor!important}
+body:not(.dark) .analysis-page .report-category-icon{
+  background:#F0ECFF!important;color:#6D5BCB!important;
+  border:1px solid rgba(117,96,223,.18)!important;
+}
+body:not(.dark) .analysis-page .report-category-row{border-bottom-color:rgba(49,79,73,.11)!important}
+body:not(.dark) .analysis-page .report-category-track,
+body:not(.dark) .analysis-page .report-bar-track,
+body:not(.dark) .analysis-page .report-dual-bar{background:#E5E9E5!important}
+body:not(.dark) .analysis-page .report-bar-track i{background:linear-gradient(90deg,#7560DF,#2AAE9A)!important}
+body:not(.dark) .analysis-page .report-dual-bar .income-bar{background:linear-gradient(90deg,#168B68,#51C99A)!important}
+body:not(.dark) .analysis-page .report-dual-bar .expense-bar{background:linear-gradient(90deg,#D65D70,#F18B98)!important}
+body:not(.dark) .analysis-page .report-month-bars span{background:linear-gradient(180deg,#7560DF 0%,#2AAE9A 100%)!important;box-shadow:0 0 8px rgba(117,96,223,.12)!important}
+body:not(.dark) .analysis-page .report-chart-legend{color:#66766F!important}
+body:not(.dark) .analysis-page .income-swatch{background:#168B68!important}
+body:not(.dark) .analysis-page .expense-swatch{background:#D65D70!important}
+body:not(.dark) .analysis-page .report-comparison>div{border-color:rgba(49,79,73,.13)!important}
+body:not(.dark) .analysis-page .report-up{color:#D65D70!important}
+body:not(.dark) .analysis-page .report-down{color:#168B68!important}
+body:not(.dark) .analysis-page .report-neutral{color:#718079!important}
+body:not(.dark) .analysis-page .report-forecast strong{color:#A8741F!important}
+body:not(.dark) .analysis-page .report-week-picker button{
+  background:#F0EEE8!important;color:#53645D!important;
+}
+body:not(.dark) .analysis-page .report-week-picker button.active{
+  background:rgba(117,96,223,.13)!important;color:#6253B7!important;
+}
+body:not(.dark) .analysis-page .report-category-track i{background:linear-gradient(90deg,#7560DF,#2AAE9A)!important}
+body:not(.dark) .analysis-page .report-chart-note{color:#718079!important}
+body:not(.dark) .analysis-page .report-finance-breakdown>div,
+body:not(.dark) .analysis-page .report-detail-row,
+body:not(.dark) .analysis-page .report-year-row{
+  border-color:rgba(49,79,73,.12)!important;color:#40534C!important;
+}
+body:not(.dark) .analysis-page .report-detail-row .income{color:#168B68!important}
+body:not(.dark) .analysis-page .report-detail-row .expense{color:#D65D70!important}
+@media(max-width:420px){
+  body:not(.dark) .analysis-page .report-summary-card,
+  body:not(.dark) .analysis-page .report-comparison>div{min-width:0!important}
+}
