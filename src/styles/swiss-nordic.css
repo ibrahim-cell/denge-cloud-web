@@ -1864,3 +1864,67 @@ button{ -webkit-tap-highlight-color:transparent }
     opacity:.9!important;
   }
 }
+
+
+/* Reconciliation responsive guard: switch to a single column before panels become cramped. */
+@media(max-width:900px){
+  .reconciliation-page{
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+  .reconciliation-page .recon-summary-grid{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  .reconciliation-page .recon-metric.balance{
+    grid-column:1/-1!important;
+  }
+  .reconciliation-page .recon-panels{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  .reconciliation-page .recon-mobile-tabs{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    width:100%!important;
+  }
+  .reconciliation-page .recon-panel{
+    display:none!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    padding:12px!important;
+  }
+  .reconciliation-page .recon-panel[data-active="true"]{
+    display:block!important;
+  }
+  .reconciliation-page .recon-transaction-list{
+    width:100%!important;
+    max-width:100%!important;
+    max-height:560px!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+  }
+  .reconciliation-page .recon-transaction-row{
+    grid-template-columns:34px minmax(0,1fr) auto!important;
+    width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+  .reconciliation-page .recon-transaction-main{
+    min-width:0!important;
+  }
+  .reconciliation-page .recon-transaction-main b,
+  .reconciliation-page .recon-transaction-main small{
+    max-width:100%!important;
+  }
+  .reconciliation-page .recon-filter-chips{
+    max-width:100%!important;
+  }
+}
