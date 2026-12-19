@@ -1928,3 +1928,71 @@ button{ -webkit-tap-highlight-color:transparent }
     max-width:100%!important;
   }
 }
+
+
+/* Compact, explicit mobile reconciliation tabs; prevent global button and SVG rules from enlarging icons. */
+@media(max-width:900px){
+  .reconciliation-page .recon-mobile-tabs{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-items:stretch!important;
+    gap:6px!important;
+    height:46px!important;
+    min-height:46px!important;
+    max-height:46px!important;
+    padding:4px!important;
+    margin:0 0 10px!important;
+    border:1px solid rgba(120,150,170,.22)!important;
+    border-radius:12px!important;
+    background:rgba(24,29,42,.82)!important;
+    box-sizing:border-box!important;
+  }
+  .reconciliation-page .recon-mobile-tabs>button{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:7px!important;
+    width:100%!important;
+    min-width:0!important;
+    height:36px!important;
+    min-height:36px!important;
+    max-height:36px!important;
+    margin:0!important;
+    padding:0 8px!important;
+    border:1px solid transparent!important;
+    border-radius:9px!important;
+    background:transparent!important;
+    color:#aebbc8!important;
+    font-size:11px!important;
+    line-height:1!important;
+    font-weight:750!important;
+    white-space:nowrap!important;
+    box-shadow:none!important;
+    box-sizing:border-box!important;
+  }
+  .reconciliation-page .recon-mobile-tabs>button.active{
+    background:rgba(9,111,104,.28)!important;
+    border-color:rgba(39,194,177,.32)!important;
+    color:#72e5d2!important;
+    box-shadow:inset 0 0 0 1px rgba(39,194,177,.08)!important;
+  }
+  .reconciliation-page .recon-mobile-tabs>button>svg{
+    display:block!important;
+    flex:0 0 16px!important;
+    width:16px!important;
+    min-width:16px!important;
+    max-width:16px!important;
+    height:16px!important;
+    min-height:16px!important;
+    max-height:16px!important;
+    margin:0!important;
+  }
+  .reconciliation-page .recon-panel-heading>svg{
+    flex:0 0 18px!important;
+    width:18px!important;
+    min-width:18px!important;
+    height:18px!important;
+    min-height:18px!important;
+  }
+}
