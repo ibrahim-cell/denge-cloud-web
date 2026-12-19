@@ -1996,3 +1996,125 @@ button{ -webkit-tap-highlight-color:transparent }
     min-height:18px!important;
   }
 }
+
+
+/* Home balance account rows and pending card: consistent light/dark surfaces. */
+@media(max-width:899px){
+  /* Account summaries: one clean line per account, no label/value stacking. */
+  .home-balance .home-balance-breakdown{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+    margin-top:9px!important;
+    padding-top:9px!important;
+  }
+  .home-balance .home-balance-item{
+    display:grid!important;
+    grid-template-columns:18px minmax(0,1fr) auto!important;
+    grid-template-rows:1fr!important;
+    align-items:center!important;
+    justify-content:initial!important;
+    column-gap:7px!important;
+    row-gap:0!important;
+    height:42px!important;
+    min-height:42px!important;
+    max-height:42px!important;
+    padding:0 9px!important;
+    overflow:hidden!important;
+    border-radius:11px!important;
+    box-sizing:border-box!important;
+  }
+  .home-balance .home-balance-item .home-balance-icon{
+    grid-column:1!important;
+    grid-row:1!important;
+    width:18px!important;
+    min-width:18px!important;
+    height:18px!important;
+    min-height:18px!important;
+    margin:0!important;
+  }
+  .home-balance .home-balance-item .home-balance-label{
+    grid-column:2!important;
+    grid-row:1!important;
+    min-width:0!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:12px!important;
+    line-height:1.15!important;
+    font-weight:650!important;
+  }
+  .home-balance .home-balance-item .home-balance-item-amount{
+    grid-column:3!important;
+    grid-row:1!important;
+    min-width:0!important;
+    margin:0!important;
+    font-size:13px!important;
+    line-height:1.1!important;
+    font-weight:750!important;
+    white-space:nowrap!important;
+    text-align:right!important;
+    letter-spacing:-.1px!important;
+  }
+  /* Light mode: warm, calm surfaces rather than dark teal tiles. */
+  body:not(.dark) .home-balance .home-balance-item{
+    background:rgba(255,250,239,.68)!important;
+    border:1px solid rgba(22,130,116,.22)!important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55)!important;
+  }
+  body:not(.dark) .home-balance .home-balance-item .home-balance-label{
+    color:#315B55!important;
+  }
+  body:not(.dark) .home-balance .home-balance-item .home-balance-item-amount{
+    color:#173E39!important;
+  }
+  body:not(.dark) .home-balance .home-balance-item.is-negative{
+    background:rgba(255,232,233,.88)!important;
+    border-color:rgba(213,83,101,.58)!important;
+  }
+  body:not(.dark) .home-balance .home-balance-item.is-negative .home-balance-label,
+  body:not(.dark) .home-balance .home-balance-item.is-negative .home-balance-item-amount{
+    color:#B33E51!important;
+  }
+  /* Dark mode: retain the deep teal account surface and rose negative state. */
+  body.dark .home-balance .home-balance-item{
+    background:rgba(3,39,43,.62)!important;
+    border:1px solid rgba(119,246,216,.24)!important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important;
+  }
+  body.dark .home-balance .home-balance-item .home-balance-label{color:#D7F5EB!important}
+  body.dark .home-balance .home-balance-item .home-balance-item-amount{color:#F5FFFB!important}
+  body.dark .home-balance .home-balance-item.is-negative{
+    background:rgba(127,29,45,.28)!important;
+    border-color:rgba(255,105,130,.66)!important;
+  }
+  body.dark .home-balance .home-balance-item.is-negative .home-balance-label,
+  body.dark .home-balance .home-balance-item.is-negative .home-balance-item-amount{color:#FFB4B9!important}
+  /* Pending transactions card follows the selected app theme. */
+  body:not(.dark) .expected-income-home{
+    background:linear-gradient(115deg,#FFFDF7 0%,#F0F5F3 100%)!important;
+    border:1px solid rgba(35,125,112,.20)!important;
+    box-shadow:0 5px 16px rgba(36,57,52,.07),inset 0 1px 0 rgba(255,255,255,.9)!important;
+    color:#263B38!important;
+  }
+  body:not(.dark) .expected-income-home-icon{
+    background:#E4F2ED!important;
+    color:#147F70!important;
+    border:1px solid rgba(20,127,112,.18)!important;
+    box-shadow:none!important;
+  }
+  body:not(.dark) .expected-income-home-copy b{color:#203B36!important}
+  body:not(.dark) .expected-income-home-copy small{color:#71827D!important}
+  body:not(.dark) .expected-income-home-count{
+    background:#E5E8FF!important;
+    color:#5A56B5!important;
+  }
+  body:not(.dark) .expected-income-home-chevron{stroke:#71827D!important}
+  body.dark .expected-income-home{
+    background:linear-gradient(115deg,#142F3C 0%,#1C3449 100%)!important;
+    border:1px solid rgba(143,180,255,.32)!important;
+    box-shadow:0 8px 20px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.08)!important;
+  }
+  body.dark .expected-income-home-copy b{color:#EDF5FA!important}
+  body.dark .expected-income-home-copy small{color:#A9BBC7!important}
+}
