@@ -130,7 +130,8 @@ function buildSheets(d,from,to){
   {name:'Hatırlatmalar',title:'HATIRLATMALAR',subtitle:'Ödeme ve işlem hatırlatma kayıtları.',tabColor:COLORS.blue,blocks:[recordsTable(reminders,['id','title','date','amount','daysBefore','time','repeatMonthly','note','active'])],widths:[24,30,16,18,16,14,18,34,16]},
   {name:'İşlemler',title:'İŞLEMLER | KULLANICI GÖRÜNÜMÜ',subtitle:'Günlük kontrol için sade işlem listesi. Tüm orijinal teknik alanlar İşlemler - Ham sekmesinde korunur.',tabColor:COLORS.blue,blocks:[{startRow:4,headers:transactionHeaders,rows:transactionRows}],widths:[24,16,30,20,18,18,14,10,18,20,20,20,18,24],freezeCols:2},
   {name:'Mutabakat',title:'DENGE | MUTABAKAT RAPORU',subtitle:'YS Cüzdan para yatırma, tahsilat, mahsuplaşma ve pozitif bahşiş hareketleri. Ana Nakit ile YS Cüzdan ayrı izlenir.',tabColor:COLORS.gold,blocks:[{startRow:4,headers:['Mutabakat Kalemi','Toplam Tutar (₺)','Kayıt Adedi','Açıklama'],rows:reconSummaryRows},{startRow:14,sectionTitle:'MUTABAKAT HAREKETLERİ',headers:['Tarih','Saat','Hareket','Açıklama','Tutar (₺)','Durum','Detay','Hesap','Kaynak Kayıt ID','Mutabakat ID'],rows:reconRows}],widths:[16,10,22,30,18,16,48,18,28,30],filterBlock:1},
-  {name:'Analiz-Grafik',title:'DENGE | ANALİZ & GRAFİKLER',subtitle:'Gelir, gider ve kategori dağılımlarını görsel olarak inceleyin. Grafikler seçilen tarih aralığındaki güncel Denge verilerinden üretilir.',tabColor:COLORS.blue,blocks:[{startRow:4,headers:['Gösterge','Değer (₺)'],rows:[['Toplam Gelir',income],['Toplam Gider',expense],['Net Gelir – Gider',net],['İadeler (ayrı)',round(refundRows.reduce((s,r)=>s+num(r[5]),0))]]}],widths:[26,22,13,13,13,13,13,13,13,13,13,13,13,13],freezeRows:2,zoom:85,
+  {name:'Analiz-Grafik',title:'DENGE | ANALİZ & GRAFİKLER',subtitle:'Gelir, gider ve kategori dağılımlarını görsel olarak inceleyin. Grafikler seçilen tarih aralığındaki güncel Denge verilerinden üretilir.',tabColor:COLORS.blue,blocks:[{startRow:4,headers:['Gösterge','Değer (₺)'],rows:[['Toplam Gelir',income],['Toplam Gider',expense],['Net Gelir – Gider',net],['İadeler (ayrı)',round(refundRows.reduce((s,r)=>s+num(r[5]),0))]]}],widths:[16,16,16,16,16,16,16,16,16,16,16,16,16,16],columnCount:14,maxRows:50,freezeRows:2,zoom:85,
+   blocks:[{startRow:4,headers:['Gösterge','Değer (₺)'],rows:[['Toplam Gelir',income],['Toplam Gider',expense],['Net Gelir – Gider',net],['İadeler (ayrı)',round(refundRows.reduce((s,r)=>s+num(r[5]),0))]]},{startRow:48,sectionTitle:'RAPORLAMA NOTU',headers:['Not'],rows:[['Aylık grafik faaliyet türü Gelir ve Gider kayıtlarını karşılaştırır.'],['İade ve YS Cüzdan hareketleri gelir/gider toplamlarına karıştırılmaz.'],['Hesap grafiği dönem içi gelir eksi gider hareketini gösterir; bakiye değildir.'],['YS Cüzdan mutabakatı ayrı sayfada izlenir.']]}],
    charts:[
     {type:'bar',title:'Aylık Gelir ve Gider',categoriesFormula:"'Aylık Analiz'!$A$5:$A$"+Math.max(5,4+monthRows.length),categories:monthRows.map(r=>r[0]),series:[{name:'Gelir',formula:"'Aylık Analiz'!$B$5:$B$"+(4+monthRows.length),values:monthRows.map(r=>r[1]),color:COLORS.green},{name:'Gider',formula:"'Aylık Analiz'!$C$5:$C$"+(4+monthRows.length),values:monthRows.map(r=>r[2]),color:COLORS.red}],anchor:{fromCol:0,fromRow:10,toCol:7,toRow:28}},
     {type:'bar',title:'Kategori Bazında Gider',categoriesFormula:"'Kategori Analizi'!$A$5:$A$"+Math.max(5,4+catExpenseRows.length),categories:catExpenseRows.map(x=>x[0]),series:[{name:'Gider',formula:"'Kategori Analizi'!$B$5:$B$"+(4+catExpenseRows.length),values:catExpenseRows.map(x=>x[1]),color:COLORS.red}],barDir:'bar',anchor:{fromCol:7,fromRow:10,toCol:13,toRow:28}},
@@ -150,7 +151,7 @@ function cellXml(ref,value,style){
  return '<c r="'+ref+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
 }
 function sheetXml(sheet,index){
- const blocks=sheet.blocks||[{startRow:4,headers:sheet.headers||[],rows:sheet.rows||[]}],maxCols=Math.max(1,...blocks.map(b=>(b.headers||[]).length)),lastCol=col(maxCols),cells=new Map(),merges=['A1:'+lastCol+'1','A2:'+lastCol+'2'],rowHeights=new Map([[1,36],[2,32]]),filterBlock=sheet.filterBlock==null?0:sheet.filterBlock;
+ const blocks=sheet.blocks||[{startRow:4,headers:sheet.headers||[],rows:sheet.rows||[]}],maxCols=Math.max(sheet.columnCount||1,1,...blocks.map(b=>(b.headers||[]).length)),lastCol=col(maxCols),cells=new Map(),merges=['A1:'+lastCol+'1','A2:'+lastCol+'2'],rowHeights=new Map([[1,36],[2,32]]),filterBlock=sheet.filterBlock==null?0:sheet.filterBlock;
  function put(r,c,str){if(!cells.has(r))cells.set(r,[]);cells.get(r)[c-1]=str}
  put(1,1,cellXml('A1',sheet.title||sheet.name,1));put(2,1,cellXml('A2',sheet.subtitle||'',2));
  blocks.forEach((b,bi)=>{
@@ -161,7 +162,7 @@ function sheetXml(sheet,index){
   rows.forEach((row,ri)=>{const rn=dataStart+ri;rowHeights.set(rn,21);(row||[]).forEach((v,j)=>{const st=styleFor(headers[j],v,ri);put(rn,j+1,cellXml(col(j+1)+rn,v,st))})});
   if(bi===filterBlock&&rows.length&&headers.length){sheet._filterRef=col(1)+headerRow+':'+col(headers.length)+(dataStart+rows.length-1)}
  });
- const ordered=Array.from(cells.keys()).sort((a,b)=>a-b),lastRow=Math.max(2,...ordered),rowXml=[];
+ const ordered=Array.from(cells.keys()).sort((a,b)=>a-b),lastRow=Math.max(sheet.maxRows||2,...ordered),rowXml=[];
  ordered.forEach(r=>{const arr=cells.get(r)||[],parts=[];for(let i=0;i<arr.length;i++)if(arr[i])parts.push(arr[i]);rowXml.push('<row r="'+r+'"'+(rowHeights.has(r)?' ht="'+rowHeights.get(r)+'" customHeight="1"':'')+'>'+parts.join('')+'</row>')});
  const widths=sheet.widths||[],cols=[];for(let i=0;i<maxCols;i++){const w=widths[i]||18;cols.push('<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>')}
  const ySplit=sheet.freezeRows||4,xSplit=sheet.freezeCols||0,topLeft=col(xSplit+1)+(ySplit+1),pane=xSplit&&ySplit?'<pane xSplit="'+xSplit+'" ySplit="'+ySplit+'" topLeftCell="'+topLeft+'" activePane="bottomRight" state="frozen"/>':ySplit?'<pane ySplit="'+ySplit+'" topLeftCell="A'+(ySplit+1)+'" activePane="bottomLeft" state="frozen"/>':'';
@@ -239,7 +240,7 @@ function strCache(values){return '<c:strCache><c:ptCount val="'+values.length+'"
 function numCache(values){return '<c:numCache><c:formatCode>#,##0.00</c:formatCode><c:ptCount val="'+values.length+'"/>'+values.map((v,i)=>'<c:pt idx="'+i+'"><c:v>'+num(v)+'</c:v></c:pt>').join('')+'</c:numCache>'}
 function seriesXml(s,index,chart){
  const tx='<c:tx><c:v>'+xml(s.name)+'</c:v></c:tx>',cat='<c:cat><c:strRef><c:f>'+xml(chart.categoriesFormula)+'</c:f>'+strCache(chart.categories.length?chart.categories:['Veri yok'])+'</c:strRef></c:cat>',values=s.values.length?s.values:[0],valXml='<c:val><c:numRef><c:f>'+xml(s.formula)+'</c:f>'+numCache(values)+'</c:numRef></c:val>',sp='<c:spPr><a:solidFill><a:srgbClr val="'+(s.color||COLORS.blue)+'"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>';
- return '<c:ser><c:idx val="'+index+'"/><c:order val="'+index+'"/>'+tx+cat+valXml+sp+'</c:ser>';
+ return '<c:ser><c:idx val="'+index+'"/><c:order val="'+index+'"/>'+tx+sp+cat+valXml+'</c:ser>';
 }
 function chartXml(chart){
  const cats=chart.categories.length?chart.categories:['Veri yok'],series=chart.series.map((s,i)=>seriesXml(s,i,{categoriesFormula:chart.categoriesFormula,categories:cats})).join('');
