@@ -409,6 +409,24 @@ export function accountBalanceAtDateCore(
             : transaction.amount || 0
         );
       }
+      // A customer pays physical cash to the courier while the platform
+      // deducts its own amount from the YS wallet. Apply the full physical
+      // amount to the cash account as the second side of that same event.
+      if (
+        transaction.ysWalletAction === 'customer_collection' &&
+        transaction.ysPhysicalCashToCash === true &&
+        String(transaction.ysCashAccountName || 'Nakit') === name
+      ) {
+        const cashImpact = Math.max(
+          0,
+          Number(
+            transaction.ysCashImpact !== undefined
+              ? transaction.ysCashImpact
+              : transaction.physicalCash || 0
+          ) || 0
+        );
+        balance += cashImpact;
+      }
     } else if (String(transaction.account || '') === name) {
       balance += Number(transaction.amount || 0);
     }
@@ -516,6 +534,20 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         );
         if (out[cashName] !== undefined) {
           out[cashName] = roundMoney(out[cashName] - cashImpact);
+        }
+      }
+      if (
+        walletAccount &&
+        t.ysWalletAction === 'customer_collection' &&
+        t.ysPhysicalCashToCash === true
+      ) {
+        const cashName = String(t.ysCashAccountName || 'Nakit');
+        const cashImpact = Math.max(
+          0,
+          Number(t.ysCashImpact !== undefined ? t.ysCashImpact : t.physicalCash || 0) || 0
+        );
+        if (out[cashName] !== undefined) {
+          out[cashName] = roundMoney(out[cashName] + cashImpact);
         }
       }
       return;

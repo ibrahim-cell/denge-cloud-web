@@ -314,3 +314,59 @@ test('YS bakiye dökümü açılış, cüzdan hareketi ve transferleri ayrı gö
   assert.equal(breakdown.total, calculated);
   assert.equal(breakdown.total, -1056.59);
 });
+
+
+test('YS mahsuplaşması cüzdanı artırır; sonraki müşteri tahsilatında fiziki nakit Ana Nakit’e tam aktarılır', () => {
+  const accounts = [
+    { name: 'Nakit', type: 'cash', openingBalance: 200 },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 300 }
+  ];
+  const settlement = {
+    id: 'settlement-1', date: '2026-12-20', type: 'ys_wallet',
+    account: 'YS Cüzdan', ysWalletAction: 'weekly_settlement', amount: 1000
+  };
+  const collection = {
+    id: 'collection-1', date: '2026-12-21', type: 'ys_wallet',
+    account: 'YS Cüzdan', ysWalletAction: 'customer_collection',
+    amount: -408.99, physicalCash: 410, ysCashAmount: 408.99,
+    ysCashAccountName: 'Nakit', ysCashImpact: 410,
+    ysPhysicalCashToCash: true
+  };
+  const isYsCourierAccount = (account) => account.name === 'YS Cüzdan';
+  const afterSettlement = computedBalancesCore(accounts, [settlement], {
+    today: '2026-12-22', accountTypeOf, isYsCourierAccount
+  });
+  assert.equal(afterSettlement['YS Cüzdan'], 1300);
+  assert.equal(afterSettlement.Nakit, 200);
+
+  const transactions = [settlement, collection];
+  const afterCollection = computedBalancesCore(accounts, transactions, {
+    today: '2026-12-22', accountTypeOf, isYsCourierAccount
+  });
+  assert.equal(afterCollection['YS Cüzdan'], 891.01);
+  assert.equal(afterCollection.Nakit, 610);
+
+  const cashAsOf = accountBalanceAtDateCore(
+    accounts[0], '2026-12-22', transactions, 200,
+    accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  assert.equal(cashAsOf, 610);
+});
+
+test('önceki YS müşteri tahsilatları yeni fiziki nakit aktarımını otomatik devralmaz', () => {
+  const accounts = [
+    { name: 'Nakit', type: 'cash', openingBalance: 200 },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 300 }
+  ];
+  const legacyCollection = {
+    date: '2026-12-20', type: 'ys_wallet', account: 'YS Cüzdan',
+    ysWalletAction: 'customer_collection', amount: -408.99,
+    physicalCash: 410, ysCashAmount: 408.99
+  };
+  const balances = computedBalancesCore(accounts, [legacyCollection], {
+    today: '2026-12-22', accountTypeOf,
+    isYsCourierAccount: (account) => account.name === 'YS Cüzdan'
+  });
+  assert.equal(balances.Nakit, 200);
+  assert.equal(balances['YS Cüzdan'], -108.99);
+});
