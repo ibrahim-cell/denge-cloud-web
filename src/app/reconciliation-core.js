@@ -24,7 +24,7 @@ export function classifyYsWalletTransactionCore(transaction){
  if(/firma ek bakiye|company credit/.test(words))return 'company_credit';
  if(/mahsuplasma|weekly settlement/.test(words))return 'weekly_settlement';
  if(/para yatirma|wallet deposit/.test(words))return 'wallet_deposit';
- if(/cuzdana bakiye ekle|nakit bakiye yukle|cash top up/.test(words))return 'cash_top_up';
+ if(/cuzdana bakiye ekle|cuzdanina bakiye ekle|nakit bakiye yukle|cash top up/.test(words))return 'cash_top_up';
  if(/musteri tahsilati|tahsilat/.test(words))return 'customer_collection';
  return 'unknown';
 }
