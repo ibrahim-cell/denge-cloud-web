@@ -283,6 +283,52 @@ function limOver(balance, limit) {
  * Hesabın belirli tarihteki bakiyesi (tek kaynak).
  * openingBalance + işlemler + (kredi ise) limit delta geçmişi.
  */
+/**
+ * Explain the dated YS wallet balance without mutating transaction history.
+ * Splits the same signed ledger into opening, wallet, transfer and legacy movements.
+ */
+export function ysWalletBalanceBreakdownCore(
+  account,
+  date,
+  transactions,
+  openingBalance,
+  accountTypeOf,
+  transferAmountOf = transferAmountOfCore,
+  transferAccountsOf = transferAccountsOfCore
+) {
+  const name = String((account && account.name) || '');
+  const createdDate = String((account && account.createdAt) || '').slice(0, 10);
+  if (createdDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(createdDate) && createdDate > date) {
+    return { active: false, opening: 0, walletMovements: 0, transferIn: 0, transferOut: 0, otherMovements: 0, total: null, counts: { wallet: 0, transfers: 0, other: 0 } };
+  }
+  let walletMovements = 0, transferIn = 0, transferOut = 0, otherMovements = 0;
+  const counts = { wallet: 0, transfers: 0, other: 0 };
+  (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
+    if (!transaction || transaction.ysCompanyCashIncome === true || transaction.ysWalletReleaseIncome === true || transaction.ysTipExpense === true) return;
+    const txDate = String(transaction.date || '').slice(0, 10);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(txDate) || txDate > date) return;
+    const type = transaction.type || (String(transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
+    if (type === 'transfer') {
+      const amount = Math.abs(Number(transferAmountOf(transaction)) || 0);
+      const pair = transferAccountsOf(transaction);
+      if (pair.to === name) { transferIn = roundMoney(transferIn + amount); counts.transfers += 1; }
+      if (pair.from === name) { transferOut = roundMoney(transferOut + amount); counts.transfers += 1; }
+      return;
+    }
+    if (String(transaction.account || '') !== name) return;
+    if (type === 'ys_wallet') {
+      walletMovements = roundMoney(walletMovements + (Number(transaction.amount) || 0));
+      counts.wallet += 1;
+    } else {
+      otherMovements = roundMoney(otherMovements + (Number(transaction.amount) || 0));
+      counts.other += 1;
+    }
+  });
+  const opening = roundMoney(openingBalance);
+  const total = roundMoney(opening + walletMovements + transferIn - transferOut + otherMovements);
+  return { active: true, opening, walletMovements, transferIn, transferOut, otherMovements, total, counts };
+}
+
 export function accountBalanceAtDateCore(
   account,
   date,
