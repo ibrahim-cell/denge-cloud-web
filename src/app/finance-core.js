@@ -298,7 +298,7 @@ export function ysWalletBalanceBreakdownCore(
 ) {
   const name = String((account && account.name) || '');
   const createdDate = String((account && account.createdAt) || '').slice(0, 10);
-  if (createdDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(createdDate) && createdDate > date) {
+  if (createdDate && /^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) {
     return { active: false, opening: 0, walletMovements: 0, transferIn: 0, transferOut: 0, otherMovements: 0, total: null, counts: { wallet: 0, transfers: 0, other: 0 } };
   }
   let walletMovements = 0, transferIn = 0, transferOut = 0, otherMovements = 0;
@@ -306,7 +306,7 @@ export function ysWalletBalanceBreakdownCore(
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
     if (!transaction || transaction.ysCompanyCashIncome === true || transaction.ysWalletReleaseIncome === true || transaction.ysTipExpense === true) return;
     const txDate = String(transaction.date || '').slice(0, 10);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(txDate) || txDate > date) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate) || txDate > date) return;
     const type = transaction.type || (String(transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       const amount = Math.abs(Number(transferAmountOf(transaction)) || 0);
