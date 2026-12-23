@@ -10,6 +10,7 @@ import {
   debtOutstandingCore,
   debtPrincipalRemainingCore,
   ysCompanyCreditAllocationCore,
+  ysWalletBalanceBreakdownCore,
   visibleTransactionHistoryCore
 } from '../src/app/finance-core.js';
 
@@ -279,4 +280,32 @@ test('YS firma ek bakiyesi sıfır veya negatif tutarı kabul etmez', () => {
   assert.equal(result.valid, false);
   assert.equal(result.ysBalanceAfter, -100);
   assert.equal(result.cashBalanceAfter, 250);
+});
+
+test('YS bakiye dökümü açılış, cüzdan hareketi ve transferleri ayrı gösterip ana hesaplamayla eşleşir', () => {
+  const account = { name: 'YS Cüzdan', type: 'cash', createdAt: '2026-01-01' };
+  const transactions = [
+    { date: '2026-01-02', type: 'ys_wallet', account: 'YS Cüzdan', amount: -1016.59 },
+    { date: '2026-01-03', type: 'ys_wallet', account: 'YS Cüzdan', amount: 300 },
+    { date: '2026-01-04', type: 'transfer', transferAmount: 200, fromAccount: 'Nakit', toAccount: 'YS Cüzdan' },
+    { date: '2026-01-05', type: 'transfer', transferAmount: 50, fromAccount: 'YS Cüzdan', toAccount: 'Nakit' },
+    { date: '2026-01-06', type: 'income', account: 'YS Cüzdan', amount: 10 },
+    { date: '2026-01-07', type: 'ys_wallet', account: 'YS Cüzdan', amount: 999, ysWalletReleaseIncome: true },
+    { date: '2026-01-09', type: 'ys_wallet', account: 'YS Cüzdan', amount: 999 }
+  ];
+  const breakdown = ysWalletBalanceBreakdownCore(
+    account, '2026-01-08', transactions, -500,
+    accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  const calculated = accountBalanceAtDateCore(
+    account, '2026-01-08', transactions, -500,
+    accountTypeOf, transferAmountOf, transferAccountsOf
+  );
+  assert.equal(breakdown.opening, -500);
+  assert.equal(breakdown.walletMovements, -716.59);
+  assert.equal(breakdown.transferIn, 200);
+  assert.equal(breakdown.transferOut, 50);
+  assert.equal(breakdown.otherMovements, 10);
+  assert.equal(breakdown.total, calculated);
+  assert.equal(breakdown.total, -1056.59);
 });
