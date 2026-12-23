@@ -77,3 +77,24 @@ export function summarizeReconciliationRowsCore(rows){
 }
 export function reconciliationDifferenceCore(actual,calculated){if(actual===null||actual===undefined||actual===''||calculated===null||calculated===undefined||calculated==='')return null;const a=Number(actual),c=Number(calculated);return Number.isFinite(a)&&Number.isFinite(c)?roundMoney(a-c):null}
 export function reconciliationCanCloseCore({ysDifference,pendingCount=0}={}){return ysDifference===0&&Number(pendingCount)===0}
+
+
+/**
+ * Resolve the exact transaction group for a YS deletion.
+ * A missing reconciliation id means the record is standalone; it must never
+ * act as a wildcard that matches every other id-less YS wallet movement.
+ */
+export function ysTransactionDeletionGroupCore(transactions, transactionId) {
+ const list = Array.isArray(transactions) ? transactions : [];
+ const target = list.find(item => item && String(item.id) === String(transactionId));
+ if (!target) return [];
+ const key = String(target.ysReconciliationId || target.reconciliationId || '').trim();
+ if (!key) return [target];
+ return list.filter(item =>
+  item &&
+  (
+   String(item.id) === String(target.id) ||
+   String(item.ysReconciliationId || item.reconciliationId || '').trim() === key
+  )
+ );
+}

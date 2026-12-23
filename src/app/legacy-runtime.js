@@ -1,7 +1,7 @@
 import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
-import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore } from './reconciliation-core.js';
+import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore, ysTransactionDeletionGroupCore } from './reconciliation-core.js';
 import { isAccountClosedCore, canUseAccountForNewTransactionsCore } from './account-lifecycle.js';
 
 (function(){
@@ -4083,10 +4083,10 @@ async function deleteTransactionAndSync(id){
  const isYsReconciliation=deletedTx.type==='ys_wallet'||!!deletedTx.ysReconciliationId;
  const debt=deletedTx.type==='debt'?findDebtForTransaction(deletedTx):null;
  if(isYsReconciliation){
-  const reconciliationId=String(deletedTx.ysReconciliationId||deletedTx.reconciliationId||'');
-  const linked=(data.transactions||[]).filter(item=>item.type==='ys_wallet'&&String(item.ysReconciliationId||item.reconciliationId||'')===reconciliationId||item.ysReconciliationId&&String(item.ysReconciliationId)===reconciliationId);
+  const linked=ysTransactionDeletionGroupCore(data.transactions,id);
+  const linkedIds=new Set(linked.map(item=>String(item.id)));
   linked.forEach(item=>markTransactionDeleted(item.id));
-  data.transactions=(data.transactions||[]).filter(item=>!(item.type==='ys_wallet'&&String(item.ysReconciliationId||item.reconciliationId||'')===reconciliationId||item.ysReconciliationId&&String(item.ysReconciliationId)===reconciliationId));
+  data.transactions=(data.transactions||[]).filter(item=>!linkedIds.has(String(item.id)));
  }else if(debt){
   const isOrigin=String(debt.openingTransactionId||'')===String(deletedTx.id)||!isDebtPaymentTransaction(deletedTx);
   if(isOrigin){

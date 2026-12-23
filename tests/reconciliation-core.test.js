@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationCanCloseCore} from '../src/app/reconciliation-core.js';
+import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationCanCloseCore,ysTransactionDeletionGroupCore} from '../src/app/reconciliation-core.js';
 const range={ysAccountName:'YS Cüzdan',startDate:'2026-12-15',endDate:'2026-12-17'};
 test('müşteri tahsilatı tek YS Tahsilât satırı ve pozitif Bahşiş oluşturur',()=>{
  const rows=buildReconciliationRowsCore([{id:'c1',type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-496.69,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'customer_collection',physicalCash:500,ysCashAmount:496.69,cashDifference:3.31}],range),sum=summarizeReconciliationRowsCore(rows);
@@ -44,4 +44,27 @@ test('YS cüzdanına bakiye ekleme para yatırmadan ayrı sınıflandırılır',
  const rows=buildReconciliationRowsCore([{id:'topup',type:'ys_wallet',name:'YS Cüzdanına Bakiye Ekle',amount:300,date:'2026-12-16',account:'YS Cüzdan'}],range);
  assert.equal(rows[0].category,'NAKIT_YUKLEME');
  assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,0);
+});
+
+
+test('ID alanı olmayan YS mahsuplaşması silinirken diğer ID alanı olmayan YS hareketlerine dokunulmaz',()=>{
+ const settlement={id:'settlement-to-delete',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'weekly_settlement',amount:1000};
+ const oldCollection={id:'older-collection',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'customer_collection',amount:-450};
+ const oldDeposit={id:'older-deposit',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'wallet_deposit',amount:500};
+ const rows=[settlement,oldCollection,oldDeposit];
+ assert.deepEqual(ysTransactionDeletionGroupCore(rows,settlement.id),[settlement]);
+ assert.equal(rows.length,3);
+});
+
+test('mutabakat ID alanı olan müşteri tahsilatında yalnızca aynı ID ile bağlı satırlar silinir',()=>{
+ const collection={id:'collection-root',type:'ys_wallet',ysReconciliationId:'rec-1',account:'YS Cüzdan',ysWalletAction:'customer_collection',amount:-400};
+ const linkedMirror={id:'collection-mirror',type:'income',ysReconciliationId:'rec-1',account:'Nakit',amount:450};
+ const unrelated={id:'unrelated-collection',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'customer_collection',amount:-100};
+ const rows=[collection,linkedMirror,unrelated];
+ assert.deepEqual(ysTransactionDeletionGroupCore(rows,collection.id),[collection,linkedMirror]);
+ assert.equal(rows.length,3);
+});
+
+test('YS kaydı bulunamazsa silme grubu boş döner',()=>{
+ assert.deepEqual(ysTransactionDeletionGroupCore([], 'missing'),[]);
 });
