@@ -5,6 +5,29 @@ function amountOf(v){const n=Number(v);return Number.isFinite(n)?roundMoney(n):0
 function dateOf(t){return String(t&&(t.date||t.createdAt)||'').slice(0,10)}
 function statusOf(t,fallback='matched'){const s=String(t&&t.status||'');return VALID_STATUSES.has(s)?s:fallback}
 function normalizedText(v){return String(v||'').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim()}
+/**
+ * Tek sınıflandırma kaynağı: yeni action değerlerini ve eski ad/kategori
+ * etiketlerini aynı işlem türüne eşler. Detay, düzenleme ve özet bu sonucu kullanır.
+ */
+export function classifyYsWalletTransactionCore(transaction){
+ const action=normalizedText(transaction&&transaction.ysWalletAction);
+ const actionMap={
+  'company_credit':'company_credit',
+  'weekly_settlement':'weekly_settlement',
+  'settlement':'weekly_settlement',
+  'wallet_deposit':'wallet_deposit',
+  'cash_top_up':'cash_top_up',
+  'customer_collection':'customer_collection'
+ };
+ if(Object.prototype.hasOwnProperty.call(actionMap,action))return actionMap[action];
+ const words=normalizedText(transaction&&transaction.name)+' '+normalizedText(transaction&&transaction.category);
+ if(/firma ek bakiye|company credit/.test(words))return 'company_credit';
+ if(/mahsuplasma|weekly settlement/.test(words))return 'weekly_settlement';
+ if(/para yatirma|wallet deposit/.test(words))return 'wallet_deposit';
+ if(/cuzdana bakiye ekle|nakit bakiye yukle|cash top up/.test(words))return 'cash_top_up';
+ if(/musteri tahsilati|tahsilat/.test(words))return 'customer_collection';
+ return 'unknown';
+}
 /** Read-only YS wallet projection: only a positive physical cash difference becomes a Nakit tip. */
 export function buildReconciliationRowsCore(transactions,options={}){
  const list=Array.isArray(transactions)?transactions:[],account=String(options.ysAccountName||''),from=String(options.startDate||''),to=String(options.endDate||''),rows=[];
@@ -13,12 +36,18 @@ export function buildReconciliationRowsCore(transactions,options={}){
  list.forEach(t=>{
   if(!t||!inPeriod(t))return;
   if(t.type==='ys_wallet'&&String(t.account||'')===account){
-   const action=normalizedText(t.ysWalletAction),words=normalizedText(t.name)+' '+normalizedText(t.category);
-   if(action==='company_credit'){add(t,'MAHSUPLASMA',amountOf(t.amount),'Mahsuplaşma',t.note||'Firma tarafından haftalık olarak YS Cüzdanına yansıtılan mahsuplaşma tutarı');return}
-   if(action==='cash_top_up'){add(t,'NAKIT_YUKLEME',amountOf(t.amount),'YS Cüzdanına Bakiye Ekle',t.note||'Yalnızca YS Cüzdanını artırır; Ana Nakit etkilenmez');return}
-   if(action==='wallet_deposit'||/para yatirma/.test(words)){add(t,'PARA_YATIRMA',amountOf(t.amount),t.name||'Para Yatırma',t.note||t.reference||'YS Cüzdanına yatırılan gerçek tutar');return}
-   if(action==='weekly_settlement'||action==='settlement'||/mahsuplasma|weekly settlement/.test(words)){add(t,'MAHSUPLASMA',amountOf(t.amount),t.name||'Haftalık Mahsuplaşma',t.note||t.reference||'Yemeksepeti haftalık mahsuplaşma hareketi');return}
-   if(action==='customer_collection'||/musteri tahsilati|tahsilat/.test(words)){
+   const classification=classifyYsWalletTransactionCore(t);
+   if(classification==='company_credit'||classification==='weekly_settlement'){
+    add(t,'MAHSUPLASMA',amountOf(t.amount),'Mahsuplaşma',t.note||t.reference||'Firma tarafından haftalık olarak YS Cüzdanına yansıtılan mahsuplaşma tutarı');return;
+   }
+   if(classification==='cash_top_up'){
+    add(t,'NAKIT_YUKLEME',amountOf(t.amount),'YS Cüzdanına Bakiye Ekle',t.note||'Yalnızca YS Cüzdanını artırır; Ana Nakit etkilenmez');return;
+   }
+   if(classification==='wallet_deposit'){
+    const value=amountOf(t.amount);
+    add(t,'PARA_YATIRMA',value,t.name||'Para Yatırma',t.note||t.reference||'YS Cüzdanına yatırılan gerçek tutar',value>0?'matched':'pending');return;
+   }
+   if(classification==='customer_collection'){
     const physical=amountOf(t.physicalCash),platform=Math.abs(amountOf(t.ysCashAmount!==undefined?t.ysCashAmount:t.amount));
     const difference=t.cashDifference!==undefined?amountOf(t.cashDifference):roundMoney(physical-platform);
     const valid=physical>0&&platform>0,integrity=Math.abs(roundMoney(physical-platform-difference))<=TOLERANCE,rowStatus=valid?(integrity?'matched':'diff'):'pending';
@@ -28,8 +57,7 @@ export function buildReconciliationRowsCore(transactions,options={}){
     else if(difference< -TOLERANCE)add(t,'NAKIT_EKSIK',difference,'Eksik Tahsilat','Fiziksel nakit eksiği yalnızca izlenir; Ana Nakit azaltılmaz',rowStatus);
     return;
    }
-   if(/tahsilat/.test(words)){add(t,'TAHSILAT',amountOf(t.amount),t.name||'Tahsilât',t.note||'YS Cüzdan tahsilât hareketi','matched');return}
-   add(t,'UNKNOWN',amountOf(t.amount),t.name||'YS Cüzdan Hareketi',t.note||'İşlem türü doğrulanamadı; kapanış öncesi kontrol edilmeli','pending');return;
+   add(t,'UNKNOWN',amountOf(t.amount),t.name||t.category||'YS Cüzdan Hareketi',t.note||t.reference||'İşlem türü doğrulanamadı; kapanış öncesi kontrol edilmeli','pending');return;
   }
   if(t.type==='transfer'){
    const f=String(t.fromAccount||t.sourceAccount||''),toName=String(t.toAccount||t.targetAccount||t.account||'');
@@ -44,7 +72,7 @@ export function summarizeReconciliationRowsCore(rows){
  const s={paraYatirma:{total:0,count:0},tahsilat:{total:0,count:0},mahsuplasma:{total:0,count:0},bahsis:{total:0,count:0},pendingCount:0,diffCount:0};
  (Array.isArray(rows)?rows:[]).forEach(r=>{if(!r)return;if(r.status==='pending')s.pendingCount++;if(r.status==='diff')s.diffCount++;const a=amountOf(r.amount);let target=null;
   switch(r.category){case'PARA_YATIRMA':target=s.paraYatirma;break;case'TAHSILAT':target=s.tahsilat;break;case'MAHSUPLASMA':target=s.mahsuplasma;break;case'BAHSIS':target=s.bahsis;break;default:return}
-  target.total=roundMoney(target.total+(r.category==='MAHSUPLASMA'?a:Math.abs(a)));target.count++;
+  target.total=roundMoney(target.total+(r.category==='TAHSILAT'?Math.abs(a):a));target.count++;
  });return s;
 }
 export function reconciliationDifferenceCore(actual,calculated){if(actual===null||actual===undefined||actual===''||calculated===null||calculated===undefined||calculated==='')return null;const a=Number(actual),c=Number(calculated);return Number.isFinite(a)&&Number.isFinite(c)?roundMoney(a-c):null}
