@@ -297,8 +297,13 @@ test('YS bakiye dökümü açılış, cüzdan hareketi ve transferleri ayrı gö
     account, '2026-01-08', transactions, -500,
     accountTypeOf, transferAmountOf, transferAccountsOf
   );
+  // Match the runtime normalizer: automatic mirror rows are excluded before ledger calculation.
+  const normalized = transactions.filter((transaction) => transaction
+    && transaction.ysCompanyCashIncome !== true
+    && transaction.ysWalletReleaseIncome !== true
+    && transaction.ysTipExpense !== true);
   const calculated = accountBalanceAtDateCore(
-    account, '2026-01-08', transactions, -500,
+    account, '2026-01-08', normalized, -500,
     accountTypeOf, transferAmountOf, transferAccountsOf
   );
   assert.equal(breakdown.opening, -500);
