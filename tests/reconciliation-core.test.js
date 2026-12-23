@@ -22,3 +22,26 @@ test('gerçek YS Para Yatırma ayrıdır',()=>{const rows=buildReconciliationRow
 test('eski açık Mahsuplaşma etiketli YS kaydı gerçek haftalık mahsuplaşma kabul edilir',()=>{const rows=buildReconciliationRowsCore([{id:'s',type:'ys_wallet',name:'Mahsuplaşma',amount:900,date:'2026-12-16',account:'YS Cüzdan'}],range);assert.equal(rows[0].category,'MAHSUPLASMA')});
 test('bilinmeyen YS hareketi kapanışı engeller',()=>{const rows=buildReconciliationRowsCore([{id:'u',type:'ys_wallet',account:'YS Cüzdan',amount:80,date:'2026-12-16'}],range),sum=summarizeReconciliationRowsCore(rows);assert.equal(sum.pendingCount,1);assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:sum.pendingCount}),false)});
 test('kapanış sadece YS farkı sıfır ve bekleyen kontrol yoksa yapılır',()=>{assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:0}),true);assert.equal(reconciliationCanCloseCore({ysDifference:0.01,pendingCount:0}),false);assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:1}),false)});
+
+test('eski firma ek bakiyesi etiketi action alanı olmadan mahsuplaşma olarak tanınır',()=>{
+ const rows=buildReconciliationRowsCore([{id:'legacy-firm',type:'ys_wallet',name:'Firma Ek Bakiyesi',amount:840,date:'2026-12-16',account:'YS Cüzdan'}],range);
+ assert.equal(rows[0].category,'MAHSUPLASMA');
+ assert.equal(summarizeReconciliationRowsCore(rows).mahsuplasma.total,840);
+});
+test('eski Para Yatırma etiketi action alanı olmadan aynı kategoride açılır',()=>{
+ const rows=buildReconciliationRowsCore([{id:'legacy-deposit',type:'ys_wallet',name:'Para Yatırma',amount:650,date:'2026-12-16',account:'YS Cüzdan'}],range);
+ assert.equal(rows[0].category,'PARA_YATIRMA');
+ assert.equal(rows[0].title,'Para Yatırma');
+});
+test('negatif para yatırma hareketi özet tutarında pozitif gösterilmez ve kontrol bekler',()=>{
+ const rows=buildReconciliationRowsCore([{id:'bad-deposit',type:'ys_wallet',name:'Para Yatırma',amount:-125,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'wallet_deposit'}],range);
+ const sum=summarizeReconciliationRowsCore(rows);
+ assert.equal(rows[0].status,'pending');
+ assert.equal(sum.paraYatirma.total,-125);
+ assert.equal(sum.pendingCount,1);
+});
+test('YS cüzdanına bakiye ekleme para yatırmadan ayrı sınıflandırılır',()=>{
+ const rows=buildReconciliationRowsCore([{id:'topup',type:'ys_wallet',name:'YS Cüzdanına Bakiye Ekle',amount:300,date:'2026-12-16',account:'YS Cüzdan'}],range);
+ assert.equal(rows[0].category,'NAKIT_YUKLEME');
+ assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,0);
+});
