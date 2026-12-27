@@ -401,7 +401,7 @@ export function accountBalanceAtDateCore(
       }
       if (
         transaction.ysWalletAction === 'cash_top_up' &&
-        String(transaction.ysCashAccountName || 'Nakit') === name
+        String(transaction.ysCashAccountName || 'YS Nakit') === name
       ) {
         balance -= Number(
           transaction.ysCashImpact !== undefined
@@ -415,17 +415,20 @@ export function accountBalanceAtDateCore(
       if (
         transaction.ysWalletAction === 'customer_collection' &&
         transaction.ysPhysicalCashToCash === true &&
-        String(transaction.ysCashAccountName || 'Nakit') === name
+        String(transaction.ysCashAccountName || 'YS Nakit') === name
       ) {
-        const cashImpact = Math.max(
-          0,
-          Number(
-            transaction.ysCashImpact !== undefined
-              ? transaction.ysCashImpact
-              : transaction.physicalCash || 0
-          ) || 0
-        );
+        const physical = Math.max(0, Number(transaction.physicalCash) || 0);
+        const platform = Math.abs(Number(transaction.ysCashAmount !== undefined ? transaction.ysCashAmount : transaction.amount) || 0);
+        const cashImpact = Math.max(0, Number(
+          transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
+        ) || 0);
         balance += cashImpact;
+      }
+      if (
+        transaction.ysWalletAction === 'customer_collection' &&
+        String(transaction.ysTipAccountName || 'Nakit') === name
+      ) {
+        balance += Math.max(0, Number(transaction.cashDifference) || 0);
       }
     } else if (String(transaction.account || '') === name) {
       balance += Number(transaction.amount || 0);
@@ -528,7 +531,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         out[account] = roundMoney(out[account] + Number(t.amount || 0));
       }
       if (walletAccount && t.ysWalletAction === 'cash_top_up') {
-        const cashName = String(t.ysCashAccountName || 'Nakit');
+        const cashName = String(t.ysCashAccountName || 'YS Nakit');
         const cashImpact = Number(
           t.ysCashImpact !== undefined ? t.ysCashImpact : t.amount || 0
         );
@@ -541,13 +544,19 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         t.ysWalletAction === 'customer_collection' &&
         t.ysPhysicalCashToCash === true
       ) {
-        const cashName = String(t.ysCashAccountName || 'Nakit');
-        const cashImpact = Math.max(
-          0,
-          Number(t.ysCashImpact !== undefined ? t.ysCashImpact : t.physicalCash || 0) || 0
-        );
+        const cashName = String(t.ysCashAccountName || 'YS Nakit');
+        const physical = Math.max(0, Number(t.physicalCash) || 0);
+        const platform = Math.abs(Number(t.ysCashAmount !== undefined ? t.ysCashAmount : t.amount) || 0);
+        const cashImpact = Math.max(0, Number(
+          t.ysCashImpact !== undefined ? t.ysCashImpact : Math.min(physical, platform)
+        ) || 0);
         if (out[cashName] !== undefined) {
           out[cashName] = roundMoney(out[cashName] + cashImpact);
+        }
+        const tipName = String(t.ysTipAccountName || 'Nakit');
+        const tip = Math.max(0, Number(t.cashDifference) || 0);
+        if (tip > 0 && out[tipName] !== undefined) {
+          out[tipName] = roundMoney(out[tipName] + tip);
         }
       }
       return;
