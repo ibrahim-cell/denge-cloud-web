@@ -1,38 +1,63 @@
-# Denge Cloud — Vite geçişi
+# Denge Cloud — geliştirme ve yayın rehberi
 
-## Yapı
+## Teknoloji
 
-- `index.html`: Vite HTML giriş noktası.
-- `src/main.js`: uygulamanın modül giriş noktası; stilleri ve mevcut uygulama çalışma zamanını bağlar.
-- `src/styles/app.css`: mevcut arayüz stilleri (işlev/renk davranışı değiştirilmeden ayrıştırıldı).
-- `src/app/legacy-runtime.js`: uygulama arayüzü ve geçiş uyumluluğu. Sabit uygulama kabuğu, alt menü ve hızlı işlem düğmesi yeniden oluşturulmaz; her render'da yalnızca ana içerik alanı güncellenir.
-- `src/app/finance-core.js`: tarihsel hesap bakiyesi, kredi limiti geçmişi ve borç/faiz hesapları için saf hesaplama fonksiyonları.
-- `src/app/modal-accessibility.js`: dinamik pencerelerde erişilebilir dialog adları, başlangıç odağı ve Tab odak tuzağı.
-- `public/`: WebView, PWA ve çalışma zamanının doğrudan URL ile kullandığı statik dosyalar. `cloud-config.js`, `cloud-sync.js`, `export-tools.js`, `service-worker.js` ve marka varlıkları burada kalır. `public/index.html` kullanılmaz; tek HTML giriş noktası kökteki `index.html` dosyasıdır.
+- Vite 8
+- Vanilla JavaScript ES modules
+- CSS
+- Supabase Auth + PostgREST (RLS korumalı istemci erişimi)
+- Vercel Functions (bildirim uç noktaları)
+- PWA Service Worker
 
-## Komutlar
+## Yerel geliştirme
 
-- `npm install`
-- `npm run dev`
-- `npm test` — finans hesaplama regresyon testleri
-- `npm run check` — JavaScript sözdizimi ve testler
-- `npm run build` — testleri geçmeden Vite üretim çıktısını oluşturmaz
-- `npm run preview`
+Node.js 22 ve npm kullan:
 
-Üretim çıktısı `dist/` klasörüne yazılır. Vercel bu klasörü yayınlar.
+    npm install
+    npm run dev
 
-## Uyumluluk korumaları
+## Kontrol ve derleme
 
-- Finansal veri anahtarı `denge-v3` değiştirilmez.
-- Supabase / Cloud eşitleme köprüsü ve classic script yükleme sırası korunur.
-- Android WebView'in beklediği `window.__dengeHandleWidgetAction`, `window.__dengeAndroidBiometricResult`, `window.__dengeAndroidNotificationPermissionResult` ve `AndroidBridge` entegrasyonları korunur.
-- Service Worker aynı kök URL'den kaydedilir; üretilen Vite JS/CSS varlıkları ilk başarılı açılışta Service Worker tarafından dinamik olarak önbelleğe alınır.
-- Android native projesinin web uygulaması kaynağı olarak uzaktaki Production URL'sini kullanma davranışı değiştirilmez.
+    npm run check
+    npm run build
+    npm run preview
 
-## Tek HTML giriş noktası ve CI
+npm run check tüm uygulama, public ve API JavaScript dosyalarında sözdizimi kontrolü yapar; ardından finans, mutabakat, hesap yaşam döngüsü ve veri güvenliği testlerini çalıştırır.
 
-`index.html` Vite'ın tek HTML girişidir. `public/` yalnızca doğrudan yayınlanacak statik varlıkları içerir; aynı uygulama HTML'inin ikinci kopyası tutulmaz. Pull request ve `main` güncellemelerinde `Verify Vite build and finance tests` iş akışı `npm run check` ve `npm run build` komutlarını çalıştırır.
+Üretim çıktısı dist/ klasörüdür. Vercel ayarları vercel.json içinde tanımlıdır.
 
-## Sonraki refaktör
+## Kaynak yapısı
 
-Ana finansal çalışma zamanı ilk geçişte tek uyumluluk modülünde tutulur. Build doğrulandıktan sonra hesaplar, işlemler, transferler, borç/alacak, raporlar ve ayarlar modülleri; paylaşılan veri/olay sözleşmeleri ve regresyon testleri eklenerek kademeli ayrıştırılmalıdır. Bu ilk geçişte işlevleri ayrı dosyalara taşımak için geniş ölçekli yeniden yazım yapılmaz.
+- index.html: tek HTML giriş noktası.
+- src/main.js: stil ve uygulama modüllerini başlatır.
+- src/app/legacy-runtime.js: mevcut uygulama arayüzü ve geriye dönük veri uyumluluğu.
+- src/app/finance-core.js: hesap bakiyesi, tarihli bakiye, kredi kartı, kredi anaparası ve YS bakiye hesaplamaları.
+- src/app/reconciliation-core.js: YS mutabakat sınıflandırması, satır özeti ve kapatma koşulları.
+- src/app/data-safety.js: JSON yedeği, geri yükleme doğrulaması, çevrimdışı kayıt kuyruğu ve bulut çakışması.
+- src/app/account-lifecycle.js: hesap kapatma ve yeni işlem uygunluğu.
+- src/app/modal-accessibility.js ve keyboard-viewport.js: modal erişilebilirliği ve mobil klavye görünümü.
+- src/styles/: uygulamanın tek kaynak CSS dosyaları.
+- public/cloud-config.js: tarayıcı için public Supabase URL ve publishable/anon key.
+- public/cloud-sync.js: oturum, cihaz yerel verisi, bulut eşitleme ve çakışma çözümü.
+- public/export-tools.js: Excel/CSV raporları ve dosya indirme araçları.
+- public/service-worker.js: PWA önbelleği ve push bildirimleri.
+- public/site.webmanifest ve public/assets/brand/: PWA manifesti ve dağıtılan marka varlıkları.
+- api/notifications/: Vercel bildirim API uç noktaları.
+- supabase/migrations/: geçmişi korunan SQL şema değişiklikleri.
+- tests/: finans ve veri bütünlüğü regresyon testleri.
+
+## Veri güvenliği kuralları
+
+1. Bakiye tek kaynak olarak açılış bakiyesi ve işlem defterinden hesaplanır.
+2. Transfer tek kayıtla hem kaynak hem hedef hesabı etkiler.
+3. YS Nakit, YS Cüzdan ve Ana Nakit birbirine karıştırılmaz.
+4. Mutabakat başlangıç bakiyesi önceki işlemlere ikinci kez eklenmez.
+5. Hesap kapatma eski işlemleri ve borç kayıtlarını silmez.
+6. Yedek dışa aktarma, PIN ve oturum sırlarını içermez.
+7. Senkronizasyon yalnızca açık silme tombstone kayıtlarına göre silme uygular; eksik/eski cihaz anlık görüntüsü otomatik toplu silme sebebi değildir.
+
+## Yayın
+
+main dalına gönderilen değişiklikler Vercel üretim dağıtımını tetikler. Bu projede ayrıca preview dağıtımı oluşturulmaz. Veritabanı migration'ları frontend kod yayını sırasında kendiliğinden çalıştırılmaz.
+
+Supabase istemci ayarlarında yalnızca public publishable/anon key kullanılmalıdır. Service-role/secret anahtarlar yalnızca sunucu ortamında tutulur.

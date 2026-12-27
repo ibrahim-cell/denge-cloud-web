@@ -1,19 +1,20 @@
-# Denge Cloud Web — Vercel yayın paketi
+# Denge Cloud — Vercel yayın ayarları
 
-Bu paket statik HTML/PWA uygulamasıdır. Uygulama kökünde `index.html` bulunur; ek bir build adımı gerektirmez.
+Bu depo Vite kullanır. Vercel proje ayarları:
 
-## Vercel'e bağlama
+- Framework Preset: Other
+- Root Directory: repository root
+- Build Command: npm run build
+- Output Directory: dist
+- Install Command: npm install
+- Node.js: 22.x
 
-1. Bu klasörün tüm içeriğini yeni bir GitHub deposunun köküne yükleyin.
-2. Vercel Dashboard → Add New → Project yolundan bu depoyu içe aktarın.
-3. Framework Preset: **Other**.
-4. Root Directory: `./`.
-5. Build Command: boş / Override kapalı.
-6. Output Directory: boş / Override kapalı (Vercel kök dizindeki statik dosyaları sunar).
-7. Deploy.
+Aynı ayarlar vercel.json içinde tanımlıdır. HTML giriş noktası yalnızca kökteki index.html; dağıtılan dosyalar Vite tarafından dist/ altına hazırlanır.
 
-Yayın adresi oluştuktan sonra Supabase Authentication → URL Configuration bölümünde Site URL olarak `https://<vercel-domain>` girin. Redirect URL listesine aynı kökeni ve gerekli uygulama dönüş yollarını ekleyin.
+## Supabase istemci yapılandırması
 
-## Yapılandırma
+public/cloud-config.js yalnızca Project URL ve tarayıcıda kullanılabilen publishable/anon key değerlerini içerir. Service-role key, veritabanı parolası veya başka bir sunucu sırrı buraya konulmamalıdır.
 
-`cloud-config.js` içinde yalnızca Supabase Project URL ve public Publishable Key vardır. `service_role`/secret key içermez.
+## Yayın güvenliği
+
+Frontend yayını Supabase verilerini temizlemez veya migration çalıştırmaz. Şema değişikliği gerekiyorsa ayrıca incelenmiş ve sürümlenmiş bir migration olarak uygulanır. Kullanıcılar, hesaplar, işlemler, bulut anlık görüntüleri ve migration geçmişi rutin kod yayınının dışında tutulur.
