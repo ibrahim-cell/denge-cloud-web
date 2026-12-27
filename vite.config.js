@@ -12,7 +12,9 @@ function injectBuiltAssetsIntoServiceWorker() {
     generateBundle(_outputOptions, bundle) {
       precacheAssets = [...new Set(
         Object.values(bundle)
-          .filter((item) => item.type === 'chunk'
+          // Precache the entry bundle and static assets. Dynamic-import chunks
+          // are cached by the service worker on first use, avoiding eager downloads.
+          .filter((item) => (item.type === 'chunk' && item.isEntry)
             || (item.type === 'asset'
               && !/\\.(html|map)$/i.test(item.fileName)))
           .map((item) => './' + item.fileName)

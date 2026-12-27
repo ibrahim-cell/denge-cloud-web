@@ -94,6 +94,22 @@ let transactionFiltersOpen=false;
 let transactionDateFrom='',transactionDateTo='';
 let transactionAccountFilter='all',transactionCategoryFilter='all';
 let notificationFilter='all';
+const analysisPageState={
+ get analysisMode(){return analysisMode},set analysisMode(value){analysisMode=value},
+ get analysisMonth(){return analysisMonth},set analysisMonth(value){analysisMonth=value},
+ get reportDrilldown(){return reportDrilldown},set reportDrilldown(value){reportDrilldown=value},
+ get reportPeriod(){return reportPeriod},set reportPeriod(value){reportPeriod=value},
+ get reportWeekStart(){return reportWeekStart},set reportWeekStart(value){reportWeekStart=value}
+};
+let analysisPageRenderer=null,analysisPageLoadPromise=null;
+function getAuxiliaryPagesApi(){
+ return {
+  get data(){return data},
+  get recurringView(){return recurringView},set recurringView(value){recurringView=value},
+  isNativeAndroidBridge,sicon,esc,header,emptyState,reminderNextInfo,money,recurringNextPaymentInfo,getCategoryIcon
+ };
+}
+let auxiliaryPages=null,auxiliaryPagesLoadPromise=null;
 const money=n=>{const v=Number(n)||0;const hasFrac=Math.abs(v%1)>1e-9;return new Intl.NumberFormat('tr-TR',{style:'currency',currency:data?.settings?.currency||'TRY',minimumFractionDigits:hasFrac?2:0,maximumFractionDigits:2}).format(v)};
 window.__dengeWidgetReady=true;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1116,79 +1132,7 @@ function networth(){
  +'<section class="nw-card nw-info"><b>Geçmiş kayıtları</b><p>Denge her gün açıldığında ve finansal kayıtlar kaydedildiğinde o günün net varlık değeri güncellenir. Borç ve alacak kişisel kayıtları bu hesap toplamına ayrıca eklenmez.</p></section></div>';
 }
 function analysisCategoryIcon(k){return getCategoryIcon(k)}
-function analysis(){
- const ym=/^\d{4}-\d{2}$/.test(analysisMonth)?analysisMonth:currentMonth(),year=Number(ym.slice(0,4));
- const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
- const dt=k=>new Date(String(k)+'T12:00:00');
- const day=(k,n)=>{const d=dt(k);d.setDate(d.getDate()+n);return key(d)};
- const month=(k,n)=>{const p=k.split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
- const monday=k=>{const d=dt(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return key(d)};
- if(!/^\d{4}-\d{2}-\d{2}$/.test(reportWeekStart||''))reportWeekStart=monday(localDateISO());
- const ws=monday(reportWeekStart),we=day(ws,6);
- const monthName=k=>{const p=k.split('-');return new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(new Date(+p[0],+p[1]-1,1))};
- const dateText=k=>new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(dt(k));
- const metrics=(from,to)=>{
-  const all=(data.transactions||[]).filter(t=>{const d=String(t.date||'').slice(0,10);return d>=from&&d<=to});
-  const tx=all.filter(t=>t.type!=='transfer'&&t.type!=='debt'&&Number(t.amount||0)!==0);
-  const refundTx=tx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0);
-  const incomeTx=tx.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0),grossExpenseTx=tx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0);
-  const refundTotal=refundTx.reduce((a,t)=>a+Number(t.amount||0),0);
-  const expenseGross=-grossExpenseTx.reduce((a,t)=>a+Number(t.amount||0),0);
-  const income=creditRound(incomeTx.reduce((a,t)=>a+Number(t.amount||0),0)),expense=creditRound(Math.max(0,expenseGross-refundTotal));
-  const expenseTx=grossExpenseTx.concat(refundTx);
-  const principalTx=all.filter(t=>t.creditPaymentKind==='loanPrincipal'),cardTx=all.filter(t=>t.creditPaymentKind==='card');
-  const principal=creditRound(principalTx.reduce((a,t)=>a+Math.abs(Number(t.amount)||0),0)),cardPay=creditRound(cardTx.reduce((a,t)=>a+Math.abs(Number(t.transferAmount)||0),0));
-  return {income,expense,net:creditRound(income-expense),incomeTx,expenseTx,tx,principalTx,cardTx,principal,cardPay,count:tx.length};
- };
- const range=reportPeriod==='year'?{a:year+'-01-01',b:year+'-12-31'}:reportPeriod==='week'?{a:ws,b:we}:{a:ym+'-01',b:ym+'-'+String(new Date(year,+ym.slice(5,7),0).getDate()).padStart(2,'0')};
- const active=metrics(range.a,range.b);
- const priorRange=reportPeriod==='year'?{a:(year-1)+'-01-01',b:(year-1)+'-12-31'}:reportPeriod==='week'?{a:day(ws,-7),b:day(we,-7)}:(()=>{const k=month(ym,-1),p=k.split('-').map(Number);return {a:k+'-01',b:k+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0')}})();
- const prior=metrics(priorRange.a,priorRange.b);
- const summarize=(tx,isExpense=false)=>{const grouped=tx.reduce((a,t)=>{const k=t.category||'Diğer';if(!a[k])a[k]={amount:0,count:0,tx:[]};a[k].amount+=(isExpense&&t.type==='refund'?-1:1)*Math.abs(Number(t.amount)||0);a[k].count++;a[k].tx.push(t);return a},{});return Object.entries(grouped).map(([category,v])=>({category,amount:creditRound(Math.max(0,v.amount)),count:v.count,tx:v.tx})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount)};
- const incomes=summarize(active.incomeTx),expenses=summarize(active.expenseTx,true);
- const colors=['#6d5dfc','#ef6b77','#55c7a0','#f1b55b','#7b9cf5','#d48bdc','#6bc4d4','#9d8af2','#d88f5c','#4da9a0'];
- const total=analysisMode==='income'?active.income:analysisMode==='expense'?active.expense:active.net;
- const modeLabel=analysisMode==='income'?'Gelir kaynakları':analysisMode==='expense'?'Gider kategorileri':'Gelir / gider dengesi';
- const amountClass=analysisMode==='income'?'income':analysisMode==='expense'||total<0?'expense':'income';
- const visual=analysisMode==='income'?incomes.map(x=>({name:x.category,value:x.amount})):analysisMode==='expense'?expenses.map(x=>({name:x.category,value:x.amount})):[{name:'Gelir',value:active.income},{name:'Gider',value:active.expense}].filter(x=>x.value>0);
- const visualTotal=visual.reduce((a,x)=>a+x.value,0);let angle=0;
- const gradient=visual.length?'conic-gradient('+visual.map((x,i)=>{const deg=visualTotal?x.value/visualTotal*360:0,p=colors[i%colors.length]+' '+angle+'deg '+(angle+deg)+'deg';angle+=deg;return p}).join(',')+')':'conic-gradient(#343748 0 360deg)';
- const centerValue=analysisMode==='net'?(active.income?Math.round(active.expense/active.income*100)+'%':'—'):String(analysisMode==='income'?incomes.length:expenses.length);
- const centerLabel=analysisMode==='net'?'Gider / gelir':analysisMode==='income'?'kaynak':'kategori';
- const legend=visual.map((x,i)=>'<div class="analysis-legend-row"><i class="analysis-dot" style="background:'+colors[i%colors.length]+'"></i><span>'+esc(x.name)+'</span><b>'+money(x.value)+'</b><small>'+Math.round(x.value/(visualTotal||1)*100)+'%</small></div>').join('');
- const categoryList=(rows,type,sum)=>{if(!rows.length)return '<div class="report-category-empty">Bu dönemde '+(type==='income'?'gelir':'gider')+' kaydı bulunmuyor.</div>';const shown=rows.slice(0,6),rest=rows.slice(6),other=rest.reduce((v,r)=>v+r.amount,0),chartRows=other>0?[...shown,{category:'Diğer',amount:other,count:rest.reduce((v,r)=>v+r.count,0),isOther:true}]:shown;let a=0;const donut='conic-gradient('+chartRows.map((r,i)=>{const d=sum?r.amount/sum*360:0,p=colors[i%colors.length]+' '+a+'deg '+(a+d)+'deg';a+=d;return p}).join(',')+')';const bars=chartRows.map((r,i)=>{const share=sum?r.amount/sum*100:0;return '<button class="category-chart-bar" type="button" '+(r.isOther?'disabled':'data-report-category="'+esc(r.category)+'" data-report-type="'+type+'"')+'><i style="background:'+colors[i%colors.length]+'"></i><span class="category-chart-name">'+esc(r.category)+'</span><span class="category-chart-track"><b style="width:'+Math.min(100,share)+'%;background:'+colors[i%colors.length]+'"></b></span><strong>'+money(r.amount)+'</strong></button>'}).join('');return '<div class="category-chart-layout"><div class="category-chart-donut-wrap"><div class="category-chart-donut" style="background:'+donut+'"><span><b>'+rows.length+'</b><small>kategori</small></span></div><small class="category-chart-total">'+money(sum)+'</small></div><div class="category-chart-bars">'+bars+'</div></div>'};
- const drillRows=reportDrilldown?(reportDrilldown.type==='income'?incomes:expenses):[],drill=drillRows.find(x=>x.category===reportDrilldown?.category);
- const drillHtml=drill?'<section class="report-drilldown"><div class="report-drilldown-head"><div><b>'+esc(drill.category)+'</b><small>'+(reportDrilldown.type==='income'?'Gelir':'Gider')+' işlemleri · '+drill.count+' kayıt</small></div><strong>'+money(drill.amount)+'</strong><button type="button" data-report-close>×</button></div><div>'+drill.tx.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(t=>'<button class="report-detail-row" type="button" data-detail="'+esc(String(t.id))+'"><span><b>'+esc(t.name||t.category||'İşlem')+'</b><small>'+dateText(String(t.date||'').slice(0,10))+' · '+esc(t.account||'Hesap belirtilmedi')+'</small></span><strong class="'+(Number(t.amount)>0?'income':'expense')+'">'+money(Math.abs(Number(t.amount)||0))+'</strong><span>›</span></button>').join('')+'</div></section>':'';
- const monthMetrics=k=>{const p=k.split('-').map(Number);return metrics(k+'-01',k+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0'))};
- const keys=reportPeriod==='year'?Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0')):Array.from({length:6},(_,i)=>month(ym,i-5));
- const trend=reportPeriod==='week'?Array.from({length:7},(_,i)=>{const k=day(ws,i),m=metrics(k,k);return {label:['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][i],income:m.income,expense:m.expense}}):keys.map(k=>{const m=monthMetrics(k);return {label:k.slice(5,7)+'.'+k.slice(2,4),income:m.income,expense:m.expense}});
- const maxTrend=Math.max(1,...trend.flatMap(x=>[x.income,x.expense]));
- const trendHtml='<div class="report-vertical-chart '+(reportPeriod==='year'?'year-view':'')+'">'+trend.map(x=>'<div class="report-vertical-group"><div class="report-vertical-values"><b class="income">'+money(x.income)+'</b><b class="expense">'+money(x.expense)+'</b></div><div class="report-vertical-columns"><i class="income-bar" style="height:'+Math.min(100,x.income/maxTrend*100)+'%"></i><i class="expense-bar" style="height:'+Math.min(100,x.expense/maxTrend*100)+'%"></i></div><span>'+esc(x.label)+'</span></div>').join('')+'</div>';
- const comparisonLabel=reportPeriod==='year'?'Geçen yıl':reportPeriod==='week'?'Önceki hafta':'Geçen ay';
- const comparison=['income','expense'].map(type=>{const now=active[type],before=prior[type],change=creditRound(now-before),good=type==='income'?change:-change,detail=prior.count===0?'Önceki dönem verisi yok':before>0?(change>0?'+':'')+Math.round(change/before*100)+'% · '+(change>0?'+':'')+money(change):(change>0?'Yeni · +':'')+money(change);return '<div><small>'+(type==='income'?'Gelir':'Gider')+'</small><strong>'+money(now)+'</strong><em class="'+(good>0?'report-down':good<0?'report-up':'report-neutral')+'">'+detail+'</em><small>'+comparisonLabel+': '+money(before)+'</small></div>'}).join('');
- const ratio=active.income?active.expense/active.income*100:0;
- const summary='<div class="report-summary-grid"><div class="report-summary-card"><small>Toplam gelir</small><b class="income">'+money(active.income)+'</b><span>'+active.incomeTx.length+' işlem</span></div><div class="report-summary-card"><small>Toplam gider</small><b class="expense">'+money(active.expense)+'</b><span>'+active.expenseTx.length+' işlem</span></div><div class="report-summary-card"><small>Gelir – gider farkı</small><b class="'+(active.net<0?'expense':'income')+'">'+(active.net>0?'+':'')+money(active.net)+'</b><span>'+(active.net>=0?'Dönem fazlası':'Dönem açığı')+'</span></div><div class="report-summary-card"><small>Gider / gelir oranı</small><b class="'+(ratio>100?'expense':'')+'">'+(active.income?('%'+ratio.toLocaleString('tr-TR',{maximumFractionDigits:1})):'—')+'</b><span>'+(active.income?'Gelirin ne kadarı harcandı':'Gelir kaydı yok')+'</span></div></div>';
- const finance=(active.principal||active.cardPay)?'<section class="report-section"><div class="report-section-title"><b>Borç ve kart ödemeleri</b><span>Gider toplamına ikinci kez eklenmez</span></div><div class="card report-finance-breakdown">'+(active.principal?'<div><span><b>Kredi anapara ödemeleri</b><small>'+active.principalTx.length+' işlem · borç azalımı</small></span><strong>'+money(active.principal)+'</strong></div>':'')+(active.cardPay?'<div><span><b>Kredi kartı borç transferleri</b><small>'+active.cardTx.length+' işlem · banka → karta</small></span><strong>'+money(active.cardPay)+'</strong></div>':'')+'</div></section>':'';
- const monthOptions=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
- const periodControl=reportPeriod==='week'?'<div class="report-week-picker"><button type="button" data-week-shift="-1">‹</button><div><b>'+dateText(ws)+' – '+dateText(we)+' '+we.slice(0,4)+'</b><small>Haftalık · Pazartesi – Pazar</small></div><button type="button" data-week-shift="1">›</button><button type="button" data-week-current>Bu hafta</button></div>':'<div class="month-picker"><button type="button" id="monthTrigger" class="month-trigger" aria-expanded="false">'+esc(monthName(ym))+'</button><div id="monthMenu" class="month-menu" hidden>'+monthOptions.map(k=>'<button type="button" data-month="'+k+'" class="'+(k===ym?'selected':'')+'">'+esc(monthName(k).replace(' '+year,''))+'</button>').join('')+'</div></div>';
- const forecastBase=[-3,-2,-1].map(n=>{const m=monthMetrics(month(localDateISO().slice(0,7),n));return {expense:m.expense,hasData:m.count>0}}),observed=forecastBase.filter(x=>x.hasData),average=observed.length?observed.reduce((a,x)=>a+x.expense,0)/observed.length:0;
- const forecastRows=[1,2,3].map(n=>'<div class="report-year-row"><span>'+esc(monthName(month(localDateISO().slice(0,7),n)))+'</span><strong>'+money(average)+'</strong><small>Tahmin</small></div>').join('');
- const showForecast=reportPeriod!=='week';
- return '<div class="analysis-page analysis-mode-'+analysisMode+'"><div class="analysis-top"><button class="analysis-back" data-nav="home" aria-label="Geri">‹</button><h1>Raporlar & Finansal Analiz</h1></div>'
- +' <div class="report-period-switch report-period-three"><button type="button" data-report-period="week" class="'+(reportPeriod==='week'?'active':'')+'">Haftalık</button><button type="button" data-report-period="month" class="'+(reportPeriod==='month'?'active':'')+'">Aylık</button><button type="button" data-report-period="year" class="'+(reportPeriod==='year'?'active':'')+'">Yıllık</button></div>'
- +' '+periodControl
- +' <div class="analysis-tabs"><button class="'+(analysisMode==='income'?'active':'')+'" data-analysis-mode="income">Gelir</button><button class="'+(analysisMode==='expense'?'active':'')+'" data-analysis-mode="expense">Gider</button><button class="'+(analysisMode==='net'?'active':'')+'" data-analysis-mode="net">Net</button></div>'
- +' '+summary
- +(analysisMode!=='expense'?'<section class="report-section report-breakdown-section"><div class="report-section-title"><b>Gelir kaynakları</b><span>'+money(active.income)+' · '+incomes.length+' kategori</span></div><div class="card report-category-list">'+categoryList(incomes,'income',active.income)+'</div></section>':'')
- +(analysisMode!=='income'?'<section class="report-section report-breakdown-section"><div class="report-section-title"><b>Gider kategorileri</b><span>'+money(active.expense)+' · '+expenses.length+' kategori</span></div><div class="card report-category-list">'+categoryList(expenses,'expense',active.expense)+'</div></section>':'')
- +' '+drillHtml
- +(analysisMode==='net'?' <section class="card analysis-main-card"><div class="analysis-card-head"><span>'+modeLabel+'</span><strong class="'+amountClass+'">'+money(total)+'</strong></div><div class="analysis-card-body"><div class="analysis-donut" style="background:'+gradient+'"><div class="analysis-donut-inner"><b>'+esc(centerValue)+'</b><span>'+esc(centerLabel)+'</span></div></div><div class="analysis-legend">'+(legend||'<div class="muted">Bu dönem veri yok</div>')+'</div></div><p class="report-chart-note">Grafik gelir ve giderin payını karşılaştırır; net fark yukarıda gösterilir.</p></section>':'')
- +' <section class="report-section"><div class="report-section-title"><b>Önceki dönem karşılaştırması</b><span>'+comparisonLabel+'</span></div><div class="report-comparison">'+comparison+'</div></section>'
- +' <section class="report-section"><div class="report-section-title"><b>'+(reportPeriod==='week'?'Haftanın günlerine göre gelir / gider':reportPeriod==='year'?'Aylara göre gelir / gider':'Son 6 ay gelir / gider karşılaştırması')+'</b><span>Gerçekleşen</span></div><div class="card report-bars report-dual-bars"><div class="report-chart-legend"><span><i class="income-swatch"></i>Gelir</span><span><i class="expense-swatch"></i>Gider</span></div>'+trendHtml+'</div></section>'
- +' '+finance
- +' '+(showForecast?'<section class="report-section"><div class="report-section-title"><b>Önümüzdeki 3 ay tahmini</b><span>Son 3 tamamlanmış ay ortalaması</span></div><div class="report-forecast"><small>Öngörülen toplam gider</small><strong>'+money(average*3)+'</strong><small>Aylık ortalama: '+money(average)+' · Basit tahmin, kesin gelecek harcaması değildir.</small>'+(observed.length?forecastRows:'<p>Henüz yeterli geçmiş veri yok.</p>')+'</div></section>':'')
- +' </div>';
-}
+
 function categories(){
  const catType=window.catType||'expense',list=data.categories[catType]||[],kindLabel=catType==='income'?'Gelir':'Gider';
  return '<div class="category-page">'+header('Kategoriler','profile')
@@ -2576,21 +2520,7 @@ function profile(){
  +'</div></div>'
  +'<div class="profile-section-title">Uygulama</div><div class="profile-menu"><button class="profile-about-card" data-nav="about"><img class="profile-about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge"><div><b>Denge hakkında</b><span>Sürüm ve uygulama bilgileri</span></div><span class="chev">›</span></button></div><div style="height:8px"></div>';
 }
-function about(){
- const webVersion='1.1.5';
- const nativeVersion=isNativeAndroidBridge()&&typeof AndroidBridge.getAppVersionName==='function'?AndroidBridge.getAppVersionName():'';
- const appVersion=nativeVersion||webVersion;
- const platformLabel=isNativeAndroidBridge()?'Android APK · WebView':(/Android/i.test(navigator.userAgent)?'Android · Chrome / PWA':(/Windows|Macintosh|Linux/i.test(navigator.userAgent)?'PC · Web / Chrome':'Web · Chrome / PWA'));
- return '<div class="header"><button class="iconbtn" data-nav="profile">‹</button><h1>Hakkında</h1><span></span></div>'
- +'<section class="about-hero"><img class="about-logo" src="./assets/brand/denge-lotus-192.png" alt="Denge logo"><h2>Denge</h2><p>Kolay Finans, Güzel Yaşam</p><div class="about-quote">“Finansal denge, daha özgür bir yaşam.”</div></section>'
- +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('info')+'</span><h3>Denge nedir?</h3></div><p>Denge; gelirlerini, giderlerini, hesaplarını, transferlerini, borçlarını ve finansal hedeflerini tek bir yerde yönetmek için tasarlanan kişisel finans uygulamasıdır.</p></section>'
- +'<section class="about-card"><div class="about-owner"><div class="about-owner-mark">İS</div><div><b>İbrahim Soylu</b><span>Kurucu · Proje Sahibi · Tasarım & Geliştirme</span></div></div></section>'
- +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('chart')+'</span><h3>Proje Kimliği</h3></div><div class="about-table"><div class="about-line"><span>Proje</span><b>Denge</b></div><div class="about-line"><span>Proje sahibi</span><b>İbrahim Soylu</b></div><div class="about-line"><span>Ürün</span><b>Kişisel Finans Yönetimi</b></div><div class="about-line"><span>Sürüm</span><b>'+esc(appVersion)+'</b></div><div class="about-line"><span>Platform</span><b>'+esc(platformLabel)+'</b></div></div></section>'
- +(nativeVersion==='1.3.1'?'<section class="about-card about-changelog"><div class="about-card-head"><span class="about-icon">'+sicon('info')+'</span><h3>Bu sürümde · 1.3.1</h3></div><div class="about-table"><div class="about-line"><span>Performans</span><b>Ekran kabuğu render sırasında korunur.</b></div><div class="about-line"><span>Güvenlik</span><b>Release R8 ve kaynak küçültme etkin.</b></div><div class="about-line"><span>Hatırlatmalar</span><b>Finans takvimi yeniden başlatma sonrası kurulur.</b></div><div class="about-line"><span>Çevrimdışı</span><b>Uygulama APK içindeki web paketiyle açılır.</b></div></div></section>':'') +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('rocket')+'</span><h3>Vizyon</h3></div><p><b>Finansı karmaşıklaştırmadan yönetilebilir hale getirmek.</b></p></section>'
- +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('shield')+'</span><h3>Veri & Gizlilik</h3></div><p>Finansal verilerin kontrolünün kullanıcıda kalması ve uygulamanın sade, güvenilir bir deneyim sunması hedeflenmektedir.</p></section>'
- +'<section class="about-card"><div class="about-card-head"><span class="about-icon">'+sicon('heart')+'</span><h3>Denge’nin Hikâyesi</h3></div><p>Bir fikirle başladı. Günlük gelir-gider takibini daha kolay, anlaşılır ve kişisel hale getirmek için geliştiriliyor.</p></section>'
- +'<div class="about-footer"><img src="./assets/brand/denge-lotus-32.png" alt=""><br><b>Denge</b><br>Kolay Finans, Güzel Yaşam<br><br>© 2026 İbrahim Soylu<br>Denge projesi. Tüm hakları saklıdır.</div>';
-}
+
 function showProfilePhotoModal(){
  const current=data.settings.profilePhoto||'';
  const name=data.settings.profileName||'';
@@ -2835,35 +2765,7 @@ function cancelExpectedIncome(id){
  modal.querySelector('#expectedCancelYes').onclick=()=>{record.status='cancelled';record.cancelledAt=new Date().toISOString();save();modal.remove();render(true);toast(record.kind==='expense'?'Beklenen gider iptal edildi.':'Beklenen gelir iptal edildi.')};
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
-function recurring(embedded=false){
- data.recurring=Array.isArray(data.recurring)?data.recurring:[];
- const records=data.recurring;
- const activeExpenses=records.filter(r=>r&&r.active!==false&&r.type!=='income');
- const monthlyTotal=activeExpenses.reduce((sum,r)=>sum+(Number(r.amount)||0),0);
- const subscriptionCount=activeExpenses.filter(r=>r.recurringKind==='subscription').length;
- const fixedCount=activeExpenses.filter(r=>r.recurringKind==='fixed').length;
- const subscriptionRecordsCount=records.filter(r=>r.recurringKind==='subscription').length;
- const fixedRecordsCount=records.filter(r=>r.recurringKind==='fixed').length;
- const activeCount=records.filter(r=>r&&r.active!==false).length;
- const tabs=[['all','Tümü'],['subscription','Abonelikler'],['fixed','Sabit giderler'],['other','Diğer']];
- const counts={all:records.length,subscription:subscriptionRecordsCount,fixed:fixedRecordsCount,other:records.filter(r=>!['subscription','fixed'].includes(r.recurringKind)).length};
- const visible=records.filter(r=>recurringView==='all'||(recurringView==='other'?!['subscription','fixed'].includes(r.recurringKind):r.recurringKind===recurringView));
- const list=visible.length?visible.map(r=>{
-   const amt=Number(r.amount)||0;
-   const cls=r.type==='income'?'income':'expense';
-   const isActive=r.active!==false;
-   const nextPayment=isActive?recurringNextPaymentInfo(r):null;
-   const kind=r.recurringKind==='subscription'?'Abonelik':r.recurringKind==='fixed'?'Sabit gider':'Diğer';
-   const billingDates=[r.statementDay?'Fatura kesim: '+r.statementDay+'. gün':'',r.paymentDueDay?'Son ödeme: '+r.paymentDueDay+'. gün':''].filter(Boolean).join(' · ');
-   return '<div class="recurring-card '+(isActive?'':'recurring-paused')+'" data-recurring-id="'+esc(String(r.id))+'"><span class="rc-icon" aria-hidden="true">'+getCategoryIcon(r.category)+'</span><div class="rc-main"><b>'+esc(r.name||'İşlem')+' <span class="recurring-badge">'+esc(kind)+'</span></b><small>'+esc(r.category||'')+' · Her ayın '+esc(String(r.dayOfMonth||1))+'. günü · '+esc(r.account||'')+'</small>'+(billingDates?'<small class="rc-billing-dates">'+esc(billingDates)+'</small>':'')+'<span class="rc-status '+(isActive?'active':'paused')+'">'+(isActive?'Aktif':'Duraklatıldı')+'</span>'+(isActive?'<span class="rc-next"><b>Sonraki ödeme:</b> '+esc(nextPayment.dateLabel)+' <em>'+esc(nextPayment.countdown)+'</em></span>':'<span class="rc-next paused">Ödeme takvimi duraklatıldı</span>')+'</div><span class="rc-amt '+cls+'">'+(r.type==='income'?'+':'-')+money(Math.abs(amt))+'</span><div class="rc-actions"><button type="button" class="rc-action toggle" data-recurring-toggle="'+esc(String(r.id))+'" aria-label="'+(isActive?'Duraklat':'Etkinleştir')+'" title="'+(isActive?'Duraklat':'Etkinleştir')+'">'+(isActive?sicon('pause'):sicon('play'))+'</button><button type="button" class="rc-action edit" data-recurring-edit="'+esc(String(r.id))+'" aria-label="Düzenle" title="Düzenle">'+sicon('edit')+'</button><button type="button" class="rc-action delete" data-recurring-del="'+esc(String(r.id))+'" aria-label="Sil" title="Sil">'+sicon('trash')+'</button></div></div>';
- }).join(''):emptyState('calendar',records.length?'Bu grupta kayıt yok':'Tekrarlayan işlem yok',records.length?'Başka bir görünüm seçebilir veya yeni kayıt ekleyebilirsin.':'Maaş, kira ve abonelik gibi düzenli işlemlerini ekle; ödeme günü geldiğinde mevcut sistem otomatik kaydeder.',records.length?null:'Ekle',records.length?null:'id="addRecurringEmpty"');
- const tabsHtml=tabs.map(([key,label])=>'<button type="button" class="recurring-filter '+(recurringView===key?'active':'')+'" data-recurring-view="'+key+'">'+label+' <span>'+counts[key]+'</span></button>').join('');
- return (embedded?'':header('Düzenli Ödemeler','profile'))
-  +'<div class="recurring-overview"><div class="recurring-overview-main"><small>Aylık tekrarlayan gider</small><strong>'+money(monthlyTotal)+'</strong><span>Yıllık tahmini: '+money(monthlyTotal*12)+'</span></div><div class="recurring-overview-stats"><div><b>'+activeCount+'</b><small>Aktif kayıt</small></div><div><b>'+subscriptionCount+'</b><small>Abonelik</small></div><div><b>'+fixedCount+'</b><small>Sabit gider</small></div></div></div>'
-  +'<div class="recurring-toolbar"><div class="recurring-filters">'+tabsHtml+'</div><button type="button" class="primary" id="addRecurring">+ Ekle</button></div>'
-  +(records.some(r=>!r.recurringKind)?'<div class="recurring-classify-note">Önceden eklediğin tekrarlayan kayıtlar korunuyor. Abonelik veya sabit gider olarak sınıflandırmak için kaydı düzenleyebilirsin.</div>':'')
-  +list;
-}
+
 function reminderNextInfo(r){
  const now=new Date(),base=String(r.date||'').split('-').map(Number);
  if(base.length!==3||!base[0]||!base[1]||!base[2])return {date:'Tarih seçilmedi',days:0,label:'Tarih gerekli'};
@@ -2872,14 +2774,7 @@ function reminderNextInfo(r){
  const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),dueDay=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate()),days=Math.max(0,Math.round((dueDay-today)/86400000));
  return {date:due.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}),days,label:days===0?'Bugün':days===1?'Yarın':days+' gün kaldı'};
 }
-function reminders(){
- data.reminders=Array.isArray(data.reminders)?data.reminders:[];
- const list=data.reminders.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(r=>{
-  const active=r.active!==false,info=reminderNextInfo(r);
-  return '<div class="reminder-card '+(active?'':'paused')+'"><span class="reminder-icon">'+sicon('bell')+'</span><div class="reminder-main"><b>'+esc(r.title||'Ödeme hatırlatması')+'</b><small>'+esc(r.repeatMonthly?'Her ay':'Tek sefer')+' · '+esc(r.time||'09:00')+' · '+(Number(r.daysBefore)===0?'Aynı gün':Number(r.daysBefore)+' gün önce')+'</small><span class="reminder-due">'+(active?'Sonraki tarih: '+esc(info.date)+' · '+esc(info.label):'Duraklatıldı')+(Number(r.amount)>0?' · '+money(r.amount):'')+'</span></div><div class="reminder-actions"><button type="button" class="reminder-action toggle" data-reminder-toggle="'+esc(String(r.id))+'" title="'+(active?'Duraklat':'Etkinleştir')+'">'+(active?sicon('pause'):sicon('play'))+'</button><button type="button" class="reminder-action" data-reminder-edit="'+esc(String(r.id))+'" title="Düzenle">'+sicon('edit')+'</button><button type="button" class="reminder-action delete" data-reminder-del="'+esc(String(r.id))+'" title="Sil">'+sicon('trash')+'</button></div></div>';
- }).join('');
- return header('Hatırlatmalar','profile')+'<div class="reminders-intro"><b>Ödeme ve özel günlerini unutma.</b><span>Android APK içinde yerel zamanlayıcı hatırlatmaları uygulama kapalıyken de kontrol eder. Web/PWA sürümünde arka plan bildirimi için ayrıca Push servisi gerekir.</span></div><button type="button" class="primary reminders-add" id="addReminder">+ Hatırlatma Ekle</button>'+(list||emptyState('bell','Henüz hatırlatma yok','Fatura, kira veya önemli ödeme tarihlerini ekleyebilirsin.','Hatırlatma Ekle','id="addReminderEmpty"'));
-}
+
 function showReminderEditor(existing){
  const editing=!!(existing&&existing.id!==undefined&&existing.id!==null),r=editing?existing:{};
  const today=localDateISO(),html='<div class="quick-add-overlay form-editor-overlay" id="reminderEditor"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="reminderEditorTitle"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card reminder-editor-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('bell')+'</span><div><h3 id="reminderEditorTitle">'+(editing?'Hatırlatmayı düzenle':'Hatırlatma ekle')+'</h3><p>Ödeme tarihini ve bildirim zamanını belirle.</p></div></div><label>Hatırlatma adı</label><input id="reminderTitle" class="field" maxlength="70" placeholder="Örn. Elektrik faturası" value="'+esc(r.title||'')+'"><label>Ödeme tarihi</label><input id="reminderDate" type="date" class="field" value="'+esc(r.date||today)+'"><label>Tutar (isteğe bağlı)</label><input id="reminderAmount" inputmode="decimal" class="field" placeholder="0" value="'+(Number(r.amount)>0?esc(String(r.amount)):'')+'"><label>Kaç gün önce bildirilsin?</label><select id="reminderDays" class="field"><option value="0" '+(Number(r.daysBefore)===0?'selected':'')+'>Aynı gün</option><option value="1" '+(Number(r.daysBefore??1)===1?'selected':'')+'>1 gün önce</option><option value="3" '+(Number(r.daysBefore)===3?'selected':'')+'>3 gün önce</option><option value="7" '+(Number(r.daysBefore)===7?'selected':'')+'>7 gün önce</option></select><label>Bildirim saati</label><input id="reminderTime" type="time" class="field" value="'+esc(r.time||'09:00')+'"><label class="reminder-check"><input type="checkbox" id="reminderMonthly" '+(r.repeatMonthly?'checked':'')+'> Her ay tekrarla</label><label>Açıklama (isteğe bağlı)</label><input id="reminderNote" class="field" maxlength="120" placeholder="Not ekle" value="'+esc(r.note||'')+'"><div class="pin-actions"><button type="button" class="pin-cancel" id="reminderCancel">Vazgeç</button><button type="button" class="pin-primary" id="reminderSave">Kaydet</button></div></div></section></div>';
@@ -3862,7 +3757,22 @@ function creditBindActions(){
 }
 
 function scheduleDengeSplashDismiss(){const splash=document.getElementById('dengeSplash');if(!splash||splash.dataset.dismissScheduled==='1')return;splash.dataset.dismissScheduled='1';const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;const hold=reduced?650:1250;setTimeout(()=>{if(!splash.isConnected)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),reduced?0:320)},hold)}
-function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add',displayPage=isAddSheet?(addOriginPage||'home'):page;let content=displayPage==='home'?home():displayPage==='transactions'?transactions():displayPage==='analysis'?analysis():displayPage==='networth'?networth():displayPage==='mutabakat'?mutabakat():displayPage==='debtOverview'?debtOverview():displayPage==='creditCenter'?creditCenter():displayPage==='profile'?profile():displayPage==='about'?about():displayPage==='categories'?categories():displayPage==='accounts'?accounts():displayPage==='budget'?budget():displayPage==='recurring'?recurring():displayPage==='reminders'?reminders():displayPage==='notificationCenter'?notificationCenter():displayPage==='notificationPreferences'?notificationPreferences():displayPage==='notificationHistory'?notificationHistory():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add'+(displayPage==='categories'?' category-management-page':'')+'"><main class="shell">'+content+'</main>'+bottom(displayPage==='notificationPreferences'?'profile':displayPage)+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===(displayPage==='notificationPreferences'?'profile':displayPage)))}if(appShell){appShell.classList.toggle('category-management-page',displayPage==='categories');appShell.classList.toggle('settings-page',displayPage==='settings');appShell.classList.toggle('notification-preferences-page',displayPage==='notificationPreferences');appShell.classList.toggle('notification-history-page',displayPage==='notificationHistory');const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncReleaseNotifications()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
+function render(force=false){scheduleDengeSplashDismiss();try{applyTheme();if(!force&&page==='add'&&document.querySelector('#app .add-page'))return;const isAddSheet=page==='add',displayPage=isAddSheet?(addOriginPage||'home'):page;
+if(['about','reminders','recurring'].includes(displayPage)&&!auxiliaryPages){
+ if(!auxiliaryPagesLoadPromise){
+  auxiliaryPagesLoadPromise=import('./auxiliary-pages.js').then(({createAuxiliaryPages})=>{auxiliaryPages=createAuxiliaryPages(getAuxiliaryPagesApi())}).catch(error=>{console.error('Ek ekranlar yüklenemedi:',error);toast('Sayfa şu anda yüklenemiyor.')}).finally(()=>{auxiliaryPagesLoadPromise=null;if(['about','reminders','recurring'].includes(page)&&auxiliaryPages)render(true)});
+ }
+ return;
+}
+if(displayPage==='analysis'&&!analysisPageRenderer){
+ if(!analysisPageLoadPromise){
+  analysisPageLoadPromise=import('./analysis-page.js').then(({createAnalysisPage})=>{
+   analysisPageRenderer=createAnalysisPage({state:analysisPageState,getData:()=>data,creditRound,currentMonth,esc,localDateISO,money});
+  }).catch(error=>{console.error('Analiz ekranı yüklenemedi:',error);toast('Analiz ekranı şu anda yüklenemiyor.')}).finally(()=>{analysisPageLoadPromise=null;if(page==='analysis'&&analysisPageRenderer)render(true)});
+ }
+ return;
+}
+let content=displayPage==='home'?home():displayPage==='transactions'?transactions():displayPage==='analysis'?analysisPageRenderer():displayPage==='networth'?networth():displayPage==='mutabakat'?mutabakat():displayPage==='debtOverview'?debtOverview():displayPage==='creditCenter'?creditCenter():displayPage==='profile'?profile():displayPage==='about'?auxiliaryPages.about():displayPage==='categories'?categories():displayPage==='accounts'?accounts():displayPage==='budget'?budget():displayPage==='recurring'?auxiliaryPages.recurring():displayPage==='reminders'?auxiliaryPages.reminders():displayPage==='notificationCenter'?notificationCenter():displayPage==='notificationPreferences'?notificationPreferences():displayPage==='notificationHistory'?notificationHistory():settings();const root=document.getElementById('app');let appShell=root.querySelector('.app.has-quick-add');const existingMain=appShell&&appShell.querySelector('main.shell');if(!appShell||!existingMain){root.innerHTML='<div class="app has-quick-add'+(displayPage==='categories'?' category-management-page':'')+'"><main class="shell">'+content+'</main>'+bottom(displayPage==='notificationPreferences'?'profile':displayPage)+quickAddFab()+'</div>';appShell=root.querySelector('.app.has-quick-add')}else{existingMain.innerHTML=content;const navBar=appShell.querySelector('.bottom');if(navBar)navBar.querySelectorAll('.navitem[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===(displayPage==='notificationPreferences'?'profile':displayPage)))}if(appShell){appShell.classList.toggle('category-management-page',displayPage==='categories');appShell.classList.toggle('settings-page',displayPage==='settings');appShell.classList.toggle('notification-preferences-page',displayPage==='notificationPreferences');appShell.classList.toggle('notification-history-page',displayPage==='notificationHistory');const addOverlay=appShell.querySelector('#quickAddOverlay');if(isAddSheet){if(addOverlay){const sheet=addOverlay.querySelector('.quick-add-sheet');if(sheet)sheet.innerHTML=add()}else appShell.insertAdjacentHTML('beforeend','<div class="quick-add-overlay" id="quickAddOverlay"><section class="quick-add-sheet" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">'+add()+'</section></div>')}else if(addOverlay)addOverlay.remove()}applyAppLanguage();bind();bindCloudUI();syncReleaseNotifications()}catch(error){console.error('Denge ekranı çizilemedi:',error);const root=document.getElementById('app');if(root){root.innerHTML='<div class="app"><main class="shell"><section style="margin:18vh auto 0;max-width:360px;text-align:center;background:#fff;border:1px solid #e8e5f3;border-radius:24px;padding:24px 18px;box-shadow:0 12px 32px #332a5812"><div style="font-size:34px;margin-bottom:10px">🌿</div><h2 style="margin:0 0 8px;color:#172033;font-size:20px">Denge açılamadı</h2><p style="margin:0 0 18px;color:#81889a;font-size:13px;line-height:1.6">Uygulama yüklenirken beklenmeyen bir hata oluştu. Finans kayıtların bu ekrandan silinmez.</p><button id="dengeRetry" type="button" style="background:#6957ef;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700">Tekrar dene</button></section></main></div>';const retry=document.getElementById('dengeRetry');if(retry)retry.onclick=()=>location.reload()}}}
 // Narrow entry point for native home-widget quick actions. Keep page/render
 // private inside this IIFE while exposing only the validated action selector.
 window.__dengeHandleWidgetAction = function(action) {

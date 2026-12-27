@@ -52,6 +52,10 @@ jobs:
           test -f dist/export-tools.js
           grep -q "denge-static-v1.4.7-vite-" dist/service-worker.js
           grep -q "const VITE_PRECACHE = \[" dist/service-worker.js
+          test -n "$(find dist/assets -maxdepth 1 -name analysis-page-*.js -print -quit)"
+          test -n "$(find dist/assets -maxdepth 1 -name auxiliary-pages-*.js -print -quit)"
+          ! grep -q "analysis-page-" dist/service-worker.js
+          ! grep -q "auxiliary-pages-" dist/service-worker.js
       - name: Run desktop and mobile browser flows against dist
         run: |
           python3 -m http.server 4173 --directory dist --bind 127.0.0.1 >/tmp/denge-server.log 2>&1 &
@@ -80,6 +84,10 @@ jobs:
               });
               const page = await context.newPage();
               const pageErrors = [];
+              const lazyModuleRequests = [];
+              page.on("request", request => {
+                if (/analysis-page-|auxiliary-pages-/.test(request.url())) lazyModuleRequests.push(request.url());
+              });
               page.on('pageerror', error => pageErrors.push(error.message));
 
               try {
@@ -96,6 +104,8 @@ jobs:
                 if (!(await page.locator('#app').innerText()).trim()) {
                   throw new Error(target.name + ': application root is empty');
                 }
+
+                if (lazyModuleRequests.length) throw new Error(target.name + ": lazy screen chunks loaded on initial dashboard");
 
                 // Income and expense must both persist to the shared ledger.
                 await page.locator('.home-actions [data-home-add="income"]').click();
@@ -150,6 +160,35 @@ jobs:
                 await page.locator('button.navitem[data-nav="profile"]').click();
                 await page.locator('button[data-nav="accounts"]').first().click();
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
+
+                // Heavy secondary screens are fetched only when opened.
+                await page.locator('button.navitem[data-nav="analysis"]').click();
+                await page.locator('.analysis-page').waitFor({ timeout: 10000 });
+                await page.locator('[data-analysis-mode="income"]').click();
+                await page.locator('[data-report-period="year"]').click();
+                await page.locator('[data-report-period="year"].active').waitFor({ timeout: 5000 });
+                await page.locator('.analysis-back').click();
+
+                await page.locator('button.navitem[data-nav="profile"]').click();
+                await page.locator('.profile-about-card').click();
+                await page.getByText('Denge hakkında', { exact: false }).first().waitFor({ timeout: 7000 });
+                await page.locator('[data-nav="profile"]').first().click();
+
+                await page.locator('button.navitem[data-nav="profile"]').click();
+                await page.locator('[data-nav="reminders"]').click();
+                await page.getByText('Hatırlatmalar', { exact: true }).first().waitFor({ timeout: 7000 });
+                await page.locator('[data-nav="profile"]').first().click();
+
+                await page.locator('button.navitem[data-nav="profile"]').click();
+                await page.locator('[data-nav="recurring"]').click();
+                await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
+                await page.locator('[data-nav="profile"]').first().click();
+
+                const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));
+                const auxiliaryRequests = lazyModuleRequests.filter(url => url.includes('auxiliary-pages-'));
+                if (analysisRequests.length !== 1 || auxiliaryRequests.length !== 1) {
+                  throw new Error(target.name + ': lazy modules should each load exactly once');
+                }
 
                 if (pageErrors.length) {
                   throw new Error(target.name + ': browser errors: ' + pageErrors.join(' | '));
