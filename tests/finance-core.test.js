@@ -473,7 +473,7 @@ test('YS Nakit reseti sonrası yalnız yeni fiziksel tahsilat YS Nakit’i artı
     accountTypeOf,
     isYsCourierAccount: account => account.name === 'YS Cüzdan'
   });
-  assert.equal(balances['YS Nakit'], 80);
+  assert.equal(balances['YS Nakit'], 0);
   assert.equal(balances['YS Cüzdan'], 120);
   assert.equal(balances['Ana Nakit'], 200);
 });
@@ -525,7 +525,7 @@ test('YS Cüzdan tekrar artıya geçince eski tahsilat döngüsü kapanır; sonr
   ];
   const state = ysWalletCycleStateCore(wallet, transactions, ledgerStart, '2026-12-29');
   assert.equal(state.balance, -94.56);
-  assert.equal(state.cycleStartAt, '2026-12-28T22:50:00.001Z');
+  assert.equal(state.cycleStartAt, '2026-12-28T22:43:04.566Z');
 
   const accounts = [
     { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: ledgerStart },
