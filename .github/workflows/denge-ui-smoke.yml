@@ -2,7 +2,7 @@ name: Denge desktop and mobile smoke tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, ios-finance-screens]
     paths:
       - "package.json"
       - "vite.config.js"
@@ -84,7 +84,7 @@ jobs:
               });
               const page = await context.newPage();
               const navSelector = key => target.mobile ? '.premium-mobile-nav [data-nav="' + key + '"]' : '.premium-sidebar [data-nav="' + key + '"]';
-              const goTo = async key => { if (target.mobile && ['analysis','profile','reminders','recurring','backup','settings','categories','notificationCenter'].includes(key)) { await page.locator('[data-more-toggle]').click(); await page.locator('.premium-more-root [data-nav="' + key + '"]').click(); } else { await page.locator(navSelector(key)).click(); } };
+              const goTo = async key => { if (target.mobile && ['analysis','networth','profile','reminders','recurring','backup','settings','categories','notificationCenter'].includes(key)) { await page.locator('[data-more-toggle]').click(); await page.locator('.premium-more-root [data-nav="' + key + '"]').click(); } else { await page.locator(navSelector(key)).click(); } };
               const pageErrors = [];
               const lazyModuleRequests = [];
               page.on("request", request => {
@@ -168,6 +168,14 @@ jobs:
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
                 await goTo('mutabakat');
                 await page.locator('.reconciliation-page').waitFor({ timeout: 7000 });
+                await goTo('networth');
+                await page.locator('.ios-networth-page').waitFor({ timeout: 7000 });
+                await page.locator('[data-networth-range="7"]').click();
+                const netWorthPoint = page.locator('[data-networth-point]').first();
+                if (await netWorthPoint.count()) {
+                  await netWorthPoint.click();
+                  await page.locator('.nw-chart-selection').waitFor({ timeout: 3000 });
+                }
                 await goTo('home');
 
                 // Heavy secondary screens are fetched only when opened.
