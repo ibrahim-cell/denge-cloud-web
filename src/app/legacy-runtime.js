@@ -770,7 +770,8 @@ function computedAccountBalances(){
    if(walletAccount&&t.ysWalletAction==='customer_collection'){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
     const fresh=!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt);
-    if(t.ysPhysicalCashToCash===true&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
+    const walletAfter=Number(t.ysBalanceAfter),walletAllowsCash=!Number.isFinite(walletAfter)||walletAfter< -0.009;
+    if(t.ysPhysicalCashToCash===true&&walletAllowsCash&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
     const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
     const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
     if(isLegacyTip){const tipName=String(t.ysTipAccountName||'Nakit'),target=out[tipName]!==undefined?tipName:(out.Nakit!==undefined?'Nakit':(out['Ana Nakit']!==undefined?'Ana Nakit':''));if(target)out[target]=roundMoney(out[target]+Math.max(0,Number(t.cashDifference)||0));}
