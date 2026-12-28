@@ -4817,3 +4817,62 @@ body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradien
 .reconciliation-page .recon-panels{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(300px,.92fr);gap:12px;align-items:start}.reconciliation-page .recon-panel{min-width:0;padding:14px}.reconciliation-page .recon-footer{margin-top:14px;padding:14px}.reconciliation-page .recon-period-actions{margin-top:12px}.reconciliation-page .recon-history{margin-top:14px;padding:14px}
 @media(max-width:760px){.reconciliation-page .recon-panels{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.reconciliation-page .recon-header{margin-bottom:12px}.reconciliation-page .recon-top-balance{border-radius:22px;padding:17px;gap:8px}.reconciliation-page .recon-entry-section{padding:10px}.reconciliation-page .recon-entry-grid{gap:7px}.reconciliation-page .recon-entry-button{min-height:104px;border-radius:16px;padding:9px 5px}.reconciliation-page .recon-entry-button b{font-size:11px}.reconciliation-page .recon-entry-button small{font-size:9px}.recon-account-section{padding:11px;border-radius:19px}.recon-account-grid{gap:8px}.recon-account-tile,.recon-tip-jar{min-height:88px;gap:8px;padding:10px;border-radius:15px}.recon-account-icon{width:32px;height:32px;flex-basis:32px;border-radius:11px}.recon-account-copy b{font-size:11px}.recon-account-copy small{font-size:9px}.recon-account-copy strong,.recon-account-tile>strong{font-size:10px}.recon-tip-jar{flex-wrap:wrap}.recon-tip-jar>button{min-height:29px;margin-left:40px;padding:0 9px;font-size:9px}.reconciliation-page .recon-period-chips{gap:6px}.reconciliation-page .recon-period-chip{min-height:37px;padding:0 4px;font-size:10px}.reconciliation-page .recon-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reconciliation-page .recon-metric{padding:11px}.reconciliation-page .recon-metric strong{font-size:18px}}@media(max-width:360px){.recon-account-tile,.recon-tip-jar{gap:6px;padding:8px}.recon-account-icon{width:28px;height:28px;flex-basis:28px}.recon-account-copy b{font-size:10px}.recon-account-copy small{font-size:8px}.recon-account-copy strong,.recon-account-tile>strong{font-size:9px}}
 .reconciliation-page .recon-intro{display:none}.reconciliation-page .recon-entry-section{border:0;margin:0 0 14px;padding:0;background:transparent;box-shadow:none}.reconciliation-page .recon-entry-section>.recon-section-heading{display:none}.reconciliation-page .recon-mobile-tabs{display:none!important}.reconciliation-page .recon-panel[data-active="false"],.reconciliation-page .recon-panel[data-active="true"]{display:block!important}
+
+
+/* Denge Mutabakat — compact iOS account-control layout */
+.reconciliation-page{width:100%!important;max-width:980px!important;margin:0 auto!important;padding:4px 0 22px!important}
+.reconciliation-page .recon-header{min-height:46px!important;margin:0 0 12px!important;padding:0 2px 10px!important;border-bottom:1px solid var(--border)!important}
+.reconciliation-page .recon-header h1{font-size:clamp(19px,2.4vw,24px)!important;font-weight:800!important;letter-spacing:-.035em!important}
+.reconciliation-page .recon-new-period{width:38px!important;height:38px!important;border-radius:13px!important;background:var(--surface)!important;border:1px solid var(--border)!important;color:#8e7af5!important}
+.reconciliation-page .recon-top-balance{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"label label" "value status" "diff diff" "button button"!important;align-items:center!important;gap:7px 10px!important;min-height:0!important;margin:0 0 13px!important;padding:17px 18px!important;border:1px solid rgba(117,139,177,.28)!important;border-radius:22px!important;background:linear-gradient(135deg,#1b2b40 0%,#172337 58%,#24354b 100%)!important;box-shadow:0 12px 28px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.06)!important;color:#f5f7ff!important}
+.reconciliation-page .recon-top-balance>small{grid-area:label!important;color:#b7c4d8!important;font-size:11px!important;font-weight:700!important}
+.reconciliation-page .recon-top-balance>strong{grid-area:value!important;color:#fff!important;font-size:clamp(25px,5vw,32px)!important;line-height:1.08!important;letter-spacing:-.045em!important;font-weight:850!important}
+.reconciliation-page .recon-top-balance>.recon-main-status{grid-area:status!important;justify-self:end!important;max-width:145px!important;text-align:right!important;color:#c4c9ff!important;font-size:10px!important;font-weight:750!important}
+.reconciliation-page .recon-top-balance>.recon-difference-inline{grid-area:diff!important;color:#aab8cc!important;font-size:10px!important}
+.reconciliation-page .recon-top-balance .recon-balance-detail-button{grid-area:button!important;justify-self:start!important;min-height:30px!important;padding:6px 11px!important;border:1px solid rgba(205,218,240,.14)!important;border-radius:999px!important;background:rgba(255,255,255,.08)!important;color:#e7edfa!important;font-size:10px!important;font-weight:750!important}
+.reconciliation-page .recon-entry-section{margin:0 0 13px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.reconciliation-page .recon-entry-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+.reconciliation-page .recon-entry-button{display:flex!important;min-width:0!important;min-height:94px!important;grid-column:auto!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:10px 7px!important;text-align:center!important;border:1px solid var(--border)!important;border-radius:17px!important;background:var(--surface)!important;box-shadow:var(--shadow)!important}
+.reconciliation-page .recon-entry-button>span{width:29px!important;height:29px!important;border-radius:10px!important;background:rgba(117,96,223,.12)!important;color:#9384ff!important}
+.reconciliation-page .recon-entry-button.deposit>span{background:rgba(65,160,224,.13)!important;color:#70b9f0!important}
+.reconciliation-page .recon-entry-button.collection>span{background:rgba(218,104,132,.13)!important;color:#e68aa2!important}
+.reconciliation-page .recon-entry-button.settlement>span{background:rgba(117,96,223,.13)!important;color:#9b8bff!important}
+.reconciliation-page .recon-entry-button b{font-size:10.5px!important;line-height:1.2!important;font-weight:800!important}
+.reconciliation-page .recon-entry-button small{max-width:100%!important;font-size:8.5px!important;line-height:1.3!important;color:var(--muted)!important}
+.reconciliation-page .recon-account-section{margin:0 0 13px!important;padding:13px!important;border:1px solid var(--border)!important;border-radius:20px!important;background:var(--surface)!important;box-shadow:var(--shadow)!important}
+.reconciliation-page .recon-account-section .recon-section-heading{margin:0 0 11px!important}
+.reconciliation-page .recon-account-section .recon-section-heading>b{font-size:12px!important;font-weight:800!important}
+.reconciliation-page .recon-account-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:stretch!important}
+.reconciliation-page .recon-account-tile,.reconciliation-page .recon-tip-jar{display:flex!important;min-width:0!important;min-height:78px!important;align-items:center!important;gap:8px!important;padding:10px!important;border:1px solid var(--border)!important;border-radius:15px!important;background:var(--background)!important;box-shadow:none!important}
+.reconciliation-page .recon-account-icon{width:31px!important;height:31px!important;flex:0 0 31px!important;border-radius:10px!important}
+.reconciliation-page .recon-account-icon svg{width:17px!important;height:17px!important}
+.reconciliation-page .recon-account-copy{min-width:0!important;gap:3px!important}
+.reconciliation-page .recon-account-copy>b{font-size:10.5px!important;line-height:1.2!important;font-weight:800!important}
+.reconciliation-page .recon-account-copy>small{font-size:8.5px!important;line-height:1.3!important}
+.reconciliation-page .recon-account-copy>strong,.reconciliation-page .recon-account-tile>strong{font-size:10px!important;font-weight:800!important}
+.reconciliation-page .recon-account-tile>strong{margin-left:auto!important}
+.reconciliation-page .recon-tip-jar{display:grid!important;grid-template-columns:31px minmax(0,1fr)!important;grid-template-rows:auto auto!important;align-content:center!important;border-color:rgba(204,170,91,.3)!important;background:linear-gradient(135deg,rgba(204,170,91,.09),var(--background) 85%)!important}
+.reconciliation-page .recon-tip-jar>.recon-account-icon{grid-column:1;grid-row:1}
+.reconciliation-page .recon-tip-jar>.recon-account-copy{grid-column:2;grid-row:1}
+.reconciliation-page .recon-tip-jar>button{grid-column:1/-1!important;grid-row:2!important;justify-self:start!important;min-height:26px!important;margin-top:3px!important;padding:4px 9px!important;font-size:9px!important}
+.reconciliation-page .recon-period-section,.reconciliation-page .recon-panel,.reconciliation-page .recon-footer,.reconciliation-page .recon-history{border:1px solid var(--border)!important;border-radius:18px!important;background:var(--surface)!important;box-shadow:var(--shadow)!important}
+@media(max-width:520px){
+.reconciliation-page{padding:2px 0 18px!important}.reconciliation-page .recon-header{margin-bottom:10px!important;padding-bottom:8px!important}
+.reconciliation-page .recon-top-balance{padding:15px!important;border-radius:19px!important;gap:6px 8px!important}
+.reconciliation-page .recon-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.reconciliation-page .recon-entry-button{min-height:91px!important;padding:8px 4px!important;border-radius:14px!important}
+.reconciliation-page .recon-entry-button b{font-size:9.5px!important}.reconciliation-page .recon-entry-button small{font-size:8px!important}
+.reconciliation-page .recon-account-section{padding:11px!important;border-radius:18px!important}
+.reconciliation-page .recon-account-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+.reconciliation-page .recon-account-tile,.reconciliation-page .recon-tip-jar{min-height:76px!important;padding:8px!important;gap:6px!important;border-radius:13px!important}
+.reconciliation-page .recon-account-icon{width:28px!important;height:28px!important;flex-basis:28px!important}
+.reconciliation-page .recon-account-copy>b{font-size:9.5px!important}.reconciliation-page .recon-account-copy>small{font-size:8px!important}
+.reconciliation-page .recon-account-copy>strong,.reconciliation-page .recon-account-tile>strong{font-size:9px!important}
+.reconciliation-page .recon-tip-jar{grid-template-columns:28px minmax(0,1fr)!important}
+.reconciliation-page .recon-period-section{padding:11px!important}
+.reconciliation-page .recon-period-chips{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important}
+.reconciliation-page .recon-period-chip{min-height:34px!important;padding:0 4px!important;font-size:9px!important}
+.reconciliation-page .recon-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+.reconciliation-page .recon-metric{padding:10px!important;border-radius:14px!important}
+}
+@media(max-width:360px){.reconciliation-page .recon-entry-button small{display:none!important}.reconciliation-page .recon-account-tile>strong{font-size:8.5px!important}}
