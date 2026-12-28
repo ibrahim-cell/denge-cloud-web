@@ -513,3 +513,6 @@ body.dark .ios-finance-page.analysis-page .report-forecast{background:#202b3a!im
  .ios-category-heading small{font-size:7px}
  .ios-category-row>strong{font-size:9px}
 }
+
+.ios-analysis-period.is-week{grid-template-columns:minmax(0,1fr)!important}
+.ios-analysis-rebuild.analysis-mode-net .ios-analysis-grid{grid-template-columns:minmax(0,1fr)}
