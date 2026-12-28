@@ -495,3 +495,39 @@ test('tarihli Ana Nakit bakiyesi reset öncesindeki legacy bahşişleri korur am
   );
   assert.equal(balance, 215);
 });
+
+
+test('YS Cüzdanı artıda kalırsa müşteri nakdi YS Nakit’e eklenmez; eksiye geçerse eklenir', () => {
+  const accounts = [
+    { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-28T00:00:00.000Z' },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 500 }
+  ];
+  const transactions = [
+    {
+      id: 'positive-wallet', type: 'ys_wallet', account: 'YS Cüzdan',
+      ysWalletAction: 'customer_collection', amount: -100, ysBalanceAfter: 400,
+      physicalCash: 100, ysCashImpact: 100, ysCashAccountName: 'YS Nakit',
+      ysPhysicalCashToCash: true, createdAt: '2026-12-29T01:00:00.000Z', date: '2026-12-29'
+    },
+    {
+      id: 'negative-wallet', type: 'ys_wallet', account: 'YS Cüzdan',
+      ysWalletAction: 'customer_collection', amount: -600, ysBalanceAfter: -200,
+      physicalCash: 600, ysCashImpact: 600, ysCashAccountName: 'YS Nakit',
+      ysPhysicalCashToCash: true, createdAt: '2026-12-29T01:05:00.000Z', date: '2026-12-29'
+    }
+  ];
+  const ysCash = accountBalanceAtDateCore(
+    accounts[0], '2026-12-29', transactions, 0,
+    accountTypeOf, transferAmountOf, transferAccountsOf, null,
+    accounts[0].ysCashLedgerStartAt
+  );
+  assert.equal(ysCash, 600);
+  const mainCash = { name: 'Ana Nakit', type: 'cash', openingBalance: 200 };
+  const ana = accountBalanceAtDateCore(
+    mainCash, '2026-12-29', transactions, 200,
+    accountTypeOf, transferAmountOf, transferAccountsOf, null,
+    accounts[0].ysCashLedgerStartAt,
+    accounts[0].ysCashLedgerStartAt
+  );
+  assert.equal(ana, 200);
+});
