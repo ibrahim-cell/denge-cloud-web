@@ -1,3 +1,17 @@
+
+/* Denge applies the dark theme through body.dark rather than data-theme. */
+body.dark{
+ --background:#090c13;--surface:#141b27;--surface-muted:#202b3a;--foreground:#f5f7fc;
+ --muted:#b0bdd0;--border:#35455c;--accent:#4f8cff;--accent-strong:#a5c4ff;
+ --accent-soft:#1a3154;--success:#4cdda8;--danger:#ff8580;
+ --shadow:0 20px 58px rgba(0,0,0,.38);
+ color-scheme:dark;
+}
+body.dark .ios-finance-page .nw-chart-selection{background:#101722}
+body.dark .ios-finance-page .nw-grid-line{opacity:.55}
+body.dark .ios-finance-page.analysis-page .analysis-donut-inner{background:#141b27!important}
+body.dark .ios-finance-page.analysis-page .report-forecast{background:#202b3a!important}
+
 /* iOS Finance Screens — compact Apple-inspired presentation for Net Worth and Analytics.
    This file changes only layout and visual styling; all finance calculations remain in Denge. */
 .ios-finance-page{
