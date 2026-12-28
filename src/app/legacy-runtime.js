@@ -1,6 +1,7 @@
 import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
+import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
 import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore, ysTransactionDeletionGroupCore } from './reconciliation-core.js';
 import { isAccountClosedCore, canUseAccountForNewTransactionsCore } from './account-lifecycle.js';
 import { buildButcemShell, bindButcemShell } from './butcem-shell.js';
@@ -303,55 +304,82 @@ function migrateFutureIncomeTransactions(){
 function processRecurring(){
  data.recurring=Array.isArray(data.recurring)?data.recurring:[];
  data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ data.transactions=Array.isArray(data.transactions)?data.transactions:[];
  if(!data.recurring.length)return;
  const now=new Date(),today=localDateISO(),currentYear=now.getFullYear(),currentMonthIndex=now.getMonth();
- const currentKey=currentYear+'-'+String(currentMonthIndex+1).padStart(2,'0');
- const todayDate=new Date(currentYear,currentMonthIndex,now.getDate());
  let changed=false;
- data.recurring.forEach(r=>{
-  if(!r||r.active===false||r.id==null)return;
-  const linkedAccount=(data.accounts||[]).find(account=>String(account.name)===String(r.account));
+ const addMonthMarker=(record,key,field)=>{
+  record[field]=Array.isArray(record[field])?record[field]:[];
+  if(!record[field].includes(key)){record[field].push(key);changed=true}
+ };
+ const applyPendingPlan=(existing,record,key,dueDate)=>{
+  const merged=mergePendingRecurringRecord(existing,record,key,dueDate);
+  if(!merged)return false;
+  if(JSON.stringify(existing)!==JSON.stringify(merged)){Object.assign(existing,merged);changed=true}
+  return true;
+ };
+ data.recurring.forEach(record=>{
+  if(!record||record.active===false||record.id==null)return;
+  const linkedAccount=(data.accounts||[]).find(account=>String(account.name)===String(record.account));
   if(isAccountClosed(linkedAccount))return;
-  const day=normalizeRecurringDay(r.dayOfMonth,1);
-  if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true}
-  if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
-  if(!r.createdAt){r.createdAt=now.toISOString();changed=true}
-  const rawCreated=new Date(r.createdAt),createdDate=Number.isNaN(rawCreated.getTime())?todayDate:new Date(rawCreated.getFullYear(),rawCreated.getMonth(),rawCreated.getDate());
-  const monthOffsets=[0,1];
-  monthOffsets.forEach(offset=>{
-   const monthDate=new Date(currentYear,currentMonthIndex+offset,1);
-   const ym=monthDate.getFullYear()+'-'+String(monthDate.getMonth()+1).padStart(2,'0');
-   const dueDate=recurringDateForMonth(monthDate.getFullYear(),monthDate.getMonth(),day);
-   if(createdDate>dueDate)return;
-   const iso=dueDate.getFullYear()+'-'+String(dueDate.getMonth()+1).padStart(2,'0')+'-'+String(dueDate.getDate()).padStart(2,'0');
-   const existingTransaction=data.transactions.some(t=>String(t.recurringId)===String(r.id)&&String(t.date||'').slice(0,7)===ym);
-   if(r.type==='income'){
-    if(existingTransaction){if(!r.generatedMonths.includes(ym)){r.generatedMonths.push(ym);changed=true}return}
-    if(r.generatedMonths.includes(ym))return;
-    const existingExpected=data.expectedIncomes.find(x=>x&&String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym);
-    if(existingExpected){if(!r.expectedMonths.includes(ym)){r.expectedMonths.push(ym);changed=true}return}
-    if(r.expectedMonths.includes(ym))return;
-    createExpectedIncomeRecord({
-     id:'expected-recurring-'+encodeURIComponent(String(r.id))+'-'+ym,
-     recurringId:r.id,recurringMonth:ym,
-     name:r.name||'Beklenen gelir',amount:Math.abs(Number(r.amount)||0),
-     category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',
-     date:iso,status:'pending',source:'recurring',createdAt:new Date().toISOString()
-    });
-    r.expectedMonths.push(ym);changed=true;return;
+  if(!Array.isArray(record.generatedMonths)){record.generatedMonths=[];changed=true}
+  if(!Array.isArray(record.expectedMonths)){record.expectedMonths=[];changed=true}
+  if(!record.createdAt){record.createdAt=now.toISOString();changed=true}
+  [0,1].forEach(offset=>{
+   const monthDate=new Date(currentYear,currentMonthIndex+offset,1,12);
+   const monthKey=recurringMonthKey(monthDate);
+   const dueDate=buildRecurringDueDate(monthDate.getFullYear(),monthDate.getMonth(),record.dayOfMonth);
+   const dueIso=localDateISO(dueDate);
+   const createdAt=new Date(record.createdAt);
+   const createdDay=Number.isNaN(createdAt.getTime())?null:localDateISO(createdAt);
+   if(createdDay&&createdDay>dueIso)return;
+
+   const relatedExpected=data.expectedIncomes.find(item=>item&&String(item.recurringId)===String(record.id)&&String(item.recurringMonth||String(item.date||'').slice(0,7))===monthKey);
+   const existingTransaction=data.transactions.find(tx=>String(tx.recurringId)===String(record.id)&&String(tx.date||'').slice(0,7)===monthKey);
+
+   if(existingTransaction){
+    if(relatedExpected&&relatedExpected.status==='pending'){
+     relatedExpected.status=record.type==='expense'?'paid':'received';
+     relatedExpected.realizedTransactionId=existingTransaction.id;
+     relatedExpected.updatedAt=now.toISOString();
+     if(record.type==='expense')relatedExpected.paidAt=now.toISOString();else relatedExpected.receivedAt=now.toISOString();
+     changed=true;
+    }
+    addMonthMarker(record,monthKey,'generatedMonths');
+    if(record.type!=='expense')addMonthMarker(record,monthKey,'expectedMonths');
+    return;
    }
-   // Expenses are only queued; account balances change after explicit payment confirmation.
-   if(r.generatedMonths.includes(ym))return;
-   const leadDays=[1,3].includes(Number(data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
-   const activationDate=new Date(dueDate.getFullYear(),dueDate.getMonth(),dueDate.getDate()-leadDays);
-   if(todayDate<activationDate)return;
+
+   if(relatedExpected){
+    if(relatedExpected.status==='pending'){
+     applyPendingPlan(relatedExpected,record,monthKey,dueDate);
+    }else if(isRecurringOccurrenceCompleted(relatedExpected)){
+     addMonthMarker(record,monthKey,record.type==='expense'?'generatedMonths':'expectedMonths');
+    }
+    return;
+   }
+
+   if(record.type==='income'){
+    if(record.generatedMonths.includes(monthKey))return;
+    // Recover a missing expected row even when a stale expectedMonths marker
+    // survived an earlier cloud merge. Deterministic IDs keep this idempotent.
+    createExpectedIncomeRecord(buildRecurringExpectedRecord(record,monthKey,dueDate));
+    addMonthMarker(record,monthKey,'expectedMonths');
+    changed=true;
+    return;
+   }
+
+   // A paid/cancelled occurrence is terminal for the month. Existing pending
+   // rows are checked above first so edits can update them without duplicates.
+   if(record.generatedMonths.includes(monthKey))return;
    const deleted=data._denge_deleted&&data._denge_deleted.transactions;
-   const legacyId='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId)))){r.generatedMonths.push(ym);changed=true;return}
-   const pendingId='expected-expense-recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   const existingPending=data.expectedIncomes.find(x=>x&&((String(x.id)===pendingId)||(String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym&&x.status!=='cancelled')));
-   if(existingPending){if(existingPending.status==='paid'||existingPending.status==='cancelled'){r.generatedMonths.push(ym);changed=true}return}
-   createExpectedIncomeRecord({id:pendingId,kind:'expense',recurringId:r.id,recurringMonth:ym,name:r.name||'Tekrarlayan gider',amount:Math.abs(Number(r.amount)||0),category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',date:iso,status:'pending',source:'recurring-expense',createdAt:new Date().toISOString()});
+   const legacyId='recurring-'+encodeURIComponent(String(record.id))+'-'+monthKey;
+   if(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId))){
+    addMonthMarker(record,monthKey,'generatedMonths');return;
+   }
+   const leadDays=[1,3].includes(Number(data.settings&&data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
+   if(!shouldQueueRecurringExpense({record,dueDate,today,leadDays}))return;
+   createExpectedIncomeRecord(buildRecurringExpectedRecord(record,monthKey,dueDate));
    changed=true;
   });
  });
