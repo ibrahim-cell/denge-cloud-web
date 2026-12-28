@@ -69,16 +69,29 @@ function isolatePathToModal(container, modal) {
 }
 
 function syncBackgroundInteraction() {
+  // A hidden/detached modal must never leave the whole app inert or the page
+  // scroll-locked. This can happen when a screen rerenders while an optional
+  // dialog is closing, especially in installed desktop/PWA windows.
+  while (modalStack.length) {
+    const candidate = modalStack.at(-1)?.modal;
+    if (candidate && isVisible(candidate)) break;
+    modalStack.pop();
+  }
   const top = modalStack.at(-1)?.modal || null;
   if (top && originalBodyOverflow === null) {
     originalBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
   }
   restoreInert();
-  if (top && top.isConnected) isolatePathToModal(document.body, top);
-  if (!top && originalBodyOverflow !== null) {
-    document.body.style.overflow = originalBodyOverflow;
-    originalBodyOverflow = null;
+  if (top) {
+    document.body.style.overflow = 'hidden';
+    isolatePathToModal(document.body, top);
+  } else {
+    if (originalBodyOverflow !== null) {
+      document.body.style.overflow = originalBodyOverflow;
+      originalBodyOverflow = null;
+    } else if (document.body.style.overflow === 'hidden') {
+      document.body.style.removeProperty('overflow');
+    }
   }
 }
 
@@ -95,9 +108,12 @@ function syncModalLayers() {
 }
 
 function isVisible(element) {
-  return !!element && element.isConnected && !element.hidden
-    && element.getAttribute('aria-hidden') !== 'true'
-    && element.getClientRects().length > 0;
+  if (!element || !element.isConnected || element.hidden
+    || element.getAttribute('aria-hidden') === 'true'
+    || element.getClientRects().length === 0) return false;
+  const style = window.getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden'
+    && style.pointerEvents !== 'none';
 }
 
 function prepareModal(modal) {
@@ -206,6 +222,12 @@ if (typeof MutationObserver !== 'undefined' && document.body) {
       record.addedNodes.forEach(inspectNode);
       record.removedNodes.forEach(removeNode);
     }
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'style', 'class', 'aria-hidden']
   });
   observer.observe(document.body, { childList: true, subtree: true });
   inspectNode(document.body);
