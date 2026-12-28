@@ -189,9 +189,11 @@ jobs:
 
                 await goTo('recurring');
                 await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
-                await page.locator('#recurringPendingDays').waitFor({ timeout: 5000 });
-                await page.locator('#recurringPendingDays').selectOption('3');
-                await page.locator('#recurringPendingDays').selectOption('1');
+                await page.locator('[data-styled-select="recurringPendingDays"]').waitFor({ timeout: 5000 });
+                await selectStyledOption('recurringPendingDays', '3');
+                await page.waitForFunction(() => window.__dengeCloudBridge.getData().settings.recurringPendingDays === 3);
+                await selectStyledOption('recurringPendingDays', '1');
+                await page.waitForFunction(() => window.__dengeCloudBridge.getData().settings.recurringPendingDays === 1);
 
                 // Cloud setData() must create due recurring expenses, update an
                 // existing pending row after plan edits, and never reopen a cancel.
