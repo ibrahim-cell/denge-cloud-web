@@ -539,6 +539,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
   const txs = Array.isArray(transactions) ? transactions : [];
   const ysCashAccount = list.find((account) => String(account && account.name || '').trim().toLocaleLowerCase('tr-TR') === 'ys nakit');
   const ysCashLedgerStartAt = ysCashAccount && ysCashAccount.ysCashLedgerStartAt;
+  const ysCashLegacyTipStartAt = ysCashAccount && (ysCashAccount.ysCashLegacyTipStartAt || ysCashLedgerStartAt);
 
   list.forEach((a) => {
     const name = String(a.name || '');
@@ -605,8 +606,14 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
           t.ysCashImpact !== undefined ? t.ysCashImpact : Math.min(physical, platform)
         ) || 0);
         const withinNewLedger = !ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt);
-        if (withinNewLedger && out[cashName] !== undefined) out[cashName] = roundMoney(out[cashName] + cashImpact);
-        if (!withinNewLedger) {
+        const walletAfter = Number(t.ysBalanceAfter);
+        const walletAllowsCash = !Number.isFinite(walletAfter) || walletAfter < -0.009;
+        if (withinNewLedger && walletAllowsCash && out[cashName] !== undefined) {
+          out[cashName] = roundMoney(out[cashName] + cashImpact);
+        }
+        const isLegacyTip = !withinNewLedger &&
+          (!ysCashLegacyTipStartAt || !isAfterLedgerStartCore(t, ysCashLegacyTipStartAt));
+        if (isLegacyTip) {
           const tipAccountName = String(t.ysTipAccountName || 'Nakit');
           const targetCashName = out[tipAccountName] !== undefined ? tipAccountName :
             (out.Nakit !== undefined ? 'Nakit' : (out['Ana Nakit'] !== undefined ? 'Ana Nakit' : ''));
