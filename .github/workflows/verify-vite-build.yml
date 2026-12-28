@@ -12,7 +12,7 @@ on:
       - "tests/**"
       - ".github/workflows/verify-vite-build.yml"
   pull_request:
-    branches: [main]
+    branches: [main, ys-cash-reset-rules]
     paths:
       - "package.json"
       - "vite.config.js"
