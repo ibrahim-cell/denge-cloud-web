@@ -192,3 +192,32 @@ body.dark{color-scheme:dark}
 .premium-progress-item>span i,.premium-goal-item>span i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .premium-progress-item small,.premium-goal-item small{color:var(--muted);font-size:9px}
 .premium-goal-item>span i{background:var(--success)}
+
+
+/* Bütçem shell: preserve normal document scrolling and hit testing on desktop/mobile. */
+html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dashboard){
+  min-height:100%;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+#app:has(.premium-dashboard){
+  min-height:100vh;
+  min-height:100dvh;
+  pointer-events:auto!important;
+}
+.premium-dashboard.app{
+  display:flex!important;
+  min-height:100vh;
+  min-height:100dvh;
+  height:auto!important;
+  overflow:visible!important;
+  align-items:stretch;
+}
+.premium-main{
+  min-height:100vh;
+  min-height:100dvh;
+  height:auto!important;
+  overflow:visible!important;
+}
+.premium-content-inner{min-height:100%;overflow:visible}
