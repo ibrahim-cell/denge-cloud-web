@@ -329,6 +329,97 @@ jobs:
                   throw new Error(target.name + ': recurring flow did not complete');
                 }
 
+
+                // A positive YS wallet closes the previous physical-cash cycle.
+                // Old tips already covered by the physical-cash reconciliation
+                // must not be replayed into Ana Nakit.
+                const cashReconciliationScenario = await page.evaluate(() => {
+                  const bridge = window.__dengeCloudBridge;
+                  const state = JSON.parse(JSON.stringify(bridge.getData()));
+                  state.accounts = [
+                    {
+                      id: 1, name: 'Nakit', type: 'cash', openingBalance: -3000, balance: -3000,
+                      cashBalanceReconciledAt: '2026-12-24T10:53:16.879Z',
+                      cashBalanceReconciledValue: 308.35, showInNetBalance: true
+                    },
+                    { id: 2, name: 'Banka', type: 'bank', openingBalance: 0, balance: 0, showInNetBalance: true },
+                    {
+                      id: 4, name: 'YS Nakit', type: 'cash', openingBalance: 0, balance: 0,
+                      ysCashLedgerStartAt: '2026-12-28T04:56:35.732Z',
+                      ysCashLedgerResetVersion: 1, showInNetBalance: true
+                    },
+                    { id: 5, name: 'YS Cüzdan', type: 'cash', openingBalance: 0.49, balance: 0.49, showInNetBalance: true }
+                  ];
+                  state.transactions = [
+                    {
+                      id: 'smoke-old-tip-before-cash-count', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: 0, cashDifference: 369.11,
+                      ysCashAccountName: 'YS Nakit', date: '2026-12-24',
+                      createdAt: '2026-12-24T09:00:00.000Z'
+                    },
+                    {
+                      id: 'smoke-old-tip-after-cash-count', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: 0, cashDifference: 172.53,
+                      ysCashAccountName: 'YS Nakit', date: '2026-12-26',
+                      createdAt: '2026-12-26T12:00:00.000Z'
+                    },
+                    {
+                      id: 'smoke-bank-transfer', type: 'transfer', amount: 0, transferAmount: 1000,
+                      fromAccount: 'Banka', toAccount: 'Nakit', date: '2026-12-28',
+                      createdAt: '2026-12-28T08:58:00.000Z'
+                    },
+                    {
+                      id: 'smoke-cigarette-expense', type: 'expense', amount: -155,
+                      account: 'Nakit', name: 'Sigara', date: '2026-12-25',
+                      createdAt: '2026-12-25T00:18:00.000Z'
+                    },
+                    {
+                      id: 'smoke-ys-collection-a', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: -964.5, physicalCash: 1000,
+                      ysCashAmount: 964.5, ysCashImpact: 1000, ysCashAccountName: 'YS Nakit',
+                      ysPhysicalCashToCash: true, ysBalanceAfter: -964.01,
+                      date: '2026-12-28', createdAt: '2026-12-28T13:40:10.126Z'
+                    },
+                    {
+                      id: 'smoke-ys-wallet-deposit-a', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'wallet_deposit', amount: 1000, ysBalanceAfter: 35.99,
+                      date: '2026-12-29', createdAt: '2026-12-28T22:42:11.581Z'
+                    },
+                    {
+                      id: 'smoke-ys-collection-b', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: -378.56, physicalCash: 380,
+                      ysCashAmount: 378.56, ysCashImpact: 380, ysCashAccountName: 'YS Nakit',
+                      ysPhysicalCashToCash: true, ysBalanceAfter: -342.57,
+                      date: '2026-12-29', createdAt: '2026-12-28T22:42:30.629Z'
+                    },
+                    {
+                      id: 'smoke-ys-collection-c', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: -651.99, physicalCash: 655,
+                      ysCashAmount: 651.99, ysCashImpact: 655, ysCashAccountName: 'YS Nakit',
+                      ysPhysicalCashToCash: true, ysBalanceAfter: -994.56,
+                      date: '2026-12-29', createdAt: '2026-12-28T22:42:52.837Z'
+                    },
+                    {
+                      id: 'smoke-ys-wallet-deposit-b', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'wallet_deposit', amount: 1200, ysBalanceAfter: 205.44,
+                      date: '2026-12-29', createdAt: '2026-12-28T22:43:04.565Z'
+                    }
+                  ];
+                  bridge.setData(state);
+                  return true;
+                });
+                if (!cashReconciliationScenario) throw new Error(target.name + ': cash reconciliation fixture failed');
+                await goTo('accounts');
+                const reconciledNakit = await page.locator('[data-account-card="Nakit"]').innerText();
+                const settledYsCash = await page.locator('[data-account-card="YS Nakit"]').innerText();
+                const positiveWallet = await page.locator('[data-account-card="YS Cüzdan"]').innerText();
+                if (!/1\.325,88/.test(reconciledNakit)) {
+                  throw new Error(target.name + ': legacy tips were replayed over cash reconciliation: ' + reconciledNakit);
+                }
+                if (!/0,00/.test(settledYsCash) || !/205,44/.test(positiveWallet)) {
+                  throw new Error(target.name + ': positive wallet did not settle YS cash: ' + settledYsCash + ' | ' + positiveWallet);
+                }
+
                 await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));
