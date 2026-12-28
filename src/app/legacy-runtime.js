@@ -3848,7 +3848,17 @@ if(displayPage==='analysis'&&!analysisPageRenderer){
  }
  return;
 }
-let content=displayPage==='home'?home():displayPage==='transactions'?transactions():displayPage==='analysis'?analysisPageRenderer():displayPage==='networth'?networth():displayPage==='mutabakat'?mutabakat():displayPage==='debtOverview'?debtOverview():displayPage==='creditCenter'?creditCenter():displayPage==='profile'?profile():displayPage==='about'?auxiliaryPages.about():displayPage==='categories'?categories():displayPage==='accounts'?accounts():displayPage==='budget'?budget():displayPage==='recurring'?auxiliaryPages.recurring():displayPage==='reminders'?auxiliaryPages.reminders():displayPage==='notificationCenter'?notificationCenter():displayPage==='notificationPreferences'?notificationPreferences():displayPage==='notificationHistory'?notificationHistory():settings();const root=document.getElementById('app');let appShell=root.querySelector('.premium-dashboard');const existingMain=appShell&&appShell.querySelector('.premium-content-inner');const navPage=displayPage==='notificationPreferences'||displayPage==='notificationHistory'?'settings':displayPage;
+let content=displayPage==='home'?home():displayPage==='transactions'?transactions():displayPage==='analysis'?analysisPageRenderer():displayPage==='networth'?networth():displayPage==='mutabakat'?mutabakat():displayPage==='debtOverview'?debtOverview():displayPage==='creditCenter'?creditCenter():displayPage==='profile'?profile():displayPage==='about'?auxiliaryPages.about():displayPage==='categories'?categories():displayPage==='accounts'?accounts():displayPage==='budget'?budget():displayPage==='recurring'?auxiliaryPages.recurring():displayPage==='reminders'?auxiliaryPages.reminders():displayPage==='notificationCenter'?notificationCenter():displayPage==='notificationPreferences'?notificationPreferences():displayPage==='notificationHistory'?notificationHistory():settings();const root=document.getElementById('app');
+ // Recover stale interaction/scroll locks only when the application is visibly unlocked.
+ // PIN lock keeps #app hidden, so this does not bypass the security gate.
+ if(root&&root.style.visibility!=='hidden'){
+  root.style.setProperty('pointer-events','auto','important');
+  root.inert=false;root.removeAttribute('inert');root.removeAttribute('aria-hidden');
+  const blockingLayer=root.querySelector('.quick-add-overlay,.bottom-sheet-root.is-open,.premium-more-root.is-open');
+  const externalModal=document.querySelector('.settings-modal:not([hidden]),.tx-detail-modal,.tx-menu-modal,.cal-modal,#pinLockModal,.cloud-auth-overlay');
+  if(!blockingLayer&&!externalModal)document.body.style.removeProperty('overflow');
+ }
+ let appShell=root.querySelector('.premium-dashboard');const existingMain=appShell&&appShell.querySelector('.premium-content-inner');const navPage=displayPage==='notificationPreferences'||displayPage==='notificationHistory'?'settings':displayPage;
 if(!appShell||!existingMain){
  root.innerHTML=buildButcemShell({content,page:displayPage,unreadCount:unreadNotificationCount(),profileName:esc(data.settings.profileName||'Denge Kullanıcısı'),quickAdd:quickAddFab()});
  appShell=root.querySelector('.premium-dashboard');
