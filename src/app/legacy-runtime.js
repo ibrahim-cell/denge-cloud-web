@@ -4473,6 +4473,13 @@ function bind(){
  const addRecurringBtn=document.getElementById('addRecurring')||document.getElementById('addRecurringEmpty');
  if(addRecurringBtn)addRecurringBtn.onclick=()=>showAddRecurring();
  const recurringPendingDays=document.getElementById('recurringPendingDays');if(recurringPendingDays)recurringPendingDays.onchange=()=>{data.settings.recurringPendingDays=[1,3].includes(Number(recurringPendingDays.value))?Number(recurringPendingDays.value):1;save();try{processRecurring()}catch(e){console.warn('Bekleyen giderler güncellenemedi:',e)}render(true);toast('Bekleyenlere aktarım zamanı güncellendi.')};
+ document.querySelectorAll('[data-recurring-pay]').forEach(b=>b.onclick=()=>{
+   const recurringId=String(b.dataset.recurringPay||'');
+   try{processRecurring()}catch(error){console.warn('Düzenli ödeme hazırlanamadı:',error)}
+   const pending=(data.expectedIncomes||[]).find(item=>item&&String(item.recurringId)===recurringId&&item.kind==='expense'&&item.status==='pending');
+   if(!pending){toast('Bu vade için bekleyen ödeme kaydı bulunamadı. Bekleyen İşlemler bölümünü kontrol et.');return}
+   payExpectedExpense(pending.id);
+ });
  document.querySelectorAll('[data-recurring-toggle]').forEach(b=>b.onclick=()=>{
    const record=(data.recurring||[]).find(r=>String(r.id)===String(b.dataset.recurringToggle));
    if(!record)return;
