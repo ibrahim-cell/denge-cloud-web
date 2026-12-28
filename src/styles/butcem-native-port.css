@@ -180,3 +180,5 @@ body.dark{color-scheme:dark}
  .premium-quick-action>span{width:22px;height:22px}
  .premium-quick-action b{font-size:9px}
 }
+
+.premium-mobile-avatar{border:0;padding:0;cursor:pointer}
