@@ -235,3 +235,6 @@ button,input,select,textarea{font:inherit}
 .premium-flow-col small{color:var(--muted);font-size:9px;font-weight:700;text-transform:capitalize}
 
 .premium-more-link.selected{border-color:color-mix(in srgb,var(--accent) 24%,var(--border));background:var(--accent-soft);color:var(--accent-strong)}
+
+.premium-brand-mark img{display:block;width:29px;height:29px;object-fit:contain;border-radius:8px}
+.premium-mobile-brand .premium-brand-mark img{width:26px;height:26px}
