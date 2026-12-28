@@ -180,7 +180,7 @@ window.__dengeCloudBridge={
  setData:(incoming,options)=>{
   const opts=options||{},currentSettings=data&&data.settings?data.settings:{};
   const next=cloneDengeData(incoming||{});
-  next.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},next.settings||{});
+  next.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringPendingDays:1,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},next.settings||{});
   if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||currentSettings.profilePhoto||'';next.settings.quickActionNotification=currentSettings.quickActionNotification!==false;}
   else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||opts.deviceSettings.profilePhoto||'';next.settings.quickActionNotification=opts.deviceSettings.quickActionNotification!==false;}
   next.transactions=Array.isArray(next.transactions)?next.transactions:[];
@@ -206,6 +206,7 @@ window.__dengeCloudBridge={
   data=next;
   try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelirler beklenen gelire taşınamadı:',error)}
   try{pruneDeletedDebtOrigins()}catch(error){console.warn('Silinen borç kayıtları temizlenemedi:',error)}
+  try{processRecurring()}catch(error){console.warn('Bulut verisi sonrası düzenli ödemeler hazırlanamadı:',error)}
   localStorage.setItem(KEY,JSON.stringify(data));
   if(typeof render==='function')render();
   try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){}
@@ -2723,16 +2724,15 @@ function openPhotoCropEditor(sourceImg,onDone){
 }
 
 function recurringNextPaymentInfo(record){
- const now=new Date();
- const day=normalizeRecurringDay(record&&record.dayOfMonth,1);
+ const now=new Date(),day=normalizeRecurringDay(record&&record.dayOfMonth,1);
  const monthKey=String(now.getFullYear())+'-'+String(now.getMonth()+1).padStart(2,'0');
  const createdThisMonth=(data.transactions||[]).some(t=>String(t.recurringId)===String(record.id)&&String(t.date||'').slice(0,7)===monthKey);
+ const pendingThisMonth=(data.expectedIncomes||[]).some(item=>item&&String(item.recurringId)===String(record.id)&&item.status==='pending'&&String(item.recurringMonth||String(item.date||'').slice(0,7))===monthKey);
  let due=recurringDateForMonth(now.getFullYear(),now.getMonth(),day);
- if(createdThisMonth||now.getDate()>due.getDate()) due=recurringDateForMonth(now.getFullYear(),now.getMonth()+1,day);
- const todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
- const dueUtc=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate());
- const days=Math.max(0,Math.round((dueUtc-todayUtc)/86400000));
- const countdown=days===0?'Bugün':days===1?'Yarın':days+' gün kaldı';
+ if(createdThisMonth||(!pendingThisMonth&&now.getDate()>due.getDate()))due=recurringDateForMonth(now.getFullYear(),now.getMonth()+1,day);
+ const todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),dueUtc=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate());
+ const days=Math.round((dueUtc-todayUtc)/86400000);
+ const countdown=days<0?Math.abs(days)+' gün gecikti':days===0?'Bugün':days===1?'Yarın':days+' gün kaldı';
  const dateLabel=due.toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
  return {dateLabel,countdown,days};
 }
@@ -4401,7 +4401,7 @@ function showAddRecurring(existingRecord){
      data.recurring.push({id:'rec-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[],expectedMonths:[]});
    }
    save();m.remove();
-   if(!editing||type==='income'){try{processRecurring()}catch(e){}}
+   try{processRecurring()}catch(error){console.warn('Düzenli ödeme güncellenemedi:',error)}
    recurringView=recurringKind;
    page=transactionsView==='recurring'?'transactions':'recurring';render();toast(editing?'Tekrarlayan işlem güncellendi.':'Tekrarlayan işlem eklendi.');
  };
