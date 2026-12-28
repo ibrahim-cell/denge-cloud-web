@@ -166,6 +166,80 @@ jobs:
                 // Verify the current account-management entry point still renders.
                 await goTo('accounts');
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
+
+                // YS cash reset is user-scoped and must preserve the wallet and Ana Nakit.
+                await page.evaluate(() => {
+                  const bridge = window.__dengeCloudBridge;
+                  const state = JSON.parse(JSON.stringify(bridge.getData()));
+                  const now = Date.now();
+                  const ledgerStart = new Date(now - 7 * 86400000).toISOString();
+                  state.accounts = [
+                    { id: 11, name: 'Ana Nakit', type: 'cash', openingBalance: 200, balance: 200 },
+                    { id: 12, name: 'YS Nakit', type: 'cash', openingBalance: 0, balance: 0, systemManaged: true, ysCashLedgerStartAt: ledgerStart, ysCashLedgerResetVersion: 1 },
+                    { id: 13, name: 'YS Cüzdan', type: 'cash', openingBalance: 500, balance: 500, showInNetBalance: true }
+                  ];
+                  state.transactions = [
+                    {
+                      id: 'smoke-old-customer-cash', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'customer_collection', amount: -600, ysBalanceAfter: -100,
+                      physicalCash: 600, ysCashAmount: 600, ysCashImpact: 600,
+                      ysCashAccountName: 'YS Nakit', ysPhysicalCashToCash: true,
+                      cashDifference: 0, ysTipAccountName: 'Ana Nakit',
+                      date: new Date(now - 2 * 86400000).toISOString().slice(0, 10),
+                      createdAt: new Date(now - 2 * 86400000).toISOString()
+                    },
+                    {
+                      id: 'smoke-wallet-deposit', type: 'ys_wallet', account: 'YS Cüzdan',
+                      ysWalletAction: 'wallet_deposit', amount: 350,
+                      date: new Date(now - 1 * 86400000).toISOString().slice(0, 10),
+                      createdAt: new Date(now - 1 * 86400000).toISOString()
+                    }
+                  ];
+                  bridge.setData(state);
+                });
+                await page.locator('[data-account-menu="YS Nakit"]').click();
+                await page.locator('#accountActionResetYsCash').waitFor({ timeout: 5000 });
+                await page.locator('#accountActionResetYsCash').click();
+                await page.locator('#actionConfirmOk').click();
+                await page.waitForFunction(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  const cash = state.accounts.find(account => account.name === 'YS Nakit');
+                  return cash && cash.ysCashLedgerStartAt && cash.openingBalance === 0 &&
+                    cash.ysCashLedgerLegacyTipStartAt !== undefined &&
+                    state.transactions.some(transaction => transaction.id === 'smoke-old-customer-cash');
+                }, null, { timeout: 7000 });
+                const resetState = await page.evaluate(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  const cash = state.accounts.find(account => account.name === 'YS Nakit');
+                  const wallet = state.accounts.find(account => account.name === 'YS Cüzdan');
+                  return { cashStart: cash.ysCashLedgerStartAt, legacyTipStart: cash.ysCashLegacyTipStartAt, walletOpening: wallet.openingBalance, transactionCount: state.transactions.length };
+                });
+                if (!resetState.legacyTipStart || resetState.walletOpening !== 500 || resetState.transactionCount !== 2) {
+                  throw new Error(target.name + ': YS reset did not preserve history and wallet data');
+                }
+                await page.locator('[data-account-card="YS Cüzdan"]').click();
+                await page.locator('#accountDetailYsReconcile').click();
+                await page.locator('#ysPhysicalCash').fill('50');
+                await page.locator('#ysPlatformCash').fill('100');
+                if (await page.locator('#ysReconcileSave').isEnabled()) {
+                  throw new Error(target.name + ': cash collection was allowed while wallet stays positive');
+                }
+                await page.locator('#ysPlatformCash').fill('300');
+                await page.locator('#ysReconcileSave').waitFor({ state: 'visible' });
+                if (!(await page.locator('#ysReconcileSave').isEnabled())) {
+                  throw new Error(target.name + ': cash collection was not enabled when wallet turned negative');
+                }
+                await page.locator('#ysReconcileSave').click();
+                await goTo('accounts');
+                const ysCashCard = page.locator('[data-account-card="YS Nakit"]');
+                const anaCashCard = page.locator('[data-account-card="Ana Nakit"]');
+                const ysWalletCard = page.locator('[data-account-card="YS Cüzdan"]');
+                await page.waitForFunction(() => window.__dengeCloudBridge.getData().transactions.some(transaction => transaction.ysWalletAction === 'customer_collection' && transaction.ysBalanceAfter === -50), null, { timeout: 7000 });
+                const [ysCashText, anaCashText, walletText] = await Promise.all([ysCashCard.innerText(), anaCashCard.innerText(), ysWalletCard.innerText()]);
+                if (!/350/.test(ysCashText) || !/200/.test(anaCashText) || !/50/.test(walletText)) {
+                  throw new Error(target.name + ': wrong post-collection balances: ' + ysCashText + ' | ' + anaCashText + ' | ' + walletText);
+                }
+
                 await goTo('mutabakat');
                 await page.locator('.reconciliation-page').waitFor({ timeout: 7000 });
                 await goTo('home');
