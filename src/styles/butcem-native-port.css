@@ -448,3 +448,20 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
 .premium-account-icon.saving {
   color: var(--accent-strong);
 }
+
+/* Recurring due payment action */
+.recurring-card.recurring-due-today {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border)) !important;
+}
+.rc-actions .rc-action.pay {
+  min-width: 52px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--accent) !important;
+  color: #fff !important;
+  font-weight: 800;
+  font-size: 11px;
+}
+.rc-actions .rc-action.pay:hover {
+  filter: brightness(1.08);
+}
