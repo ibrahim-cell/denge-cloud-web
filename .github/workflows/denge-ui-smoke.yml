@@ -205,7 +205,7 @@ jobs:
                   const state = window.__dengeCloudBridge.getData();
                   const cash = state.accounts.find(account => account.name === 'YS Nakit');
                   return cash && cash.ysCashLedgerStartAt && cash.openingBalance === 0 &&
-                    cash.ysCashLedgerLegacyTipStartAt !== undefined &&
+                    cash.ysCashLegacyTipStartAt !== undefined &&
                     state.transactions.some(transaction => transaction.id === 'smoke-old-customer-cash');
                 }, null, { timeout: 7000 });
                 const resetState = await page.evaluate(() => {
@@ -219,7 +219,7 @@ jobs:
                 }
                 await page.locator('[data-account-card="YS Cüzdan"]').click();
                 await page.locator('#accountDetailYsReconcile').click();
-                await page.locator('#ysPhysicalCash').fill('50');
+                await page.locator('#ysPhysicalCash').fill('350');
                 await page.locator('#ysPlatformCash').fill('100');
                 if (await page.locator('#ysReconcileSave').isEnabled()) {
                   throw new Error(target.name + ': cash collection was allowed while wallet stays positive');
