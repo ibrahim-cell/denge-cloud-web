@@ -1006,6 +1006,17 @@ function home(){
   const amount=credit?(limit>0?Math.max(0,limit-balance):Math.max(0,-balance)):balance,negative=credit||amount<0;
   return '<div class="premium-account-row"><span class="premium-account-icon '+type+'">'+accountSvg(type)+'</span><span class="premium-account-copy"><b>'+esc(account.name)+'</b><small>'+esc(account.type||type)+'</small></span><strong class="'+(negative?'negative':'')+'">'+(hide?'••••••':money(amount))+'</strong></div>';
  };
+ const flowRows=Array.from({length:6},(_,index)=>{
+  const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-index));
+  const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  const monthRows=data.transactions.filter(t=>String(t.date||'').slice(0,7)===key);
+  const inc=monthRows.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0).reduce((sum,t)=>sum+Number(t.amount||0),0);
+  const gross=-monthRows.filter(t=>t.type==='expense'&&Number(t.amount||0)<0).reduce((sum,t)=>sum+Number(t.amount||0),0);
+  const refunds=monthRows.filter(t=>t.type==='refund'&&Number(t.amount||0)>0).reduce((sum,t)=>sum+Number(t.amount||0),0);
+  return {label:new Intl.DateTimeFormat('tr-TR',{month:'short'}).format(d),income:inc,expense:Math.max(0,gross-refunds)};
+ });
+ const flowMax=Math.max(1,...flowRows.flatMap(row=>[row.income,row.expense]));
+ const flowMarkup='<section class="premium-panel premium-flow-panel"><div class="premium-panel-heading"><div><p class="premium-kicker">NAKİT AKIŞI</p><h2>Son 6 ay</h2></div><span class="premium-flow-legend"><i class="income"></i> Gelir <i class="expense"></i> Gider</span></div><div class="premium-flow-bars">'+flowRows.map(row=>'<div class="premium-flow-col"><div class="premium-flow-pair"><i class="income" style="height:'+Math.max(2,Math.round(row.income/flowMax*100))+'%"></i><i class="expense" style="height:'+Math.max(2,Math.round(row.expense/flowMax*100))+'%"></i></div><small>'+row.label+'</small></div>').join('')+'</div></section>';
  const pending=expectedIncomePendingTotals();
  return '<section class="premium-home-content">'+
  '<div class="premium-overview-header"><div><p class="premium-kicker">GENEL BAKIŞ</p><h1>Finansal Özet</h1><p class="premium-muted">'+greetingTitle+' · '+date+'</p></div><div class="premium-overview-actions"><button type="button" class="premium-icon-button" data-nav="notificationCenter" aria-label="Bildirimler">'+sicon('bell')+(unreadNotificationCount()?'<i>'+Math.min(99,unreadNotificationCount())+'</i>':'')+'</button><button type="button" class="premium-icon-button" data-nav="settings" aria-label="Ayarlar">'+sicon('settings')+'</button></div></div>'+
