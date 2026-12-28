@@ -157,7 +157,6 @@ jobs:
                 }, null, { timeout: 7000 });
 
                 // Verify the current account-management entry point still renders.
-                await page.locator('button[data-more-toggle]').click();
                 await page.locator('button[data-nav="accounts"]').first().click();
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
 
