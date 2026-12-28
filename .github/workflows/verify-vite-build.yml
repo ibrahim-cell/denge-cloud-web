@@ -2,7 +2,7 @@ name: Verify Vite build and finance tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, ios-finance-screens]
     paths:
       - "package.json"
       - "vite.config.js"
