@@ -467,7 +467,9 @@ export function accountBalanceAtDateCore(
         const cashImpact = Math.max(0, Number(
           transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
         ) || 0);
-        if (!ysCashLedgerStartAt || isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) balance += cashImpact;
+        const walletAfter = Number(transaction.ysBalanceAfter);
+        const walletAllowsCash = !Number.isFinite(walletAfter) || walletAfter < -0.009;
+        if (walletAllowsCash && (!ysCashLedgerStartAt || isAfterLedgerStartCore(transaction, ysCashLedgerStartAt))) balance += cashImpact;
       }
       const personalCashName = name.trim().toLocaleLowerCase('tr-TR');
       const tipAccountName = String(transaction.ysTipAccountName || 'Nakit');
