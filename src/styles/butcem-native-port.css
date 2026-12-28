@@ -417,3 +417,34 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
 .analysis-page .expense-swatch {
   background: var(--danger);
 }
+
+/* Design-language icons: outline style inheriting currentColor (fixes solid black SVGs) */
+.premium-account-icon svg,
+.premium-icon-button svg,
+.premium-eye svg,
+.nav-icon-wrap svg,
+.empty-ico svg,
+.recent-icon svg,
+.account-icon svg,
+.caticon svg,
+.seticon svg,
+.recon-account-icon svg,
+.premium-more-link .nav-icon-wrap svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.premium-account-icon {
+  color: var(--accent-strong);
+}
+.premium-account-icon.cash,
+.premium-account-icon.bank,
+.premium-account-icon.credit,
+.premium-account-icon.prepaid,
+.premium-account-icon.saving {
+  color: var(--accent-strong);
+}
