@@ -102,7 +102,7 @@ jobs:
                 const offlineContinue = page.locator('#cloudAuthOffline');
                 if (await offlineContinue.isVisible()) await offlineContinue.click();
 
-                await page.getByText('Denge', { exact: true }).first().waitFor({ timeout: 10000 });
+                await page.locator(target.mobile ? '.premium-mobile-topbar .premium-brand strong' : '.premium-sidebar .premium-brand strong').waitFor({ timeout: 10000 });
                 if (!(await page.locator('#app').innerText()).trim()) {
                   throw new Error(target.name + ': application root is empty');
                 }
