@@ -416,7 +416,7 @@ jobs:
                 if (!/1\.325,88/.test(reconciledNakit)) {
                   throw new Error(target.name + ': legacy tips were replayed over cash reconciliation: ' + reconciledNakit);
                 }
-                if (!/0,00/.test(settledYsCash) || !/205,44/.test(positiveWallet)) {
+                if (!/₺0(?:,00)?/.test(settledYsCash) || !/205,44/.test(positiveWallet)) {
                   throw new Error(target.name + ': positive wallet did not settle YS cash: ' + settledYsCash + ' | ' + positiveWallet);
                 }
 
