@@ -8,6 +8,31 @@
  */
 
 /** Kuruş hassasiyeti: 2 ondalık, banka yuvarlama (half-up via EPSILON). */
+/**
+ * Start a fresh physical YS cash ledger without moving historical tips into
+ * Ana Nakit a second time. The earliest legacy cutoff is preserved so the
+ * historical Ana Nakit calculation remains unchanged.
+ */
+export function resetYsCashLedgerCore(account, resetAt) {
+  const timestamp = Date.parse(String(resetAt || ''));
+  if (!account || !Number.isFinite(timestamp)) return null;
+  const resetIso = new Date(timestamp).toISOString();
+  const legacyTipStartAt =
+    account.ysCashLegacyTipStartAt ||
+    account.ysCashLedgerStartAt ||
+    resetIso;
+  return {
+    ...account,
+    openingBalance: 0,
+    balance: 0,
+    ysCashLedgerStartAt: resetIso,
+    ysCashLegacyTipStartAt: legacyTipStartAt,
+    ysCashLedgerResetVersion: Math.max(2, (Number(account.ysCashLedgerResetVersion) || 1) + 1),
+    cashBalanceReconciledAt: null,
+    cashBalanceReconciledValue: null
+  };
+}
+
 export function isAfterLedgerStartCore(transaction, startAt) {
   const cutoff = Date.parse(String(startAt || ''));
   if (!Number.isFinite(cutoff)) return true;
@@ -356,7 +381,8 @@ export function accountBalanceAtDateCore(
   transferAmountOf,
   transferAccountsOf,
   isTransferSideExcluded = null,
-  ysCashLedgerStartAt = null
+  ysCashLedgerStartAt = null,
+  ysCashLegacyTipStartAt = null
 ) {
   const createdDate = String((account && account.createdAt) || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) return null;
@@ -447,7 +473,8 @@ export function accountBalanceAtDateCore(
       const tipAccountName = String(transaction.ysTipAccountName || 'Nakit');
       if ((personalCashName === 'nakit' || personalCashName === 'ana nakit') &&
           (tipAccountName === name || (tipAccountName === 'Nakit' && personalCashName === 'ana nakit')) &&
-          (!ysCashLedgerStartAt || !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt))) {
+          (!(ysCashLegacyTipStartAt || ysCashLedgerStartAt) ||
+            !isAfterLedgerStartCore(transaction, ysCashLegacyTipStartAt || ysCashLedgerStartAt))) {
         balance += Math.max(0, Number(transaction.cashDifference) || 0);
       }
     } else if (String(transaction.account || '') === name) {
