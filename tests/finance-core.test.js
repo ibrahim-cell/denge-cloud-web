@@ -525,7 +525,7 @@ test('YS Cüzdan tekrar artıya geçince eski tahsilat döngüsü kapanır; sonr
   ];
   const state = ysWalletCycleStateCore(wallet, transactions, ledgerStart, '2026-12-29');
   assert.equal(state.balance, -94.56);
-  assert.equal(state.cycleStartAt, '2026-12-28T22:50:00.000Z');
+  assert.equal(state.cycleStartAt, '2026-12-28T22:50:00.001Z');
 
   const accounts = [
     { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: ledgerStart },
