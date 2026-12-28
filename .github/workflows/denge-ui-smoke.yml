@@ -106,6 +106,11 @@ jobs:
                 if (!(await page.locator('#app').innerText()).trim()) {
                   throw new Error(target.name + ': application root is empty');
                 }
+                if (target.mobile) {
+                  if (!(await page.locator('.premium-mobile-nav').isVisible())) throw new Error(target.name + ': Bütçem mobile navigation is not visible');
+                } else if (!(await page.locator('.premium-sidebar').isVisible())) {
+                  throw new Error(target.name + ': Bütçem desktop sidebar is not visible');
+                }
 
                 if (lazyModuleRequests.length) throw new Error(target.name + ": lazy screen chunks loaded on initial dashboard");
 
@@ -161,6 +166,9 @@ jobs:
                 // Verify the current account-management entry point still renders.
                 await goTo('accounts');
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
+                await goTo('mutabakat');
+                await page.locator('.reconciliation-page').waitFor({ timeout: 7000 });
+                await goTo('home');
 
                 // Heavy secondary screens are fetched only when opened.
                 await goTo('analysis');
