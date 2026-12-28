@@ -100,7 +100,7 @@ jobs:
                 const offlineContinue = page.locator('#cloudAuthOffline');
                 if (await offlineContinue.isVisible()) await offlineContinue.click();
 
-                await page.getByText('DENGE', { exact: true }).first().waitFor({ timeout: 10000 });
+                await page.getByText('Denge', { exact: true }).first().waitFor({ timeout: 10000 });
                 if (!(await page.locator('#app').innerText()).trim()) {
                   throw new Error(target.name + ': application root is empty');
                 }
@@ -108,7 +108,7 @@ jobs:
                 if (lazyModuleRequests.length) throw new Error(target.name + ": lazy screen chunks loaded on initial dashboard");
 
                 // Income and expense must both persist to the shared ledger.
-                await page.locator('.home-actions [data-home-add="income"]').click();
+                await page.locator('.premium-quick-action[data-home-add="income"]').click();
                 await page.locator('#amount').fill('150');
                 await page.locator('#name').fill('Smoke Gelir Kaydı');
                 await page.locator('#saveTx').click();
@@ -117,8 +117,8 @@ jobs:
                   return state.transactions.some(t => t.name === 'Smoke Gelir Kaydı' && t.type === 'income' && Number(t.amount) === 150);
                 }, null, { timeout: 7000 });
 
-                await page.locator('button.navitem[data-nav="home"]').click();
-                await page.locator('.home-actions [data-home-add="expense"]').click();
+                await page.locator('button[data-nav="home"]').click();
+                await page.locator('.premium-quick-action[data-home-add="expense"]').click();
                 await page.locator('#amount').fill('60');
                 await page.locator('#name').fill('Smoke Gider Kaydı');
                 await page.locator('#saveTx').click();
@@ -129,8 +129,8 @@ jobs:
 
                 // Transfer is one ledger record for both accounts. An intentional
                 // negative source balance requires the app's explicit confirmation.
-                await page.locator('button.navitem[data-nav="home"]').click();
-                await page.locator('.home-actions [data-home-add="income"]').click();
+                await page.locator('button[data-nav="home"]').click();
+                await page.locator('.premium-quick-action[data-home-add="income"]').click();
                 await page.locator('#transferBtn').click();
                 const transferAccounts = await page.locator('#fromAccount option')
                   .evaluateAll(options => options.map(option => option.value).filter(Boolean));
@@ -157,30 +157,31 @@ jobs:
                 }, null, { timeout: 7000 });
 
                 // Verify the current account-management entry point still renders.
-                await page.locator('button.navitem[data-nav="profile"]').click();
+                await page.locator('button[data-more-toggle]').click();
                 await page.locator('button[data-nav="accounts"]').first().click();
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
 
                 // Heavy secondary screens are fetched only when opened.
-                await page.locator('button.navitem[data-nav="analysis"]').click();
+                await page.locator('.premium-more-root [data-nav="analysis"]').click();
                 await page.locator('.analysis-page').waitFor({ timeout: 10000 });
                 await page.locator('[data-analysis-mode="income"]').click();
                 await page.locator('[data-report-period="year"]').click();
                 await page.locator('[data-report-period="year"].active').waitFor({ timeout: 5000 });
                 await page.locator('.analysis-back').click();
 
-                await page.locator('button.navitem[data-nav="profile"]').click();
+                await page.locator('button[data-more-toggle]').click();
+                await page.locator('.premium-more-root [data-nav="profile"]').click();
                 await page.locator('.profile-about-card').click();
                 await page.getByText('Denge hakkında', { exact: false }).first().waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
-                await page.locator('button.navitem[data-nav="profile"]').click();
-                await page.locator('[data-nav="reminders"]').click();
+                await page.locator('button[data-more-toggle]').click();
+                await page.locator('.premium-more-root [data-nav="reminders"]').click();
                 await page.getByText('Hatırlatmalar', { exact: true }).first().waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
-                await page.locator('button.navitem[data-nav="profile"]').click();
-                await page.locator('[data-nav="recurring"]').click();
+                await page.locator('button[data-more-toggle]').click();
+                await page.locator('.premium-more-root [data-nav="recurring"]').click();
                 await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
