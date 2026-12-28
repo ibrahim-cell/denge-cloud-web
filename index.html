@@ -6,4 +6,45 @@
 <script src="/cloud-config.js"></script><script src="/cloud-sync.js"></script><script src="/export-tools.js"></script></head><body>
 <div id="dengeSplash" role="status" aria-label="Denge açılıyor"><div class="splash-mark"><img src="./assets/brand/denge-lotus-192.png" alt=""></div><div class="splash-name">DENGE</div><div class="splash-tagline">Kolay Finans, Güzel Yaşam</div><div class="splash-loader" aria-hidden="true"></div></div>
 <div id="app"></div>
+<script>
+(function () {
+  let shown = false;
+  window.__dengeShowBootRecovery = function (reason) {
+    if (shown) return;
+    shown = true;
+    const splash = document.getElementById('dengeSplash');
+    if (splash) splash.remove();
+    const root = document.getElementById('app');
+    if (!root) return;
+    const message = reason === 'timeout'
+      ? 'Uygulama beklenenden uzun sürede açıldı. İnternet bağlantını kontrol edip yeniden deneyebilirsin.'
+      : 'Uygulama başlatılırken bir sorun oluştu. Finans kayıtların bu işlem sırasında silinmez.';
+    root.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#080b19;color:#f5f6ff;font-family:system-ui,-apple-system,sans-serif"><section style="width:min(100%,380px);text-align:center;padding:28px 22px;border:1px solid #30334c;border-radius:24px;background:#11152a;box-shadow:0 18px 60px #0006"><div style="font-size:34px;margin-bottom:12px">🌿</div><h1 style="font-size:21px;margin:0 0 10px">Denge açılamadı</h1><p style="font-size:14px;line-height:1.65;color:#aeb5cf;margin:0 0 22px">' + message + '</p><button id="dengeBootRetry" style="width:100%;padding:13px 16px;border:0;border-radius:13px;background:#7667f5;color:white;font-weight:700;font-size:14px">Tekrar dene</button><button id="dengeBootRefresh" style="width:100%;padding:12px 16px;margin-top:9px;border:1px solid #454b6b;border-radius:13px;background:transparent;color:#d9dcf2;font-weight:600;font-size:13px">Önbelleği yenile</button><p style="font-size:11px;color:#8189a8;margin:16px 0 0">Önbelleği yenileme işlemi finans kayıtlarına dokunmaz.</p></section></main>';
+    document.getElementById('dengeBootRetry').onclick = function () { location.reload(); };
+    document.getElementById('dengeBootRefresh').onclick = async function () {
+      const button = this;
+      button.disabled = true;
+      button.textContent = 'Yenileniyor…';
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map(registration => registration.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(key => caches.delete(key)));
+        }
+      } catch (error) {
+        console.warn('Denge önbelleği temizlenemedi:', error);
+      }
+      location.reload();
+    };
+  };
+  window.setTimeout(function () {
+    if (document.getElementById('dengeSplash') && !document.querySelector('#app .app')) {
+      window.__dengeShowBootRecovery('timeout');
+    }
+  }, 15000);
+})();
+</script>
 <script type="module" src="./src/main.js"></script></body></html>
