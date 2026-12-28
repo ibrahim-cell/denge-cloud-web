@@ -182,3 +182,13 @@ body.dark{color-scheme:dark}
 }
 
 .premium-mobile-avatar{border:0;padding:0;cursor:pointer}
+
+.premium-progress-list,.premium-goal-list{display:grid;gap:12px}
+.premium-progress-item,.premium-goal-item{display:grid;gap:6px}
+.premium-progress-item>div,.premium-goal-item>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.premium-progress-item b,.premium-goal-item b{overflow:hidden;color:var(--foreground);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.premium-progress-item strong,.premium-goal-item strong{flex:0 0 auto;font-size:10px;font-weight:850}
+.premium-progress-item>span,.premium-goal-item>span{display:block;height:7px;overflow:hidden;border-radius:99px;background:var(--surface-muted)}
+.premium-progress-item>span i,.premium-goal-item>span i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.premium-progress-item small,.premium-goal-item small{color:var(--muted);font-size:9px}
+.premium-goal-item>span i{background:var(--success)}
