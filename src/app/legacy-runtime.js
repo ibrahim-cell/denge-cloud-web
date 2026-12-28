@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
@@ -417,7 +417,7 @@ function selectableAccounts(){return (data.accounts||[]).filter(account=>isRealA
 function isAccountShownInNetBalance(account){return !!account&&account.showInNetBalance!==false;}
 function setAccountNetBalanceVisibility(accountName,visible){const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return false;account.showInNetBalance=!!visible;save();return true;}
 function accountTypeDescription(type){return ({cash:'Elde bulunan fiziksel nakdi takip eder. Nakit gelirleri artırır; harcamalar ve bankaya yatırılan tutarlar bakiyeyi azaltır.',bank:'Banka hesabındaki gerçek bakiyeyi takip eder. Para yatırma ve çekme işlemlerini transfer olarak kaydet.',credit:'Kart limitini, yapılan harcamaları ve kalan borcu takip eder. Kart borcu ödemesini ikinci kez gider yazma.',saving:'Birikim ve vadeli hesaplarında ayırdığın parayı takip eder. Kendi hesapların arasındaki hareketleri transfer olarak kaydet.',investment:'Yatırım hesabındaki nakit ve varlık hareketlerini takip eder. Alım-satım ve değer değişimlerini birbirinden ayrı tut.',crypto:'Kripto varlıklarını ve bu hesapta izlediğin bakiyeyi takip et. Alım-satım hareketlerini uygun işlem türüyle kaydet.',prepaid:'Önceden yüklenen kart bakiyesini takip eder. Yükleme transferdir; karttan yapılan gerçek alışveriş giderdir.'})[type]||'Bu hesabın bakiyesini ve hareketlerini takip et.';}
-function accountGuidance(account){if(isYsCourierAccount(account))return 'YS Cüzdanı hareketleri üç ana türde izlenir: Para Yatırma, Müşteri Tahsilatı ve Haftalık Mahsuplaşma. Firma tarafından haftalık cüzdana yansıtılan tutar ayrı Firma Ek Bakiyesi değildir; Mahsuplaşma olarak kaydedilir. Müşteri tahsilatında YS’den düşülen tutar YS Cüzdanını azaltır; tahsil edilen tutar YS Nakit hesabına aktarılır. Yalnızca pozitif fark bahşiş olarak Ana Nakit’e eklenir; negatif fark Ana Nakit’i etkilemez.';return accountTypeDescription(accountTypeOf(account));}
+function accountGuidance(account){if(isYsCourierAccount(account))return 'YS Cüzdanı artı bakiyedeyken müşteri nakit tahsilatı yoktur ve YS Nakit sıfır kalır. Cüzdan eksiye geçtiğinde gerçek müşteri tahsilatı kaydedilir; alınan fiziksel tutar YS Nakit’e artı yazılır. Firma tarafından haftalık yansıtılan tutarlar Mahsuplaşma olarak kaydedilir. Pozitif bahşiş yalnızca Bahşiş Kutusu üzerinden Ana Nakit’e aktarılır.';return accountTypeDescription(accountTypeOf(account));}
 
 function accountBalanceSummary(){
  const balances=computedAccountBalances();let assets=0,liabilities=0,creditCardDebt=0;
@@ -771,7 +771,9 @@ function computedAccountBalances(){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
     const fresh=!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt);
     if(t.ysPhysicalCashToCash===true&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
-    if(!fresh){const tipName=String(t.ysTipAccountName||'Nakit'),target=out[tipName]!==undefined?tipName:(out.Nakit!==undefined?'Nakit':(out['Ana Nakit']!==undefined?'Ana Nakit':''));if(target)out[target]=roundMoney(out[target]+Math.max(0,Number(t.cashDifference)||0));}
+    const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
+    const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
+    if(isLegacyTip){const tipName=String(t.ysTipAccountName||'Nakit'),target=out[tipName]!==undefined?tipName:(out.Nakit!==undefined?'Nakit':(out['Ana Nakit']!==undefined?'Ana Nakit':''));if(target)out[target]=roundMoney(out[target]+Math.max(0,Number(t.cashDifference)||0));}
    }
    return;
   }
@@ -803,7 +805,7 @@ function accountBalanceAtDate(account,date){
  let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions):data.transactions;
  if(String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit')transactions=ysNakitLedgerTransactions(transactions,account);
  const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account),ysCash=ysNakitAccount();
- return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf,null,ysCash&&ysCash.ysCashLedgerStartAt||null);
+ return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf,null,ysCash&&ysCash.ysCashLedgerStartAt||null,ysCash&&(ysCash.ysCashLegacyTipStartAt||ysCash.ysCashLedgerStartAt)||null);
 }
 function accountBalanceSummaryAsOf(date){
  const balances={};let assets=0,liabilities=0,creditCardDebt=0;
@@ -1595,9 +1597,9 @@ function showAccountDetailModal(accountName){
 }
 function showAccountActionsModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));
- const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account),isCredit=!!account&&accountTypeOf(account)==='credit',isClosed=isAccountClosed(account);
+ const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account),isCredit=!!account&&accountTypeOf(account)==='credit',isClosed=isAccountClosed(account),isYsCash=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit';
  const canResetBalance=!!account&&accountTypeOf(account)!=='credit';
- const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(isCredit?'<button type="button" id="accountActionCardStatus">'+sicon(isClosed?'unlock':'lock')+' '+(isClosed?'Kartı yeniden kullanıma aç':'Kartı kullanıma kapat')+'</button>':'')+(canResetBalance?'<button type="button" id="accountActionResetBalance">'+sicon('rotate-ccw')+' Bakiye sıfırla</button>':'')+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
+ const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(isCredit?'<button type="button" id="accountActionCardStatus">'+sicon(isClosed?'unlock':'lock')+' '+(isClosed?'Kartı yeniden kullanıma aç':'Kartı kullanıma kapat')+'</button>':'')+(canResetBalance?'<button type="button" id="accountActionResetBalance">'+sicon('rotate-ccw')+' Bakiye sıfırla</button>':'')+(isYsCash?'<button type="button" id="accountActionResetYsCash">'+sicon('history')+' YS Nakit geçmişini sıfırla</button>':'')+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
  const modal=mountAccessibleModal(html);
  modal.querySelector('#accountActionCancel').onclick=()=>modal.remove();
  modal.querySelector('#accountActionDetail').onclick=()=>{modal.remove();showAccountDetailModal(accountName)};
@@ -1624,6 +1626,27 @@ function showAccountActionsModal(accountName){
    if(Array.isArray(account.balanceHistory))account.balanceHistory=[];
    save();render();toast(accountName+' hesabı ve bağlı geçmişi sıfırlandı.');
   });
+ };
+ const resetYsCashAction=modal.querySelector('#accountActionResetYsCash');
+ if(resetYsCashAction)resetYsCashAction.onclick=()=>{
+  const target=ysNakitAccount();
+  if(!target){modal.remove();showAlertCard('YS Nakit hesabı bulunamadı.','Hesap gerekli','error');return}
+  const walletBalance=Object.entries(computedAccountBalances()).filter(([name])=>{
+   const wallet=(data.accounts||[]).find(item=>String(item.name||'')===name);
+   return wallet&&isYsCourierAccount(wallet);
+  }).reduce((sum,[,value])=>sum+Number(value||0),0);
+  modal.remove();
+  showBackupGate('YS Nakit geçmişini sıfırla',
+   'YS Nakit bakiyesi 0 TL’den yeniden başlayacak. Eski YS Nakit tahsilat ve transfer hareketleri bu hesabın yeni dönem bakiyesine katılmayacak; genel işlem geçmişi ve YS Cüzdanı kayıtları korunacak. Ana Nakit bakiyesi değişmeyecek. Şu an YS Cüzdan toplamı '+money(walletBalance)+'; yeni dönemde yalnızca sıfırlama sonrasındaki gerçek müşteri nakit tahsilatları YS Nakit’i artıracak.',
+   ()=>{
+    const latest=ysNakitAccount();
+    if(!latest){showAlertCard('YS Nakit hesabı bulunamadı.','Sıfırlama yapılamadı','error');return}
+    const reset=resetYsCashLedgerCore(latest,new Date().toISOString());
+    if(!reset){showAlertCard('YS Nakit başlangıç tarihi oluşturulamadı.','Sıfırlama yapılamadı','error');return}
+    Object.assign(latest,reset);
+    save();render(true);
+    toast('YS Nakit geçmişi sıfırlandı. Yeni bakiye 0 TL’den başlayacak.');
+   });
  };
  const visibilityAction=modal.querySelector('#accountActionNetBalance');
  if(visibilityAction)visibilityAction.onclick=()=>{const next=!isAccountShownInNetBalance(account);setAccountNetBalanceVisibility(accountName,next);modal.remove();render();toast(next?'Hesap Net Bakiye kartında gösteriliyor.':'Hesap Net Bakiye kartından kaldırıldı.')};
