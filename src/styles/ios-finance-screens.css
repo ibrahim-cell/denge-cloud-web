@@ -243,7 +243,7 @@
 .ios-finance-page.analysis-page .report-bars{display:block!important;padding:10px 12px!important}
 .ios-finance-page.analysis-page .report-chart-legend{display:flex!important;gap:14px!important;margin:0 0 7px!important;color:var(--muted)!important;font-size:8px!important}
 .ios-finance-page.analysis-page .ios-trend-chart-wrap{width:100%;min-width:0;overflow:hidden}
-.ios-finance-page.analysis-page .ios-trend-chart{display:block;width:100%;height:clamp(155px,20vw,205px);overflow:visible}
+ .ios-finance-page.analysis-page .ios-trend-chart{display:block;width:100%;height:clamp(155px,20vw,205px);overflow:visible}
 .ios-finance-page.analysis-page .ios-chart-grid{stroke:var(--border);stroke-width:.8;stroke-dasharray:3 5}
 .ios-finance-page.analysis-page .ios-trend-bar.income{fill:#28b785}
 .ios-finance-page.analysis-page .ios-trend-bar.expense{fill:#ed7881}
