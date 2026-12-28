@@ -82,7 +82,8 @@ pruneDeletedDebtOrigins();
 (data.debts||[]).forEach(d=>{if(d&&d.dueDate)syncDebtReminder(d)});
 save();
 const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-try{processRecurring()}catch(e){}
+try{processRecurring()}catch(e){console.warn('İlk düzenli ödeme kontrolü başarısız:',e)}
+startRecurringMaintenance();
 try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
 let page=(window.location&&window.location.pathname.replace(/^\/+|\/+$/g,'')==='mutabakat'?'mutabakat':'home'),addOriginPage='home',hide=false,q='',filter='activity',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
 let notificationCenterOrigin={page:'home',scrollY:0};
@@ -385,6 +386,18 @@ function processRecurring(){
   });
  });
  if(changed)save();
+}
+function startRecurringMaintenance(){
+ if(window.__dengeRecurringMaintenanceStarted)return;
+ window.__dengeRecurringMaintenanceStarted=true;
+ const check=()=>{
+  if(document.visibilityState==='hidden')return;
+  try{processRecurring()}catch(error){console.warn('Düzenli ödeme takvimi kontrol edilemedi:',error)}
+ };
+ window.setInterval(check,60*1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+ window.addEventListener('focus',check);
+ window.addEventListener('pageshow',check);
 }
 
 function inferAccountType(name){
@@ -1067,6 +1080,8 @@ function home(){
  '</article></section><section class="premium-dashboard-grid">'+budgetMarkup+goalsMarkup+debtsMarkup+'</section></section>';
 }
 function transactions(){
+ // Refresh due recurring items whenever Bekleyen İşlemler or Düzenli Ödemeler opens.
+ try{processRecurring()}catch(error){console.warn('İşlem ekranı açılırken düzenli ödemeler kontrol edilemedi:',error)}
  // YS tools belong to the signed-in user's own YS courier account. Cloud data is already scoped per authenticated user.
  const hasYsWallet=(data.accounts||[]).some(isYsCourierAccount);
  if(!hasYsWallet&&filter==='ys_wallet')filter='activity';
@@ -2758,6 +2773,7 @@ function expectedIncomePendingTotals(){
  return {amount:income,expense,count:records.length,incomeCount:records.filter(x=>x.kind!=='expense').length,expenseCount:records.filter(x=>x.kind==='expense').length,overdue:records.filter(x=>expectedIncomeDateInfo(x).days<0).length};
 }
 function expectedIncomePage(embedded=false){
+ try{processRecurring()}catch(error){console.warn('Bekleyen işlemler açılırken vade kontrolü başarısız:',error)}
  data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
  const records=data.expectedIncomes.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),totals=expectedIncomePendingTotals();
  const tabs=[['pending','Bekleyen'],['received','Tamamlanan'],['cancelled','İptal'],['all','Tümü']];
