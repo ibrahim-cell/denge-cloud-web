@@ -177,11 +177,11 @@ jobs:
 
                 await goTo('reminders');
                 await page.getByText('Hatırlatmalar', { exact: true }).first().waitFor({ timeout: 7000 });
-                await page.locator('[data-nav="profile"]').first().click();
+                await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 await goTo('recurring');
                 await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
-                await page.locator('[data-nav="profile"]').first().click();
+                await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));
                 const auxiliaryRequests = lazyModuleRequests.filter(url => url.includes('auxiliary-pages-'));
