@@ -8,6 +8,24 @@
  */
 
 /** Kuruş hassasiyeti: 2 ondalık, banka yuvarlama (half-up via EPSILON). */
+export function isAfterLedgerStartCore(transaction, startAt) {
+  const cutoff = Date.parse(String(startAt || ''));
+  if (!Number.isFinite(cutoff)) return true;
+  const timestamp = Date.parse(String(transaction && (transaction.createdAt || transaction.editedAt || transaction.timestamp) || ''));
+  if (Number.isFinite(timestamp)) return timestamp >= cutoff;
+  const startDate = new Date(cutoff).toISOString().slice(0, 10);
+  const txDate = String(transaction && transaction.date || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(txDate) && txDate > startDate;
+}
+export function ysTipJarBalanceCore(transactions, startAt) {
+  let earned = 0, transferred = 0;
+  (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
+    if (!transaction || !isAfterLedgerStartCore(transaction, startAt)) return;
+    if (transaction.type === 'ys_wallet' && transaction.ysWalletAction === 'customer_collection') earned += Math.max(0, Number(transaction.cashDifference) || 0);
+    if (transaction.type === 'transfer' && transaction.ysTipTransfer === true) transferred += Math.abs(Number(transaction.transferAmount !== undefined ? transaction.transferAmount : transaction.amount) || 0);
+  });
+  return roundMoney(Math.max(0, earned - transferred));
+}
 export function roundMoney(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
@@ -337,7 +355,8 @@ export function accountBalanceAtDateCore(
   accountTypeOf,
   transferAmountOf,
   transferAccountsOf,
-  isTransferSideExcluded = null
+  isTransferSideExcluded = null,
+  ysCashLedgerStartAt = null
 ) {
   const createdDate = String((account && account.createdAt) || '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(createdDate) && createdDate > date) return null;
@@ -422,12 +441,13 @@ export function accountBalanceAtDateCore(
         const cashImpact = Math.max(0, Number(
           transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
         ) || 0);
-        balance += cashImpact;
+        if (!ysCashLedgerStartAt || isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) balance += cashImpact;
       }
-      if (
-        transaction.ysWalletAction === 'customer_collection' &&
-        String(transaction.ysTipAccountName || 'Nakit') === name
-      ) {
+      const personalCashName = name.trim().toLocaleLowerCase('tr-TR');
+      const tipAccountName = String(transaction.ysTipAccountName || 'Nakit');
+      if ((personalCashName === 'nakit' || personalCashName === 'ana nakit') &&
+          (tipAccountName === name || (tipAccountName === 'Nakit' && personalCashName === 'ana nakit')) &&
+          (!ysCashLedgerStartAt || !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt))) {
         balance += Math.max(0, Number(transaction.cashDifference) || 0);
       }
     } else if (String(transaction.account || '') === name) {
@@ -488,6 +508,8 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
   const out = {};
   const list = Array.isArray(accounts) ? accounts : [];
   const txs = Array.isArray(transactions) ? transactions : [];
+  const ysCashAccount = list.find((account) => String(account && account.name || '').trim().toLocaleLowerCase('tr-TR') === 'ys nakit');
+  const ysCashLedgerStartAt = ysCashAccount && ysCashAccount.ysCashLedgerStartAt;
 
   list.forEach((a) => {
     const name = String(a.name || '');
@@ -519,7 +541,10 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     const type =
       t.type || ((t.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
-      applyTransferToBalancesCore(out, t);
+      applyTransferToBalancesCore(out, t, (transaction, accountName) =>
+        !!(ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
+          ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt))
+      );
       return;
     }
     const account = String(t.account || '');
@@ -535,7 +560,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         const cashImpact = Number(
           t.ysCashImpact !== undefined ? t.ysCashImpact : t.amount || 0
         );
-        if (out[cashName] !== undefined) {
+        if (out[cashName] !== undefined && (!ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt))) {
           out[cashName] = roundMoney(out[cashName] - cashImpact);
         }
       }
@@ -550,13 +575,13 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         const cashImpact = Math.max(0, Number(
           t.ysCashImpact !== undefined ? t.ysCashImpact : Math.min(physical, platform)
         ) || 0);
-        if (out[cashName] !== undefined) {
-          out[cashName] = roundMoney(out[cashName] + cashImpact);
-        }
-        const tipName = String(t.ysTipAccountName || 'Nakit');
-        const tip = Math.max(0, Number(t.cashDifference) || 0);
-        if (tip > 0 && out[tipName] !== undefined) {
-          out[tipName] = roundMoney(out[tipName] + tip);
+        const withinNewLedger = !ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt);
+        if (withinNewLedger && out[cashName] !== undefined) out[cashName] = roundMoney(out[cashName] + cashImpact);
+        if (!withinNewLedger) {
+          const tipAccountName = String(t.ysTipAccountName || 'Nakit');
+          const targetCashName = out[tipAccountName] !== undefined ? tipAccountName :
+            (out.Nakit !== undefined ? 'Nakit' : (out['Ana Nakit'] !== undefined ? 'Ana Nakit' : ''));
+          if (targetCashName) out[targetCashName] = roundMoney(out[targetCashName] + Math.max(0, Number(t.cashDifference) || 0));
         }
       }
       return;

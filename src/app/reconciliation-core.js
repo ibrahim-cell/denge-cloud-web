@@ -53,7 +53,7 @@ export function buildReconciliationRowsCore(transactions,options={}){
     const valid=physical>0&&platform>0,integrity=Math.abs(roundMoney(physical-platform-difference))<=TOLERANCE,rowStatus=valid?(integrity?'matched':'diff'):'pending';
     const walletMovement=amountOf(t.amount)<0?amountOf(t.amount):-platform;
     if(platform>0||!valid)add(t,'TAHSILAT',walletMovement,'Müşteri Tahsilâtı','YS Cüzdanından düşülen gerçek tahsilât tutarı',rowStatus);
-    if(difference>TOLERANCE)add(t,'BAHSIS',difference,'Bahşiş','Yalnızca pozitif fiziksel nakit farkı Ana Nakit’e gelir yazılır',rowStatus);
+    if(difference>TOLERANCE)add(t,'BAHSIS',difference,'Bahşiş','Pozitif fiziksel nakit farkı Bahşiş Kutusu’nda bekler; aktarım onaylandığında Ana Nakit’e geçer',rowStatus);
     else if(difference< -TOLERANCE)add(t,'NAKIT_EKSIK',difference,'Eksik Tahsilat','Fiziksel nakit eksiği yalnızca izlenir; Ana Nakit azaltılmaz',rowStatus);
     return;
    }
