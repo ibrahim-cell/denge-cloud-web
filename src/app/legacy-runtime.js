@@ -3839,6 +3839,7 @@ if(!appShell||!existingMain){
  appShell.querySelectorAll('[data-nav]').forEach(item=>{
   const active=item.dataset.nav===navPage;
   if(item.classList.contains('premium-nav-link')||item.closest('.premium-mobile-nav'))item.classList.toggle('active',active);
+  if(item.classList.contains('premium-more-link'))item.classList.toggle('selected',active);
   if(item.closest('.premium-mobile-nav'))item.classList.toggle('selected',active);
  });
  const topBell=appShell.querySelector('.premium-mobile-actions [data-nav="notificationCenter"]');
