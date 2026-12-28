@@ -196,3 +196,29 @@ button,input,select,textarea{font:inherit}
 .premium-recent-list .recent-amount{font-size:10px}
 @media(max-width:860px){.premium-overview-header{align-items:center;margin-bottom:13px}.premium-overview-header h1{font-size:23px}.premium-net-card{padding:16px;border-radius:20px}.premium-summary-grid{gap:7px}.premium-summary-card{padding:11px;border-radius:14px}.premium-dashboard-grid{grid-template-columns:minmax(0,1fr);gap:10px}.premium-panel{padding:13px;border-radius:17px}.premium-quick-actions{gap:6px}.premium-quick-action{gap:5px;min-height:46px;font-size:10px}}
 @media(max-width:360px){.premium-overview-actions{gap:5px}.premium-overview-actions .premium-icon-button{width:33px;height:33px}.premium-quick-action{flex-direction:column;gap:3px;padding:6px 3px}.premium-quick-action>span{width:22px;height:22px}.premium-quick-action b{font-size:9px}}
+
+/* Reconciliation page: use the same compact card hierarchy as Bütçem. */
+.reconciliation-page .recon-intro{display:none!important}
+.reconciliation-page .recon-top-balance{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"label label" "value status" "diff diff" "button button"!important;gap:7px 10px!important;padding:17px 19px!important}
+.reconciliation-page .recon-top-balance>small{grid-area:label!important;font-size:11px!important}
+.reconciliation-page .recon-top-balance>strong{grid-area:value!important;font-size:clamp(27px,4vw,34px)!important}
+.reconciliation-page .recon-top-balance>.recon-main-status{grid-area:status!important;justify-self:end!important;font-size:10px!important}
+.reconciliation-page .recon-top-balance>.recon-difference-inline{grid-area:diff!important;font-size:10px!important}
+.reconciliation-page .recon-top-balance .recon-balance-detail-button{grid-area:button!important;justify-self:start!important;min-height:31px!important;margin-top:2px!important;padding:5px 11px!important;border:1px solid rgba(255,255,255,.16)!important;border-radius:999px!important;background:rgba(255,255,255,.09)!important;color:#fff!important;font-size:10px!important;font-weight:750!important}
+.reconciliation-page .recon-entry-section{margin:0 0 13px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.reconciliation-page .recon-entry-section>.recon-section-heading{display:none!important}
+.reconciliation-page .recon-entry-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+.reconciliation-page .recon-entry-button{display:flex!important;min-height:99px!important;align-items:center!important;justify-content:center!important;gap:7px!important;padding:11px 7px!important;border:1px solid var(--border)!important;border-radius:16px!important;background:var(--surface)!important;text-align:center!important;box-shadow:var(--shadow)!important}
+.reconciliation-page .recon-entry-button>span{width:30px!important;height:30px!important;flex:0 0 30px!important;border-radius:10px!important}
+.reconciliation-page .recon-entry-button>span svg{width:17px!important;height:17px!important}
+.reconciliation-page .recon-entry-button b{font-size:10px!important;color:var(--foreground)!important}
+.reconciliation-page .recon-entry-button small{font-size:8.5px!important;color:var(--muted)!important;text-align:center!important}
+.reconciliation-page .recon-account-section{margin-top:0!important}
+.reconciliation-page .recon-section-heading button{border:0!important;background:transparent!important;color:var(--accent-strong)!important;font-size:10px!important;font-weight:800!important}
+@media(max-width:520px){
+ .reconciliation-page .recon-top-balance{padding:15px!important}
+ .reconciliation-page .recon-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ .reconciliation-page .recon-entry-button{min-height:93px!important;padding:8px 4px!important;border-radius:14px!important}
+ .reconciliation-page .recon-entry-button b{font-size:9px!important}
+ .reconciliation-page .recon-entry-button small{font-size:8px!important}
+}
