@@ -83,6 +83,8 @@ jobs:
                 hasTouch: target.mobile
               });
               const page = await context.newPage();
+              const navSelector = key => target.mobile ? '.premium-mobile-nav [data-nav="' + key + '"]' : '.premium-sidebar [data-nav="' + key + '"]';
+              const goTo = async key => { if (target.mobile && ['analysis','profile','reminders','recurring','backup','settings','categories','notificationCenter'].includes(key)) { await page.locator('[data-more-toggle]').click(); await page.locator('.premium-more-root [data-nav="' + key + '"]').click(); } else { await page.locator(navSelector(key)).click(); } };
               const pageErrors = [];
               const lazyModuleRequests = [];
               page.on("request", request => {
@@ -117,7 +119,7 @@ jobs:
                   return state.transactions.some(t => t.name === 'Smoke Gelir Kaydı' && t.type === 'income' && Number(t.amount) === 150);
                 }, null, { timeout: 7000 });
 
-                await page.locator('button[data-nav="home"]').click();
+                await goTo('home');
                 await page.locator('.premium-quick-action[data-home-add="expense"]').click();
                 await page.locator('#amount').fill('60');
                 await page.locator('#name').fill('Smoke Gider Kaydı');
@@ -157,7 +159,7 @@ jobs:
                 }, null, { timeout: 7000 });
 
                 // Verify the current account-management entry point still renders.
-                await page.locator('button[data-nav="accounts"]').first().click();
+                await goTo('accounts');
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
 
                 // Heavy secondary screens are fetched only when opened.
