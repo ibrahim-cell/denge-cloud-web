@@ -4376,6 +4376,43 @@ function bind(){
  // Keep primary navigation and home actions responsive even if an optional
  // enhancement later in this large binder fails on a particular browser.
  const bindPrimaryActions=()=>{
+  // One capture-phase interaction bridge keeps the new Bütçem shell and the
+  // legacy Denge finance runtime in sync, including after innerHTML rerenders.
+  if(!window.__dengePrimaryClickBridge){
+   window.__dengePrimaryClickBridge=true;
+   document.addEventListener('click',event=>{
+    const target=event.target instanceof Element?event.target:null;
+    if(!target)return;
+    const navButton=target.closest('[data-nav]');
+    if(navButton&&navButton.dataset.nav){
+     event.preventDefault();event.stopImmediatePropagation();
+     const moreRoot=document.getElementById('premiumMoreRoot');
+     if(navButton.classList.contains('premium-more-link')||navButton.closest('.mobile-more-grid')){
+      moreRoot?.classList.remove('is-open');document.body.style.overflow='';
+     }
+     nav(navButton.dataset.nav);return;
+    }
+    const addButton=target.closest('[data-home-add]');
+    if(addButton){
+     event.preventDefault();event.stopImmediatePropagation();
+     window.homeAddType=addButton.dataset.homeAdd;nav('add');return;
+    }
+    if(target.closest('[data-home-accounts]')&&!target.closest('#hide')){
+     event.preventDefault();event.stopImmediatePropagation();nav('accounts');return;
+    }
+    if(target.closest('[data-home-expected-income]')){
+     event.preventDefault();event.stopImmediatePropagation();
+     transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true);return;
+    }
+    if(target.closest('[data-home-all-transactions]')){
+     event.preventDefault();event.stopImmediatePropagation();
+     transactionsView='history';filter='activity';q='';searchOpen=false;nav('transactions');return;
+    }
+    if(target.closest('#quickAddFab')){
+     event.preventDefault();event.stopImmediatePropagation();window.homeAddType=null;nav('add');
+    }
+   },true);
+  }
   document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav)nav(b.dataset.nav)});
   document.querySelectorAll('[data-home-add]').forEach(b=>b.onclick=()=>{window.homeAddType=b.dataset.homeAdd;nav('add')});
   const balanceDetails=document.querySelector('[data-home-balance-details]');if(balanceDetails)balanceDetails.onclick=()=>nav('accounts');
