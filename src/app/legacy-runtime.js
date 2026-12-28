@@ -1,14 +1,15 @@
 import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
+import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
 import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore, ysTransactionDeletionGroupCore } from './reconciliation-core.js';
 import { isAccountClosedCore, canUseAccountForNewTransactionsCore } from './account-lifecycle.js';
 import { buildButcemShell, bindButcemShell } from './butcem-shell.js';
 
 (function(){
 const KEY='denge-v3';
-const initial={widgetNote:'',notifications:[],reconciliationPeriods:[],reconciliationDrafts:[],currentReconciliation:null,netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true,quietHoursStart:'22:00',quietHoursEnd:'08:00'},debts:[],goals:[],recurring:[],reminders:[]};
-let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true,quietHoursStart:'22:00',quietHoursEnd:'08:00',quietHoursEnabled:true,dailyRoutineMorningEnabled:true,dailyRoutineMorningTime:'09:00',dailyRoutineEveningEnabled:true,dailyRoutineEveningTime:'21:00',notificationCategories:{financial:true,app:true,system:true,security:true}},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;data.settings.notificationCategories=Object.assign({financial:true,app:true,system:true,security:true},data.settings.notificationCategories||{});delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
+const initial={widgetNote:'',notifications:[],reconciliationPeriods:[],reconciliationDrafts:[],currentReconciliation:null,netWorthHistory:[],expectedIncomes:[],creditPlans:[],transactions:[],accounts:[{id:1,name:'Nakit',type:'cash',balance:0},{id:2,name:'Banka',type:'bank',balance:0},{id:3,name:'Kredi Kartı',type:'credit',balance:0}],categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},budgets:{},settings:{theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringPendingDays:1,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true,quietHoursStart:'22:00',quietHoursEnd:'08:00'},debts:[],goals:[],recurring:[],reminders:[]};
+let data;try{let stored=localStorage.getItem(KEY);if(!stored&&window.AndroidBridge&&typeof AndroidBridge.consumeLegacyData==='function'){const legacy=AndroidBridge.consumeLegacyData();if(legacy){try{JSON.parse(legacy);localStorage.setItem(KEY,legacy);stored=legacy;if(typeof AndroidBridge.acknowledgeLegacyData==='function')AndroidBridge.acknowledgeLegacyData()}catch(_){}}}data=stored?JSON.parse(stored):initial}catch(e){data=initial}const legacyCloudLanguage=data.settings&&data.settings['sync'+'Language'];const hasAppLanguage=!!(data.settings&&data.settings.language);data.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringPendingDays:1,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true,quietHoursStart:'22:00',quietHoursEnd:'08:00',quietHoursEnabled:true,dailyRoutineMorningEnabled:true,dailyRoutineMorningTime:'09:00',dailyRoutineEveningEnabled:true,dailyRoutineEveningTime:'21:00',notificationCategories:{financial:true,app:true,system:true,security:true}},data.settings||{});if(legacyCloudLanguage&&!hasAppLanguage)data.settings.language=legacyCloudLanguage;data.settings.notificationCategories=Object.assign({financial:true,app:true,system:true,security:true},data.settings.notificationCategories||{});delete data.settings['sync'+'Language'];data.categories=data.categories||{income:[],expense:[]};data.categoryIcons=data.categoryIcons||{};
 // Add the recommended core categories without replacing user data or reordering existing categories.
 const recommendedCategoryDefaults={
  income:['Kurye Geliri','Bahşiş','Prim & Bonus','Kira Geliri','Satış Geliri'],
@@ -81,7 +82,8 @@ pruneDeletedDebtOrigins();
 (data.debts||[]).forEach(d=>{if(d&&d.dueDate)syncDebtReminder(d)});
 save();
 const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-try{processRecurring()}catch(e){}
+try{processRecurring()}catch(e){console.warn('İlk düzenli ödeme kontrolü başarısız:',e)}
+startRecurringMaintenance();
 try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
 let page=(window.location&&window.location.pathname.replace(/^\/+|\/+$/g,'')==='mutabakat'?'mutabakat':'home'),addOriginPage='home',hide=false,q='',filter='activity',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
 let notificationCenterOrigin={page:'home',scrollY:0};
@@ -179,7 +181,7 @@ window.__dengeCloudBridge={
  setData:(incoming,options)=>{
   const opts=options||{},currentSettings=data&&data.settings?data.settings:{};
   const next=cloneDengeData(incoming||{});
-  next.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},next.settings||{});
+  next.settings=Object.assign({theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringPendingDays:1,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true},next.settings||{});
   if(opts.preserveDeviceSettings!==false){next.settings.security=!!currentSettings.security;next.settings.pin=currentSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||currentSettings.profilePhoto||'';next.settings.quickActionNotification=currentSettings.quickActionNotification!==false;}
   else if(opts.deviceSettings){next.settings.security=!!opts.deviceSettings.security;next.settings.pin=opts.deviceSettings.pin||'';next.settings.profilePhoto=next.settings.profilePhoto||opts.deviceSettings.profilePhoto||'';next.settings.quickActionNotification=opts.deviceSettings.quickActionNotification!==false;}
   next.transactions=Array.isArray(next.transactions)?next.transactions:[];
@@ -205,6 +207,7 @@ window.__dengeCloudBridge={
   data=next;
   try{migrateFutureIncomeTransactions()}catch(error){console.warn('Gelecek tarihli gelirler beklenen gelire taşınamadı:',error)}
   try{pruneDeletedDebtOrigins()}catch(error){console.warn('Silinen borç kayıtları temizlenemedi:',error)}
+  try{processRecurring()}catch(error){console.warn('Bulut verisi sonrası düzenli ödemeler hazırlanamadı:',error)}
   localStorage.setItem(KEY,JSON.stringify(data));
   if(typeof render==='function')render();
   try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){}
@@ -303,59 +306,98 @@ function migrateFutureIncomeTransactions(){
 function processRecurring(){
  data.recurring=Array.isArray(data.recurring)?data.recurring:[];
  data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
+ data.transactions=Array.isArray(data.transactions)?data.transactions:[];
  if(!data.recurring.length)return;
  const now=new Date(),today=localDateISO(),currentYear=now.getFullYear(),currentMonthIndex=now.getMonth();
- const currentKey=currentYear+'-'+String(currentMonthIndex+1).padStart(2,'0');
- const todayDate=new Date(currentYear,currentMonthIndex,now.getDate());
  let changed=false;
- data.recurring.forEach(r=>{
-  if(!r||r.active===false||r.id==null)return;
-  const linkedAccount=(data.accounts||[]).find(account=>String(account.name)===String(r.account));
+ const addMonthMarker=(record,key,field)=>{
+  record[field]=Array.isArray(record[field])?record[field]:[];
+  if(!record[field].includes(key)){record[field].push(key);changed=true}
+ };
+ const applyPendingPlan=(existing,record,key,dueDate)=>{
+  const merged=mergePendingRecurringRecord(existing,record,key,dueDate);
+  if(!merged)return false;
+  if(JSON.stringify(existing)!==JSON.stringify(merged)){Object.assign(existing,merged);changed=true}
+  return true;
+ };
+ data.recurring.forEach(record=>{
+  if(!record||record.active===false||record.id==null)return;
+  const linkedAccount=(data.accounts||[]).find(account=>String(account.name)===String(record.account));
   if(isAccountClosed(linkedAccount))return;
-  const day=normalizeRecurringDay(r.dayOfMonth,1);
-  if(!Array.isArray(r.generatedMonths)){r.generatedMonths=[];changed=true}
-  if(!Array.isArray(r.expectedMonths)){r.expectedMonths=[];changed=true}
-  if(!r.createdAt){r.createdAt=now.toISOString();changed=true}
-  const rawCreated=new Date(r.createdAt),createdDate=Number.isNaN(rawCreated.getTime())?todayDate:new Date(rawCreated.getFullYear(),rawCreated.getMonth(),rawCreated.getDate());
-  const monthOffsets=[0,1];
-  monthOffsets.forEach(offset=>{
-   const monthDate=new Date(currentYear,currentMonthIndex+offset,1);
-   const ym=monthDate.getFullYear()+'-'+String(monthDate.getMonth()+1).padStart(2,'0');
-   const dueDate=recurringDateForMonth(monthDate.getFullYear(),monthDate.getMonth(),day);
-   if(createdDate>dueDate)return;
-   const iso=dueDate.getFullYear()+'-'+String(dueDate.getMonth()+1).padStart(2,'0')+'-'+String(dueDate.getDate()).padStart(2,'0');
-   const existingTransaction=data.transactions.some(t=>String(t.recurringId)===String(r.id)&&String(t.date||'').slice(0,7)===ym);
-   if(r.type==='income'){
-    if(existingTransaction){if(!r.generatedMonths.includes(ym)){r.generatedMonths.push(ym);changed=true}return}
-    if(r.generatedMonths.includes(ym))return;
-    const existingExpected=data.expectedIncomes.find(x=>x&&String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym);
-    if(existingExpected){if(!r.expectedMonths.includes(ym)){r.expectedMonths.push(ym);changed=true}return}
-    if(r.expectedMonths.includes(ym))return;
-    createExpectedIncomeRecord({
-     id:'expected-recurring-'+encodeURIComponent(String(r.id))+'-'+ym,
-     recurringId:r.id,recurringMonth:ym,
-     name:r.name||'Beklenen gelir',amount:Math.abs(Number(r.amount)||0),
-     category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',
-     date:iso,status:'pending',source:'recurring',createdAt:new Date().toISOString()
-    });
-    r.expectedMonths.push(ym);changed=true;return;
+  if(!Array.isArray(record.generatedMonths)){record.generatedMonths=[];changed=true}
+  if(!Array.isArray(record.expectedMonths)){record.expectedMonths=[];changed=true}
+  if(!record.createdAt){record.createdAt=now.toISOString();changed=true}
+  [0,1].forEach(offset=>{
+   const monthDate=new Date(currentYear,currentMonthIndex+offset,1,12);
+   const monthKey=recurringMonthKey(monthDate);
+   const dueDate=buildRecurringDueDate(monthDate.getFullYear(),monthDate.getMonth(),record.dayOfMonth);
+   const dueIso=localDateISO(dueDate);
+   const createdAt=new Date(record.createdAt);
+   const createdDay=Number.isNaN(createdAt.getTime())?null:localDateISO(createdAt);
+   if(createdDay&&createdDay>dueIso)return;
+
+   const relatedExpected=data.expectedIncomes.find(item=>item&&String(item.recurringId)===String(record.id)&&String(item.recurringMonth||String(item.date||'').slice(0,7))===monthKey);
+   const existingTransaction=data.transactions.find(tx=>String(tx.recurringId)===String(record.id)&&String(tx.date||'').slice(0,7)===monthKey);
+
+   if(existingTransaction){
+    if(relatedExpected&&relatedExpected.status==='pending'){
+     relatedExpected.status=record.type==='expense'?'paid':'received';
+     relatedExpected.realizedTransactionId=existingTransaction.id;
+     relatedExpected.updatedAt=now.toISOString();
+     if(record.type==='expense')relatedExpected.paidAt=now.toISOString();else relatedExpected.receivedAt=now.toISOString();
+     changed=true;
+    }
+    addMonthMarker(record,monthKey,'generatedMonths');
+    if(record.type!=='expense')addMonthMarker(record,monthKey,'expectedMonths');
+    return;
    }
-   // Expenses are only queued; account balances change after explicit payment confirmation.
-   if(r.generatedMonths.includes(ym))return;
-   const leadDays=[1,3].includes(Number(data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
-   const activationDate=new Date(dueDate.getFullYear(),dueDate.getMonth(),dueDate.getDate()-leadDays);
-   if(todayDate<activationDate)return;
+
+   if(relatedExpected){
+    if(relatedExpected.status==='pending'){
+     applyPendingPlan(relatedExpected,record,monthKey,dueDate);
+    }else if(isRecurringOccurrenceCompleted(relatedExpected)){
+     addMonthMarker(record,monthKey,record.type==='expense'?'generatedMonths':'expectedMonths');
+    }
+    return;
+   }
+
+   if(record.type==='income'){
+    if(record.generatedMonths.includes(monthKey))return;
+    // Recover a missing expected row even when a stale expectedMonths marker
+    // survived an earlier cloud merge. Deterministic IDs keep this idempotent.
+    createExpectedIncomeRecord(buildRecurringExpectedRecord(record,monthKey,dueDate));
+    addMonthMarker(record,monthKey,'expectedMonths');
+    changed=true;
+    return;
+   }
+
+   // A paid/cancelled occurrence is terminal for the month. Existing pending
+   // rows are checked above first so edits can update them without duplicates.
+   if(record.generatedMonths.includes(monthKey))return;
    const deleted=data._denge_deleted&&data._denge_deleted.transactions;
-   const legacyId='recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   if(existingTransaction||(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId)))){r.generatedMonths.push(ym);changed=true;return}
-   const pendingId='expected-expense-recurring-'+encodeURIComponent(String(r.id))+'-'+ym;
-   const existingPending=data.expectedIncomes.find(x=>x&&((String(x.id)===pendingId)||(String(x.recurringId)===String(r.id)&&String(x.recurringMonth||String(x.date||'').slice(0,7))===ym&&x.status!=='cancelled')));
-   if(existingPending){if(existingPending.status==='paid'||existingPending.status==='cancelled'){r.generatedMonths.push(ym);changed=true}return}
-   createExpectedIncomeRecord({id:pendingId,kind:'expense',recurringId:r.id,recurringMonth:ym,name:r.name||'Tekrarlayan gider',amount:Math.abs(Number(r.amount)||0),category:r.category||'Diğer',account:r.account||((data.accounts||[])[0]||{}).name||'',date:iso,status:'pending',source:'recurring-expense',createdAt:new Date().toISOString()});
+   const legacyId='recurring-'+encodeURIComponent(String(record.id))+'-'+monthKey;
+   if(deleted&&Object.prototype.hasOwnProperty.call(deleted,String(legacyId))){
+    addMonthMarker(record,monthKey,'generatedMonths');return;
+   }
+   const leadDays=[1,3].includes(Number(data.settings&&data.settings.recurringPendingDays))?Number(data.settings.recurringPendingDays):1;
+   if(!shouldQueueRecurringExpense({record,dueDate,today,leadDays}))return;
+   createExpectedIncomeRecord(buildRecurringExpectedRecord(record,monthKey,dueDate));
    changed=true;
   });
  });
  if(changed)save();
+}
+function startRecurringMaintenance(){
+ if(window.__dengeRecurringMaintenanceStarted)return;
+ window.__dengeRecurringMaintenanceStarted=true;
+ const check=()=>{
+  if(document.visibilityState==='hidden')return;
+  try{processRecurring()}catch(error){console.warn('Düzenli ödeme takvimi kontrol edilemedi:',error)}
+ };
+ window.setInterval(check,60*1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+ window.addEventListener('focus',check);
+ window.addEventListener('pageshow',check);
 }
 
 function inferAccountType(name){
@@ -839,7 +881,7 @@ function recordNetWorthSnapshot(){
 }
 
 function sanitizeDengeData(src){
- const baseSettings={theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true};
+ const baseSettings={theme:'Açık',notifications:true,quickActionNotification:true,currency:'TRY',security:false,pin:'',profileName:'',profilePhoto:'',language:'tr',recurringReminders:true,recurringPendingDays:1,recurringReminderDays:1,recurringReminderTime:'09:00',debtDueReminders:true,debtReminderDays:3,noSpendReminder:false,noSpendReminderTime:'20:00',budgetAlert80:true,budgetAlert100:true,expectedPaymentReminders:true,goalContributionReminders:true,syncErrorReminders:true};
  const sourceIsFix=src&&src.app==='Fix Finans'&&Array.isArray(src.transactions)&&(!src.accounts);
  let tx=[];
  if(sourceIsFix){
@@ -1038,6 +1080,8 @@ function home(){
  '</article></section><section class="premium-dashboard-grid">'+budgetMarkup+goalsMarkup+debtsMarkup+'</section></section>';
 }
 function transactions(){
+ // Refresh due recurring items whenever Bekleyen İşlemler or Düzenli Ödemeler opens.
+ try{processRecurring()}catch(error){console.warn('İşlem ekranı açılırken düzenli ödemeler kontrol edilemedi:',error)}
  // YS tools belong to the signed-in user's own YS courier account. Cloud data is already scoped per authenticated user.
  const hasYsWallet=(data.accounts||[]).some(isYsCourierAccount);
  if(!hasYsWallet&&filter==='ys_wallet')filter='activity';
@@ -2695,16 +2739,15 @@ function openPhotoCropEditor(sourceImg,onDone){
 }
 
 function recurringNextPaymentInfo(record){
- const now=new Date();
- const day=normalizeRecurringDay(record&&record.dayOfMonth,1);
+ const now=new Date(),day=normalizeRecurringDay(record&&record.dayOfMonth,1);
  const monthKey=String(now.getFullYear())+'-'+String(now.getMonth()+1).padStart(2,'0');
  const createdThisMonth=(data.transactions||[]).some(t=>String(t.recurringId)===String(record.id)&&String(t.date||'').slice(0,7)===monthKey);
+ const pendingThisMonth=(data.expectedIncomes||[]).some(item=>item&&String(item.recurringId)===String(record.id)&&item.status==='pending'&&String(item.recurringMonth||String(item.date||'').slice(0,7))===monthKey);
  let due=recurringDateForMonth(now.getFullYear(),now.getMonth(),day);
- if(createdThisMonth||now.getDate()>due.getDate()) due=recurringDateForMonth(now.getFullYear(),now.getMonth()+1,day);
- const todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
- const dueUtc=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate());
- const days=Math.max(0,Math.round((dueUtc-todayUtc)/86400000));
- const countdown=days===0?'Bugün':days===1?'Yarın':days+' gün kaldı';
+ if(createdThisMonth||(!pendingThisMonth&&now.getDate()>due.getDate()))due=recurringDateForMonth(now.getFullYear(),now.getMonth()+1,day);
+ const todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),dueUtc=Date.UTC(due.getFullYear(),due.getMonth(),due.getDate());
+ const days=Math.round((dueUtc-todayUtc)/86400000);
+ const countdown=days<0?Math.abs(days)+' gün gecikti':days===0?'Bugün':days===1?'Yarın':days+' gün kaldı';
  const dateLabel=due.toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
  return {dateLabel,countdown,days};
 }
@@ -2730,6 +2773,7 @@ function expectedIncomePendingTotals(){
  return {amount:income,expense,count:records.length,incomeCount:records.filter(x=>x.kind!=='expense').length,expenseCount:records.filter(x=>x.kind==='expense').length,overdue:records.filter(x=>expectedIncomeDateInfo(x).days<0).length};
 }
 function expectedIncomePage(embedded=false){
+ try{processRecurring()}catch(error){console.warn('Bekleyen işlemler açılırken vade kontrolü başarısız:',error)}
  data.expectedIncomes=Array.isArray(data.expectedIncomes)?data.expectedIncomes:[];
  const records=data.expectedIncomes.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),totals=expectedIncomePendingTotals();
  const tabs=[['pending','Bekleyen'],['received','Tamamlanan'],['cancelled','İptal'],['all','Tümü']];
@@ -4373,7 +4417,7 @@ function showAddRecurring(existingRecord){
      data.recurring.push({id:'rec-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name,amount,type,category,account,dayOfMonth,statementDay,paymentDueDay,recurringKind,active:true,createdAt:new Date().toISOString(),generatedMonths:[],expectedMonths:[]});
    }
    save();m.remove();
-   if(!editing||type==='income'){try{processRecurring()}catch(e){}}
+   try{processRecurring()}catch(error){console.warn('Düzenli ödeme güncellenemedi:',error)}
    recurringView=recurringKind;
    page=transactionsView==='recurring'?'transactions':'recurring';render();toast(editing?'Tekrarlayan işlem güncellendi.':'Tekrarlayan işlem eklendi.');
  };
