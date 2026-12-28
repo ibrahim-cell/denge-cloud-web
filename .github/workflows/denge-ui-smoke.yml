@@ -173,7 +173,7 @@ jobs:
                 await goTo('profile');
                 await page.locator('.profile-about-card').click();
                 await page.getByText('Denge hakkında', { exact: false }).first().waitFor({ timeout: 7000 });
-                await page.locator('[data-nav="profile"]').first().click();
+                await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 await goTo('reminders');
                 await page.getByText('Hatırlatmalar', { exact: true }).first().waitFor({ timeout: 7000 });
