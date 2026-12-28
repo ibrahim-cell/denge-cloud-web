@@ -500,7 +500,7 @@ test('tarihli Ana Nakit bakiyesi reset öncesindeki legacy bahşişleri korur am
 
 test('YS Cüzdan tekrar artıya geçince eski tahsilat döngüsü kapanır; sonraki eksi döngü yalnız yeni tahsilatı sayar', () => {
   const ledgerStart = '2026-12-28T04:56:35.732Z';
-  const wallet = { name: 'YS Cüzdan', type: 'cash', openingBalance: 0 };
+  const wallet = { name: 'YS Cüzdan', type: 'cash', openingBalance: 0.49 };
   const transactions = [
     { id: 'collection-a', date: '2026-12-28', type: 'ys_wallet', account: 'YS Cüzdan',
       ysWalletAction: 'customer_collection', amount: -964.5, physicalCash: 1000,
