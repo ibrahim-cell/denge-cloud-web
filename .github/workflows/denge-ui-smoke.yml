@@ -131,7 +131,7 @@ jobs:
 
                 // Transfer is one ledger record for both accounts. An intentional
                 // negative source balance requires the app's explicit confirmation.
-                await page.locator('button[data-nav="home"]').click();
+                await goTo('home');
                 await page.locator('.premium-quick-action[data-home-add="income"]').click();
                 await page.locator('#transferBtn').click();
                 const transferAccounts = await page.locator('#fromAccount option')
@@ -163,26 +163,23 @@ jobs:
                 await page.locator('#accountActionAdd').waitFor({ timeout: 7000 });
 
                 // Heavy secondary screens are fetched only when opened.
-                await page.locator('.premium-more-root [data-nav="analysis"]').click();
+                await goTo('analysis');
                 await page.locator('.analysis-page').waitFor({ timeout: 10000 });
                 await page.locator('[data-analysis-mode="income"]').click();
                 await page.locator('[data-report-period="year"]').click();
                 await page.locator('[data-report-period="year"].active').waitFor({ timeout: 5000 });
                 await page.locator('.analysis-back').click();
 
-                await page.locator('button[data-more-toggle]').click();
-                await page.locator('.premium-more-root [data-nav="profile"]').click();
+                await goTo('profile');
                 await page.locator('.profile-about-card').click();
                 await page.getByText('Denge hakkında', { exact: false }).first().waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
-                await page.locator('button[data-more-toggle]').click();
-                await page.locator('.premium-more-root [data-nav="reminders"]').click();
+                await goTo('reminders');
                 await page.getByText('Hatırlatmalar', { exact: true }).first().waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
-                await page.locator('button[data-more-toggle]').click();
-                await page.locator('.premium-more-root [data-nav="recurring"]').click();
+                await goTo('recurring');
                 await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
                 await page.locator('[data-nav="profile"]').first().click();
 
