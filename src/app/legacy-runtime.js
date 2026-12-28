@@ -1093,7 +1093,15 @@ function transactions(){
  const filterToolbar='<div class="transaction-filter-toolbar"><span class="transaction-filter-current">'+esc(filterLabels[filter]||'Gelir + Gider')+'</span><button type="button" class="transaction-filter-toggle '+(transactionFiltersOpen||filterActiveCount?'active':'')+'" data-toggle-transaction-filters aria-expanded="'+(transactionFiltersOpen?'true':'false')+'">'+filterIcon+'<span>Filtreler</span>'+(filterActiveCount?'<i>'+filterActiveCount+'</i>':'')+'</button></div>';
  const pageTitle=transactionsView==='recurring'?'Düzenli Ödemeler':transactionsView==='expected'?'Bekleyen İşlemler':'İşlemler';
  const pageTop='<div class="header transactions-header"><button class="iconbtn" data-nav="home">‹</button><h1>'+pageTitle+'</h1><div class="transactions-header-actions">'+(transactionsView==='history'?searchButton+filterToolbar:'')+(transactionsView==='history'?'<button type="button" class="desktop-new-transaction" data-nav="add"><span>'+sicon('plus')+'</span>Yeni işlem</button>':'')+'</div></div>';
- if(transactionsView==='recurring')return pageTop+viewSwitch+recurring(true);
+ if(transactionsView==='recurring'){
+  if(!auxiliaryPages){
+    if(!auxiliaryPagesLoadPromise){
+      auxiliaryPagesLoadPromise=import('./auxiliary-pages.js').then(({createAuxiliaryPages})=>{auxiliaryPages=createAuxiliaryPages(getAuxiliaryPagesApi())}).catch(error=>{console.error('Ek ekranlar yüklenemedi:',error);toast('Düzenli ödemeler şu anda yüklenemiyor.')}).finally(()=>{auxiliaryPagesLoadPromise=null;if(page==='transactions'&&transactionsView==='recurring'&&auxiliaryPages)render(true)});
+    }
+    return pageTop+viewSwitch+'<div class="empty-state"><div class="empty-ico">'+sicon('calendar')+'</div><h3>Yükleniyor…</h3><p>Düzenli ödemeler hazırlanıyor.</p></div>';
+  }
+  return pageTop+viewSwitch+auxiliaryPages.recurring(true);
+}
  if(transactionsView==='expected')return pageTop+viewSwitch+expectedIncomePage(true);
  const filterPanel='<div class="transaction-filter-panel" '+(transactionFiltersOpen?'':'hidden')+'><div class="seg transaction-filter-seg" aria-label="İşlem türü filtresi"><button class="'+(filter==='activity'?'on':'')+'" data-filter="activity">Gelir + Gider</button><button class="'+(filter==='income'?'on':'')+'" data-filter="income">Gelir</button><button class="'+(filter==='expense'?'on':'')+'" data-filter="expense">Gider</button><button class="'+(filter==='transfer'?'on':'')+'" data-filter="transfer">Transfer</button>'+(hasYsWallet?'<button class="'+(filter==='ys_wallet'?'on':'')+'" data-filter="ys_wallet">YS Cüzdan</button>':'')+'<button class="'+(filter==='debt'?'on':'')+'" data-filter="debt">Borç</button><button class="'+(filter==='all'?'on':'')+'" data-filter="all">Tümü</button></div>'+advancedFilters+dateFilter+'</div>';
  return pageTop+viewSwitch+search+filterPanel+body+pager;
