@@ -221,3 +221,31 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
   overflow:visible!important;
 }
 .premium-content-inner{min-height:100%;overflow:visible}
+
+
+/* Mobile layout must return to a vertical document flow; the desktop flex shell
+   otherwise lets the high-z-index topbar intercept the fixed bottom navigation. */
+@media (max-width: 860px) {
+  .premium-dashboard.app {
+    display: block !important;
+    padding-top: 0 !important;
+    padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  }
+  .premium-mobile-topbar {
+    position: relative !important;
+    z-index: 10 !important;
+    min-height: 62px;
+  }
+  .premium-mobile-nav {
+    position: fixed !important;
+    z-index: 50 !important;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 12px;
+  }
+  .premium-main {
+    width: 100%;
+    min-height: 0;
+    padding-bottom: 30px;
+  }
+}
