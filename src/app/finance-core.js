@@ -172,7 +172,7 @@ export function ysWalletCycleStateCore(walletAccount, transactions, ledgerStartA
   events.forEach(({ transaction, at }) => {
     if (at < startAt) return;
     balance = roundMoney(balance + Number(transaction.amount || 0));
-    if (balance >= -0.009) cycleStartAt = new Date(at).toISOString();
+    if (balance >= -0.009) cycleStartAt = new Date(at + 1).toISOString();
   });
 
   return { balance: roundMoney(balance), cycleStartAt };
