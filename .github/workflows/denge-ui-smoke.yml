@@ -383,26 +383,26 @@ jobs:
                     {
                       id: 'smoke-ys-wallet-deposit-a', type: 'ys_wallet', account: 'YS Cüzdan',
                       ysWalletAction: 'wallet_deposit', amount: 1000, ysBalanceAfter: 35.99,
-                      date: '2026-12-29', createdAt: '2026-12-28T22:42:11.581Z'
+                      date: '2026-12-28', createdAt: '2026-12-28T22:42:11.581Z'
                     },
                     {
                       id: 'smoke-ys-collection-b', type: 'ys_wallet', account: 'YS Cüzdan',
                       ysWalletAction: 'customer_collection', amount: -378.56, physicalCash: 380,
                       ysCashAmount: 378.56, ysCashImpact: 380, ysCashAccountName: 'YS Nakit',
                       ysPhysicalCashToCash: true, ysBalanceAfter: -342.57,
-                      date: '2026-12-29', createdAt: '2026-12-28T22:42:30.629Z'
+                      date: '2026-12-28', createdAt: '2026-12-28T22:42:30.629Z'
                     },
                     {
                       id: 'smoke-ys-collection-c', type: 'ys_wallet', account: 'YS Cüzdan',
                       ysWalletAction: 'customer_collection', amount: -651.99, physicalCash: 655,
                       ysCashAmount: 651.99, ysCashImpact: 655, ysCashAccountName: 'YS Nakit',
                       ysPhysicalCashToCash: true, ysBalanceAfter: -994.56,
-                      date: '2026-12-29', createdAt: '2026-12-28T22:42:52.837Z'
+                      date: '2026-12-28', createdAt: '2026-12-28T22:42:52.837Z'
                     },
                     {
                       id: 'smoke-ys-wallet-deposit-b', type: 'ys_wallet', account: 'YS Cüzdan',
                       ysWalletAction: 'wallet_deposit', amount: 1200, ysBalanceAfter: 205.44,
-                      date: '2026-12-29', createdAt: '2026-12-28T22:43:04.565Z'
+                      date: '2026-12-28', createdAt: '2026-12-28T22:43:04.565Z'
                     }
                   ];
                   bridge.setData(state);
