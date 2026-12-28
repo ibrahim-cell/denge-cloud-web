@@ -2,7 +2,7 @@ name: Denge desktop and mobile smoke tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, recurring-pending-repair]
     paths:
       - "package.json"
       - "vite.config.js"
@@ -189,6 +189,67 @@ jobs:
 
                 await goTo('recurring');
                 await page.locator('.recurring-overview').waitFor({ timeout: 7000 });
+
+                // Cloud setData() must create due recurring expenses, update an
+                // existing pending row after plan edits, and never reopen a cancel.
+                const recurringScenario = await page.evaluate(() => {
+                  const bridge = window.__dengeCloudBridge;
+                  const clone = value => JSON.parse(JSON.stringify(value));
+                  const state = clone(bridge.getData());
+                  const now = new Date();
+                  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+                  const dueDay = Math.min(lastDay, now.getDate() + 1);
+                  const due = new Date(now.getFullYear(), now.getMonth(), dueDay, 12);
+                  const date = [due.getFullYear(), String(due.getMonth() + 1).padStart(2, '0'), String(due.getDate()).padStart(2, '0')].join('-');
+                  const account = state.accounts.find(item => item && item.name === 'Nakit') || state.accounts.find(item => item && item.name);
+                  if (!account) throw new Error('Recurring smoke: no usable account');
+                  const recurringId = 'smoke-recurring-' + (window.innerWidth < 600 ? 'mobile' : 'desktop');
+                  state.settings = Object.assign({}, state.settings, { recurringPendingDays: 1 });
+                  state.recurring = (state.recurring || []).filter(item => String(item.id) !== recurringId);
+                  state.expectedIncomes = (state.expectedIncomes || []).filter(item => String(item.recurringId) !== recurringId);
+                  state.recurring.push({
+                    id: recurringId, name: 'Smoke kira ödemesi', amount: 100,
+                    type: 'expense', category: 'Kira', account: account.name,
+                    dayOfMonth: dueDay, active: true, createdAt: new Date().toISOString(),
+                    generatedMonths: [], expectedMonths: []
+                  });
+                  bridge.setData(state);
+                  let current = bridge.getData();
+                  let pending = current.expectedIncomes.find(item => String(item.recurringId) === recurringId);
+                  if (!pending || pending.status !== 'pending' || pending.kind !== 'expense') {
+                    throw new Error('Recurring smoke: due payment was not added to Bekleyen İşlemler');
+                  }
+                  const pendingId = pending.id;
+
+                  const edited = clone(current);
+                  const plan = edited.recurring.find(item => String(item.id) === recurringId);
+                  plan.name = 'Smoke kira güncellendi';
+                  plan.amount = 125;
+                  plan.category = 'Ev & Yaşam';
+                  bridge.setData(edited);
+                  current = bridge.getData();
+                  pending = current.expectedIncomes.find(item => String(item.id) === pendingId);
+                  if (!pending || pending.name !== plan.name || Number(pending.amount) !== 125 || pending.category !== plan.category) {
+                    throw new Error('Recurring smoke: plan edits were not reflected in the pending row');
+                  }
+
+                  const cancelled = clone(current);
+                  const cancelledRow = cancelled.expectedIncomes.find(item => String(item.id) === pendingId);
+                  cancelledRow.status = 'cancelled';
+                  cancelledRow.cancelledAt = new Date().toISOString();
+                  bridge.setData(cancelled);
+                  bridge.setData(clone(bridge.getData()));
+                  current = bridge.getData();
+                  const matches = current.expectedIncomes.filter(item => String(item.recurringId) === recurringId);
+                  if (matches.length !== 1 || matches[0].status !== 'cancelled') {
+                    throw new Error('Recurring smoke: cancelled occurrence was duplicated or reopened');
+                  }
+                  return { created: true, updated: true, cancellationPreserved: true };
+                });
+                if (!recurringScenario.created || !recurringScenario.updated || !recurringScenario.cancellationPreserved) {
+                  throw new Error(target.name + ': recurring flow did not complete');
+                }
+
                 await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));
