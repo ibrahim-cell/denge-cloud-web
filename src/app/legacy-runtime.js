@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore, ysWalletCycleStateCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
@@ -741,6 +741,15 @@ function ysTipTransferableBalance(){const a=ysNakitAccount(),cash=a?Number(compu
 
 function computedAccountBalances(){
  const ysCashAccount=ysNakitAccount();
+ const ysWalletAccount=(data.accounts||[]).find(isYsCourierAccount)||null;
+ const ysWalletOpening=ysWalletAccount
+  ? Number(ysWalletAccount.openingBalance!==undefined?ysWalletAccount.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(ysWalletAccount.balance||0)))||0
+  : 0;
+ const ysWalletCycle=ysWalletAccount
+  ? ysWalletCycleStateCore({...ysWalletAccount,openingBalance:ysWalletOpening},data.transactions,ysCashAccount&&ysCashAccount.ysCashLedgerStartAt,localDateISO())
+  : null;
+ const ysCashCycleStartAt=ysWalletCycle&&ysWalletCycle.cycleStartAt;
+ const afterYsCashCycle=transaction=>!ysCashCycleStartAt||isAfterLedgerStartCore(transaction,ysCashCycleStartAt);
  const out={},cashBaselines=new Map(),physicalCashNames=new Set((data.accounts||[]).filter(a=>accountTypeOf(a)==='cash'&&!isYsCourierAccount(a)).map(a=>String(a.name||'')));
  (data.accounts||[]).forEach(a=>{
   const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);
@@ -757,24 +766,32 @@ function computedAccountBalances(){
   const type=t.type||((t.sourceType||'').toLowerCase()==='transfer'?'transfer':'');
   if(type==='transfer'){
    applyTransferToBalancesCore(out,t,(transaction,accountName)=>(
-    (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt))||
+    (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&
+     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(transaction)))||
     (cashBaselines.has(String(accountName))&&!isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction))
    ));
    return;
   }
   const account=String(t.account||'');
-  if(ysCashAccount&&account===String(ysCashAccount.name)&&!isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt))return;
+  if(ysCashAccount&&account===String(ysCashAccount.name)&&
+     (!isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(t)))return;
   if(type==='ys_wallet'){
    const walletAccount=(data.accounts||[]).find(a=>String(a.name||'')===account&&isYsCourierAccount(a));
    if(walletAccount&&out[account]!==undefined)out[account]+=Number(t.amount||0);
    if(walletAccount&&t.ysWalletAction==='customer_collection'){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
-    const fresh=!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt);
+    const fresh=(!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt))&&afterYsCashCycle(t);
     const walletAfter=Number(t.ysBalanceAfter),walletAllowsCash=!Number.isFinite(walletAfter)||walletAfter< -0.009;
     if(t.ysPhysicalCashToCash===true&&walletAllowsCash&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
     const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
     const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
-    if(isLegacyTip){const tipName=String(t.ysTipAccountName||'Nakit'),target=out[tipName]!==undefined?tipName:(out.Nakit!==undefined?'Nakit':(out['Ana Nakit']!==undefined?'Ana Nakit':''));if(target)out[target]=roundMoney(out[target]+Math.max(0,Number(t.cashDifference)||0));}
+    if(isLegacyTip){
+     const tipName=String(t.ysTipAccountName||'Nakit');
+     const target=out[tipName]!==undefined?tipName:(out.Nakit!==undefined?'Nakit':(out['Ana Nakit']!==undefined?'Ana Nakit':''));
+     const tipBaseline=target?cashBaselines.get(target):null;
+     if(target&&(!tipBaseline||isAfterCashReconciliationCore(tipBaseline,t)))
+      out[target]=roundMoney(out[target]+Math.max(0,Number(t.cashDifference)||0));
+    }
    }
    return;
   }
@@ -793,6 +810,8 @@ function computedAccountBalances(){
    out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
   });
  });
+ if(ysCashAccount&&ysWalletAccount&&Number(out[String(ysWalletAccount.name||'')]||0)>=-0.009)
+  out[String(ysCashAccount.name||'')]=0;
  Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
  return out;
 }
@@ -804,9 +823,11 @@ function accountBalanceAtDate(account,date){
  const cashBaseline=cashReconciliationBaselineCore(account);
  const useCashBaseline=cashBaseline.active&&String(date||'')>=String(account.cashBalanceReconciledAt||'').slice(0,10);
  let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions):data.transactions;
- if(String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit')transactions=ysNakitLedgerTransactions(transactions,account);
+ const isYsCash=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit';
  const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account),ysCash=ysNakitAccount();
- return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf,null,ysCash&&ysCash.ysCashLedgerStartAt||null,ysCash&&(ysCash.ysCashLegacyTipStartAt||ysCash.ysCashLedgerStartAt)||null);
+ const ysWalletAccount=(data.accounts||[]).find(isYsCourierAccount)||null;
+ const ysWalletOpening=ysWalletAccount?accountOpeningBalanceOf(ysWalletAccount):0;
+ return accountBalanceAtDateCore(account,date,normalizeYsCashEffects(transactions),openingBalance,accountTypeOf,transferAmountOf,transferAccountsOf,null,ysCash&&ysCash.ysCashLedgerStartAt||null,ysCash&&(ysCash.ysCashLegacyTipStartAt||ysCash.ysCashLedgerStartAt)||null,ysWalletAccount&&ysWalletAccount.name||'YS Cüzdan',ysWalletOpening);
 }
 function accountBalanceSummaryAsOf(date){
  const balances={};let assets=0,liabilities=0,creditCardDebt=0;
