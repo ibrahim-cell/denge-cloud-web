@@ -60,5 +60,6 @@ export function bindButcemShell(){
  const root=document.getElementById('premiumMoreRoot');
  document.querySelectorAll('[data-more-toggle]').forEach(button=>button.onclick=()=>root?.classList.toggle('is-open'));
  document.querySelectorAll('[data-more-close]').forEach(button=>button.onclick=()=>root?.classList.remove('is-open'));
- document.addEventListener('keydown',event=>{if(event.key==='Escape')root?.classList.remove('is-open')},{once:true});
+ document.querySelectorAll('.premium-more-link').forEach(button=>button.addEventListener('click',()=>root?.classList.remove('is-open')));
+
 }
