@@ -50,34 +50,34 @@ export function mergePendingRecurringRecord(existing, recurring, monthKey, dueDa
 
   return {
     ...existing,
-    kind: recurring.type === 'expense' ? 'expense' : 'income',
+    kind: recurring.type !== 'income' ? 'expense' : 'income',
     recurringId: recurring.id,
     recurringMonth: monthKey,
-    name: String(recurring.name || (recurring.type === 'expense' ? 'Tekrarlayan gider' : 'Beklenen gelir')),
+    name: String(recurring.name || (recurring.type !== 'income' ? 'Tekrarlayan gider' : 'Beklenen gelir')),
     amount: Math.round(Math.abs(Number(recurring.amount) || 0) * 100) / 100,
     category: String(recurring.category || 'Diğer'),
     account: String(recurring.account || ''),
     date: recurringDateISO(dueDate),
     status: 'pending',
-    source: recurring.type === 'expense' ? 'recurring-expense' : 'recurring'
+    source: recurring.type !== 'income' ? 'recurring-expense' : 'recurring'
   };
 }
 
 export function buildRecurringExpectedRecord(recurring, monthKey, dueDate) {
   if (!recurring || recurring.id == null) throw new TypeError('Geçerli bir tekrarlayan kayıt gerekli.');
   return {
-    id: (recurring.type === 'expense' ? 'expected-expense-recurring-' : 'expected-recurring-') +
+    id: (recurring.type !== 'income' ? 'expected-expense-recurring-' : 'expected-recurring-') +
       encodeURIComponent(String(recurring.id)) + '-' + monthKey,
-    kind: recurring.type === 'expense' ? 'expense' : 'income',
+    kind: recurring.type !== 'income' ? 'expense' : 'income',
     recurringId: recurring.id,
     recurringMonth: monthKey,
-    name: String(recurring.name || (recurring.type === 'expense' ? 'Tekrarlayan gider' : 'Beklenen gelir')),
+    name: String(recurring.name || (recurring.type !== 'income' ? 'Tekrarlayan gider' : 'Beklenen gelir')),
     amount: Math.round(Math.abs(Number(recurring.amount) || 0) * 100) / 100,
     category: String(recurring.category || 'Diğer'),
     account: String(recurring.account || ''),
     date: recurringDateISO(dueDate),
     status: 'pending',
-    source: recurring.type === 'expense' ? 'recurring-expense' : 'recurring',
+    source: recurring.type !== 'income' ? 'recurring-expense' : 'recurring',
     createdAt: new Date().toISOString()
   };
 }
