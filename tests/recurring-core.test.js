@@ -39,6 +39,13 @@ test('bekleyen gider: kayıt vade tarihinden sonra oluşturulduysa geçmiş aya 
   assert.equal(shouldQueueRecurringExpense({ record, dueDate: due, today: '2026-12-29', leadDays: 1 }), false);
 });
 
+test('eski tip alanı eksik düzenli kayıtlar gider olarak korunur', () => {
+  const record = { id: 'legacy-rent', name: 'Eski kira', amount: 500, category: 'Kira', account: 'Banka' };
+  const pending = buildRecurringExpectedRecord(record, '2026-12', new Date(2026, 11, 5, 12));
+  assert.equal(pending.kind, 'expense');
+  assert.match(pending.id, /^expected-expense-recurring-/);
+});
+
 test('tekrarlayan kayıt: aynı ay için deterministik bir bekleyen kimliği üretir', () => {
   const record = { id: 'rent/1', type: 'expense', name: 'Kira', amount: 12000, category: 'Kira', account: 'Banka' };
   const due = new Date(2026, 11, 5, 12);
