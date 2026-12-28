@@ -15,7 +15,7 @@ const ICONS = {
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h3m-3 3h6"/>',
  categories:'<path d="m12 3 9 9-9 9-9-9z"/><circle cx="12" cy="12" r="2"/>',
  backup:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',
- profile:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/>,
+ profile:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/>',
  archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9m-9 4h4"/>',
  };
 const ITEMS = [
