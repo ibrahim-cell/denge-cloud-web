@@ -1152,12 +1152,19 @@ function networth(){
  const first=points[0],last=points[points.length-1],delta=first&&last?creditRound(Number(last.value)-Number(first.value)):0;
  const selectedDate=/^\d{4}-\d{2}-\d{2}$/.test(netWorthAsOfDate)?netWorthAsOfDate:today,historical=accountBalanceSummaryAsOf(selectedDate);
  const fmt=d=>new Intl.DateTimeFormat('tr-TR',range==='365'?{month:'short',year:'2-digit'}:{day:'numeric',month:'short'}).format(new Date(d+'T00:00:00'));
- let chart='<div class="nw-empty">Günlük geçmiş kayıtları biriktikçe grafik burada görünecek.</div>';
+ const selectedIndex=points.length?Math.max(0,Math.min(points.length-1,Number.isInteger(window.netWorthSelectedPoint)?window.netWorthSelectedPoint:points.length-1)):0;
+ const selectedPoint=points[selectedIndex]||null;
+ let chart='<div class="nw-empty"><span class="nw-empty-icon">⌁</span><b>Henüz yeterli geçmiş veri yok</b><small>Günlük bakiye kayıtları biriktikçe grafik burada oluşacak.</small></div>';
  if(points.length){
   const vals=points.map(x=>Number(x.value)),min=Math.min(0,...vals),max=Math.max(0,...vals),span=max-min||1;
-  const coords=points.map((x,i)=>({x:12+(points.length===1?148:i/(points.length-1)*296),y:112-((Number(x.value)-min)/span)*92}));
-  const line=coords.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
-  const area='12,132 '+line+' '+coords[coords.length-1].x.toFixed(1)+',132';chart='<div class="nw-chart-wrap"><svg class="nw-chart" viewBox="0 0 320 142" role="img" aria-label="Net varlık geçmişi"><defs><linearGradient id="nwAreaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8B78FF" stop-opacity=".34"/><stop offset="100%" stop-color="#35D8C0" stop-opacity=".015"/></linearGradient></defs><path d="M '+area+' Z" fill="url(#nwAreaFill)"/><path d="M '+line+'" fill="none" stroke="#8B78FF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+coords.map((p,i)=>i===coords.length-1?'<circle cx="'+p.x+'" cy="'+p.y+'" r="8" fill="#8B78FF" fill-opacity=".20"/><circle cx="'+p.x+'" cy="'+p.y+'" r="4.5" fill="#C4B8FF" stroke="#0E1D2A" stroke-width="2"/>':'').join('')+'</svg><div class="nw-chart-labels"><span>'+fmt(points[0].date)+'</span><span>'+fmt(points[points.length-1].date)+'</span></div></div>';
+  const coords=points.map((x,i)=>({x:16+(points.length===1?164:i/(points.length-1)*328),y:119-((Number(x.value)-min)/span)*96}));
+  const line=coords.map((p,i)=>i===0?'M '+p.x.toFixed(1)+' '+p.y.toFixed(1):'L '+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const smooth=coords.length>2?coords.reduce((path,p,i)=>{if(i===0)return 'M '+p.x.toFixed(1)+' '+p.y.toFixed(1);const prev=coords[i-1],midX=(prev.x+p.x)/2;return path+' Q '+prev.x.toFixed(1)+' '+prev.y.toFixed(1)+' '+midX.toFixed(1)+' '+((prev.y+p.y)/2).toFixed(1)},'')+' T '+coords[coords.length-1].x.toFixed(1)+' '+coords[coords.length-1].y.toFixed(1):line;
+  const area='16,139 '+coords.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+' '+coords[coords.length-1].x.toFixed(1)+',139';
+  const active=coords[selectedIndex];
+  const grid=[35,75,115].map(y=>'<line x1="8" y1="'+y+'" x2="352" y2="'+y+'" class="nw-grid-line"/>').join('');
+  const hits=coords.map((p,i)=>'<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="15" fill="transparent" class="nw-chart-hit" data-networth-point="'+i+'" tabindex="0" role="button" aria-label="'+fmt(points[i].date)+' '+money(points[i].value)+'"/>').join('');
+  chart='<div class="nw-chart-wrap"><svg class="nw-chart" viewBox="0 0 360 154" role="img" aria-label="Net varlık geçmişi"><defs><linearGradient id="nwAreaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8B78FF" stop-opacity=".24"/><stop offset="100%" stop-color="#8B78FF" stop-opacity=".015"/></linearGradient><linearGradient id="nwLineFill" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stop-color="#9B8CF7"/><stop offset="100%" stop-color="#6658E8"/></linearGradient></defs>'+grid+'<polygon points="'+area+'" fill="url(#nwAreaFill)"/><path d="'+smooth+'" fill="none" stroke="url(#nwLineFill)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+active.x.toFixed(1)+'" cy="'+active.y.toFixed(1)+'" r="12" class="nw-selected-halo"/><circle cx="'+active.x.toFixed(1)+'" cy="'+active.y.toFixed(1)+'" r="5" class="nw-selected-dot"/>'+hits+'</svg><div class="nw-chart-labels"><span>'+fmt(points[0].date)+'</span><span>'+fmt(points[points.length-1].date)+'</span></div><div class="nw-chart-selection"><span><small>SEÇİLİ TARİH</small><b>'+fmt(selectedPoint.date)+'</b></span><strong>'+(hide?'••••••':money(selectedPoint.value))+'</strong></div></div>';
  }
  const ranges=[['7','7 Gün'],['30','30 Gün'],['365','1 Yıl'],['all','Tümü']],typeTotals={};
  (data.accounts||[]).filter(a=>isRealAccount(a.name)).forEach(a=>{
@@ -1177,10 +1184,10 @@ function networth(){
  }).join('');
  const legacyAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&!/^\d{4}-\d{2}-\d{2}/.test(String(a.createdAt||''))).length;
  const historyNote=legacyAccounts?' '+legacyAccounts+' eski hesabın oluşturulma tarihi kaydedilmediğinden, bu hesapların başlangıç bakiyesi seçilen tarihten önce var kabul edilir.':' Hesap açılış tarihleri kayıtlı olduğu için seçilen tarihten sonra açılan hesaplar dışarıda bırakılır.';
- return '<div class="nw-page"><div class="nw-header"><button class="nw-back" data-nav="profile">‹</button><h1>Net Varlık Geçmişi</h1><span></span></div>'
- +'<section class="nw-hero"><span>Net varlık</span><strong>'+(hide?'••••••':money(current))+'</strong><small>Toplam varlık eksi toplam borç</small></section>'
- +'<section class="networth-breakdown"><div><small>Toplam varlık</small><b>'+(hide?'••••••':money(summary.assets))+'</b></div><div class="liability"><small>Toplam borç / eksi bakiye</small><b>'+(hide?'••••••':money(summary.liabilities))+'</b></div></section>'
- +'<section class="nw-card"><div class="nw-card-head"><b>Net varlık değişimi</b><strong class="'+(delta>=0?'nw-up':'nw-down')+'">'+(first&&last?(delta>0?'+':'')+money(delta):'—')+'</strong></div><div class="nw-ranges">'+ranges.map(([v,l])=>'<button data-networth-range="'+v+'" class="'+(range===v?'active':'')+'">'+l+'</button>').join('')+'</div>'+chart+'</section>'
+ return '<div class="nw-page ios-finance-page ios-networth-page"><div class="nw-header ios-screen-header"><button class="nw-back" data-nav="profile">‹</button><h1>Net Varlık Geçmişi</h1><span></span></div>'
+ +'<section class="nw-hero ios-balance-card"><span>NET VARLIK</span><strong>'+(hide?'••••••':money(current))+'</strong><small>Toplam varlık eksi toplam borç</small></section>'
+ +'<section class="networth-breakdown ios-stat-grid"><div><small>Toplam varlık</small><b>'+(hide?'••••••':money(summary.assets))+'</b></div><div class="liability"><small>Toplam borç / eksi bakiye</small><b>'+(hide?'••••••':money(summary.liabilities))+'</b></div></section>'
+ +'<section class="nw-card ios-chart-card"><div class="nw-card-head"><span><small class="ios-screen-eyebrow">GELİŞİM</small><b>Net varlık değişimi</b></span><strong class="'+(delta>=0?'nw-up':'nw-down')+'">'+(first&&last?(delta>0?'+':'')+money(delta):'—')+'</strong></div><div class="nw-ranges">'+ranges.map(([v,l])=>'<button data-networth-range="'+v+'" class="'+(range===v?'active':'')+'">'+l+'</button>').join('')+'</div>'+chart+'</section>'
  +'<section class="nw-card nw-info"><div class="nw-card-head"><b>Tarihe göre hesap bakiyeleri</b><input id="netWorthAsOfDate" class="field" type="date" max="'+today+'" value="'+selectedDate+'" aria-label="Bakiye tarihi"></div>'
  +'<section class="networth-breakdown"><div><small>Varlık</small><b>'+(hide?'••••••':money(historical.assets))+'</b></div><div class="liability"><small>Borç</small><b>'+(hide?'••••••':money(historical.liabilities))+'</b></div></section><div class="report-year-row"><span>Seçilen tarihte net varlık</span><strong class="'+(historical.net<0?'expense':'')+'">'+(hide?'••••••':money(historical.net))+'</strong></div>'
  +'<div class="report-year-list">'+(historicalRows||'<p>Bu tarihte gösterilecek hesap bulunmuyor.</p>')+'</div><p>'+esc('Seçilen tarihteki işlem defteri ve o tarihe kadar geçerli kart limiti esas alınır.')+esc(historyNote)+'</p></section>'
@@ -4434,6 +4441,7 @@ function bind(){
   if(noteSave)noteSave.onclick=()=>{const input=document.getElementById('widgetNoteInput');data.widgetNote=String(input&&input.value||'').trim().slice(0,100);save();render();toast(data.widgetNote?'Widget notu kaydedildi.':'Widget notu temizlendi.')};
  };
  bindPrimaryActions();
+ document.querySelectorAll('[data-networth-point]').forEach(point=>{const choose=()=>{window.netWorthSelectedPoint=Number(point.dataset.networthPoint);render(true)};point.onclick=choose;point.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose()}}});
  if(page==='mutabakat')bindMutabakatControls();
  const mutabakatIntroContinue=document.getElementById('mutabakatIntroContinue');
  if(mutabakatIntroContinue)mutabakatIntroContinue.onclick=()=>{data.settings=data.settings||{};data.settings.mutabakatIntroSeen=true;save();const welcome=document.getElementById('mutabakatWelcome');if(welcome)welcome.remove()};
