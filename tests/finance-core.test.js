@@ -13,7 +13,8 @@ import {
   ysWalletBalanceBreakdownCore,
   visibleTransactionHistoryCore,
   isAfterLedgerStartCore,
-  ysTipJarBalanceCore
+  ysTipJarBalanceCore,
+  resetYsCashLedgerCore
 } from '../src/app/finance-core.js';
 
 const accountTypeOf = (account) => account.type;
@@ -428,4 +429,69 @@ test('Eski YS Nakit transferleri yeni YS bakiyesine dahil edilmez, karşı hesap
  const t={type:'transfer',amount:0,transferAmount:50,fromAccount:'YS Nakit',toAccount:'Nakit',date:'2026-12-27',createdAt:'2026-12-27T12:00:00.000Z'};
  const b=computedBalancesCore(a,[t],{today:'2026-12-28'});
  assert.equal(b['YS Nakit'],0);assert.equal(b.Nakit,250);
+});
+
+
+test('YS Nakit yeni dönem sıfırlaması eski hareketleri dışarıda bırakır ve Ana Nakit eski bahşişini yeniden eklemez', () => {
+  const oldLedgerStart = '2026-12-01T00:00:00.000Z';
+  const resetAt = '2026-12-29T00:00:00.000Z';
+  const original = {
+    name: 'YS Nakit', type: 'cash', openingBalance: 90, balance: 90,
+    ysCashLedgerStartAt: oldLedgerStart, ysCashLedgerResetVersion: 1,
+    cashBalanceReconciledAt: '2026-12-20T00:00:00.000Z',
+    cashBalanceReconciledValue: 90
+  };
+  const reset = resetYsCashLedgerCore(original, resetAt);
+  assert.equal(reset.openingBalance, 0);
+  assert.equal(reset.balance, 0);
+  assert.equal(reset.ysCashLedgerStartAt, resetAt);
+  assert.equal(reset.ysCashLegacyTipStartAt, oldLedgerStart);
+  assert.equal(reset.cashBalanceReconciledAt, null);
+  assert.equal(reset.cashBalanceReconciledValue, null);
+  assert.equal(original.openingBalance, 90);
+});
+
+test('YS Nakit reseti sonrası yalnız yeni fiziksel tahsilat YS Nakit’i artırır; Ana Nakit korunur', () => {
+  const resetAt = '2026-12-29T00:00:00.000Z';
+  const legacyTipCutoff = '2026-12-01T00:00:00.000Z';
+  const accounts = [
+    { name: 'Ana Nakit', type: 'cash', openingBalance: 200 },
+    { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: resetAt, ysCashLegacyTipStartAt: legacyTipCutoff },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 300 }
+  ];
+  const transactions = [
+    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -100,
+      physicalCash: 100, ysCashAmount: 100, ysCashImpact: 100, ysCashAccountName: 'YS Nakit',
+      ysPhysicalCashToCash: true, cashDifference: 20, createdAt: '2026-12-20T10:00:00.000Z', date: '2026-12-20' },
+    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -80,
+      physicalCash: 80, ysCashAmount: 80, ysCashImpact: 80, ysCashAccountName: 'YS Nakit',
+      ysPhysicalCashToCash: true, cashDifference: 10, createdAt: '2026-12-29T00:05:00.000Z', date: '2026-12-29' }
+  ];
+  const balances = computedBalancesCore(accounts, transactions, {
+    today: '2026-12-29',
+    accountTypeOf,
+    isYsCourierAccount: account => account.name === 'YS Cüzdan'
+  });
+  assert.equal(balances['YS Nakit'], 80);
+  assert.equal(balances['YS Cüzdan'], 120);
+  assert.equal(balances['Ana Nakit'], 200);
+});
+
+test('tarihli Ana Nakit bakiyesi reset öncesindeki legacy bahşişleri korur ama reset aralığını tekrar taşımaz', () => {
+  const resetAt = '2026-12-29T00:00:00.000Z';
+  const legacyTipCutoff = '2026-12-01T00:00:00.000Z';
+  const cash = { name: 'Ana Nakit', type: 'cash', openingBalance: 200 };
+  const transactions = [
+    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -50,
+      ysCashAccountName: 'YS Nakit', ysPhysicalCashToCash: true, physicalCash: 50, cashDifference: 15,
+      createdAt: '2026-11-25T10:00:00.000Z', date: '2026-11-25' },
+    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -60,
+      ysCashAccountName: 'YS Nakit', ysPhysicalCashToCash: true, physicalCash: 60, cashDifference: 25,
+      createdAt: '2026-12-20T10:00:00.000Z', date: '2026-12-20' }
+  ];
+  const balance = accountBalanceAtDateCore(
+    cash, '2026-12-29', transactions, 200, accountTypeOf,
+    transferAmountOf, transferAccountsOf, null, resetAt, legacyTipCutoff
+  );
+  assert.equal(balance, 215);
 });
