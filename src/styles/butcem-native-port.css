@@ -1,1 +1,9 @@
-PLACEHOLDER_FOR_CONTENT
+/* Denge compatibility layer over the original Bütçem stylesheet.
+   Bütçem owns the shell, typography, spacing and component system.
+   These rules only adapt Denge's existing finance-renderer markup. */
+body.dark{color-scheme:dark}
+.premium-brand-mark img{display:block;width:29px;height:29px;object-fit:contain;border-radius:8px}
+/* ... (full original + appended styles) ... */
+.analysis-page .expense-swatch {
+  background: var(--danger);
+}
