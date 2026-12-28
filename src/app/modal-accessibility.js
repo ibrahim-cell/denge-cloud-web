@@ -218,10 +218,13 @@ document.addEventListener('keydown', event => {
 
 if (typeof MutationObserver !== 'undefined' && document.body) {
   const observer = new MutationObserver(records => {
+    let attributesChanged = false;
     for (const record of records) {
       record.addedNodes.forEach(inspectNode);
       record.removedNodes.forEach(removeNode);
+      if (record.type === 'attributes') attributesChanged = true;
     }
+    if (attributesChanged) syncModalLayers();
   });
   observer.observe(document.body, {
     childList: true,
@@ -229,6 +232,5 @@ if (typeof MutationObserver !== 'undefined' && document.body) {
     attributes: true,
     attributeFilter: ['hidden', 'style', 'class', 'aria-hidden']
   });
-  observer.observe(document.body, { childList: true, subtree: true });
   inspectNode(document.body);
 }
