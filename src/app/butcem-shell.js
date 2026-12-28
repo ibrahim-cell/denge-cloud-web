@@ -58,8 +58,9 @@ export function buildButcemShell({content,page,unreadCount=0,profileName='Denge 
 }
 export function bindButcemShell(){
  const root=document.getElementById('premiumMoreRoot');
- document.querySelectorAll('[data-more-toggle]').forEach(button=>button.onclick=()=>root?.classList.toggle('is-open'));
- document.querySelectorAll('[data-more-close]').forEach(button=>button.onclick=()=>root?.classList.remove('is-open'));
- document.querySelectorAll('.premium-more-link').forEach(button=>{if(button.dataset.moreBound==='1')return;button.dataset.moreBound='1';button.addEventListener('click',()=>root?.classList.remove('is-open'))});
+ const setOpen=open=>{root?.classList.toggle('is-open',open);document.body.style.overflow=open?'hidden':''};
+ document.querySelectorAll('[data-more-toggle]').forEach(button=>button.onclick=()=>setOpen(!root?.classList.contains('is-open')));
+ document.querySelectorAll('[data-more-close]').forEach(button=>button.onclick=()=>setOpen(false));
+ document.querySelectorAll('.premium-more-link').forEach(button=>{if(button.dataset.moreBound==='1')return;button.dataset.moreBound='1';button.addEventListener('click',()=>setOpen(false))});
 
 }
