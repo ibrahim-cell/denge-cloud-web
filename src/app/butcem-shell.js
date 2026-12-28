@@ -42,7 +42,7 @@ export function buildButcemShell({content,page,unreadCount=0,profileName='Denge 
  const main=[['home','Genel Bakış'],['accounts','Hesaplar'],['transactions','İşlemler'],['mutabakat','Mutabakat'],['analysis','Analiz']];
  const planning=[['budget','Bütçeler'],['debtOverview','Borç / Alacak'],['creditCenter','Kredi Merkezi'],['networth','Net Varlık'],['recurring','Düzenli İşlemler'],['reminders','Hatırlatmalar']];
  const tools=[['notificationCenter','Bildirimler'],['profile','Profil'],['categories','Kategoriler'],['backup','Yedekleme'],['settings','Ayarlar'],['about','Hakkında']];
- const menu=[...planning,...tools];
+ const menu=[main[4],...planning,...tools];
  const desktopGroup=(title,items)=>'<div class="premium-nav-section">'+title+'</div><nav class="premium-nav">'+items.map(([k,l])=>navButton(k,l,active===k,true)).join('')+'</nav>';
  const mobileMenu=menu.map(([k,l])=>'<button type="button" data-nav="'+k+'" class="premium-more-link"><span class="nav-icon-wrap">'+icon(k==='budget'?'budget':k==='debtOverview'||k==='creditCenter'?'debt':k==='networth'?'networth':k==='recurring'||k==='reminders'?'calendar':k==='notificationCenter'?'bell':k==='categories'?'categories':k==='backup'?'backup':k==='settings'?'settings':k==='profile'?'profile':'archive')+'</span>'+l+'</button>').join('');
  const logo='<span class="premium-brand-mark"><img src="./assets/brand/denge-icon-48.png" alt=""></span><span class="premium-brand-copy"><strong>Denge</strong><small>Kolay Finans, Güzel Yaşam</small></span>';
