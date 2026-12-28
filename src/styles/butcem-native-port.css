@@ -233,3 +233,5 @@ button,input,select,textarea{font:inherit}
 .premium-flow-pair i{display:block;width:min(14px,34%);min-height:2px;border-radius:5px 5px 2px 2px;background:var(--success)}
 .premium-flow-pair i.expense{background:var(--danger)}
 .premium-flow-col small{color:var(--muted);font-size:9px;font-weight:700;text-transform:capitalize}
+
+.premium-more-link.selected{border-color:color-mix(in srgb,var(--accent) 24%,var(--border));background:var(--accent-soft);color:var(--accent-strong)}
