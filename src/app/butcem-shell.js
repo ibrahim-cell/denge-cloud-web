@@ -39,19 +39,19 @@ function navButton(key,label,active,desktop=false){
 }
 export function buildButcemShell({content,page,unreadCount=0,profileName='Denge Kullanıcısı',quickAdd=''}) {
  const active=page==='notificationPreferences'||page==='notificationHistory'?'settings':page;
- const main=[['home','Genel Bakış'],['accounts','Hesaplar'],['transactions','İşlemler'],['mutabakat','Mutabakat'],['analysis','Analiz']];
- const planning=[['budget','Bütçeler'],['debtOverview','Borç / Alacak'],['creditCenter','Kredi Merkezi'],['networth','Net Varlık'],['recurring','Düzenli İşlemler'],['reminders','Hatırlatmalar']];
- const tools=[['notificationCenter','Bildirimler'],['profile','Profil'],['categories','Kategoriler'],['backup','Yedekleme'],['settings','Ayarlar'],['about','Hakkında']];
- const menu=[main[4],...planning,...tools];
+ const main=[['home','Ana Sayfa'],['accounts','Hesaplar'],['transactions','İşlemler'],['mutabakat','Mutabakat']];
+ const planning=[['analysis','Analiz'],['budget','Bütçeler'],['debtOverview','Borçlar'],['networth','Net Varlık'],['recurring','Ödemeler'],['reminders','Ödeme Hatırlatmaları']];
+ const tools=[['backup','Yedekleme'],['settings','Ayarlar'],['about','Hakkında']];
+ const menu=[...planning,...tools];
  const desktopGroup=(title,items)=>'<div class="premium-nav-section">'+title+'</div><nav class="premium-nav">'+items.map(([k,l])=>navButton(k,l,active===k,true)).join('')+'</nav>';
  const mobileMenu=menu.map(([k,l])=>'<button type="button" data-nav="'+k+'" class="premium-more-link"><span class="nav-icon-wrap">'+icon(k==='budget'?'budget':k==='debtOverview'||k==='creditCenter'?'debt':k==='networth'?'networth':k==='recurring'||k==='reminders'?'calendar':k==='notificationCenter'?'bell':k==='analysis'?'analytics':k==='categories'?'categories':k==='backup'?'backup':k==='settings'?'settings':k==='profile'?'profile':'archive')+'</span>'+l+'</button>').join('');
  const logo='<span class="premium-brand-mark"><img src="./assets/brand/denge-icon-48.png" alt=""></span><span class="premium-brand-copy"><strong>Denge</strong><small>Kolay Finans, Güzel Yaşam</small></span>';
  const initials=String(profileName||'D').trim().slice(0,1).toLocaleUpperCase('tr-TR');
  return '<div class="premium-dashboard app has-quick-add">'+
  '<aside class="premium-sidebar"><div class="premium-sidebar-head"><div class="premium-brand">'+logo+'</div></div>'+
- '<div class="premium-sidebar-scroll">'+desktopGroup('ANA MENÜ',main)+desktopGroup('FİNANS YÖNETİMİ',planning)+desktopGroup('ARAÇLAR',tools)+'</div>'+
+ '<div class="premium-sidebar-scroll">'+desktopGroup('ANA MENÜ',main)+desktopGroup('DAHA FAZLA',menu)+'</div>'+
  '<div class="premium-sidebar-bottom"><div class="premium-user"><span class="premium-user-avatar">'+initials+'</span><span class="premium-user-copy"><strong>'+profileName+'</strong><small>Kişisel finans alanı</small></span></div></div></aside>'+
- '<header class="premium-mobile-topbar"><div class="premium-mobile-topbar-left"><div class="premium-brand">'+logo+'</div></div><div class="premium-mobile-topbar-right"><button type="button" class="premium-icon-button" data-nav="notificationCenter" aria-label="Bildirimler">'+icon('bell')+(unreadCount?'<i>'+Math.min(99,unreadCount)+'</i>':'')+'</button><button type="button" class="premium-icon-button" data-nav="settings" aria-label="Ayarlar">'+icon('settings')+'</button><button type="button" class="premium-mobile-avatar" data-nav="profile" aria-label="Profil">'+initials+'</button></div></header>'+
+ '<header class="premium-mobile-topbar"><div class="premium-mobile-topbar-left"><div class="premium-brand">'+logo+'</div></div><div class="premium-mobile-topbar-right"><button type="button" class="premium-icon-button" data-nav="notificationCenter" aria-label="Bildirimler">'+icon('bell')+(unreadCount?'<i>'+Math.min(99,unreadCount)+'</i>':'')+'</button><button type="button" class="premium-mobile-avatar" data-nav="profile" aria-label="Profil">'+initials+'</button></div></header>'+
  '<main class="premium-main dashboard-route-content"><div class="premium-content-inner">'+content+'</div></main>'+
  '<nav class="premium-mobile-nav" aria-label="Ana navigasyon">'+main.slice(0,4).map(([k,l])=>'<button type="button" class="navitem '+(active===k?'selected':'')+'" data-nav="'+k+'"><span>'+icon(k==='mutabakat'?'reconciliation':k)+'</span><small>'+({home:'Ana sayfa',accounts:'Hesaplar',transactions:'İşlemler',mutabakat:'Mutabakat'}[k])+'</small></button>').join('')+
  '<button type="button" data-more-toggle class="'+(menu.some(([k])=>active===k)?'selected':'')+'"><span>'+icon('more')+'</span><small>Daha Fazla</small></button></nav>'+
