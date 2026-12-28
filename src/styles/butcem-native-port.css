@@ -1,70 +1,52 @@
-/* Bütçem-native visual system ported to Denge's existing screen renderer.
-   All selectors are presentation-only. The Denge data and finance runtime remain authoritative. */
-:root{
- --background:#f3efe6;--surface:#fffdf8;--surface-muted:#ebe6dc;--foreground:#252720;
- --muted:#77776f;--border:#dfd9cd;--accent:#4a4f50;--accent-strong:#34393a;
- --accent-soft:#e8e9e5;--success:#24794f;--danger:#b94c46;--shadow:0 18px 55px rgba(42,39,30,.08);
- color-scheme:light;
-}
-body.dark,:root[data-theme="dark"],[data-theme="dark"]{
- --background:#090c13;--surface:#141b27;--surface-muted:#202b3a;--foreground:#f5f7fc;
- --muted:#b0bdd0;--border:#35455c;--accent:#4f8cff;--accent-strong:#a5c4ff;
- --accent-soft:#1a3154;--success:#4cdda8;--danger:#ff8580;--shadow:0 20px 58px rgba(0,0,0,.38);
- color-scheme:dark;
-}
-html,body,#app{min-height:100%;background:var(--background)!important;color:var(--foreground)!important}
-body{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif!important;text-rendering:optimizeLegibility}
-button,input,select,textarea{font:inherit}
-.premium-dashboard{display:flex;min-height:100dvh;background:var(--background);color:var(--foreground)}
-.premium-sidebar{position:fixed;inset:0 auto 0 0;z-index:60;display:flex;width:248px;flex-direction:column;gap:0;overflow-y:auto;border-right:1px solid var(--border);padding:22px 14px 16px;background:var(--surface)}
-.premium-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 22px}
-.premium-brand-mark{display:grid;width:38px;height:38px;flex:0 0 38px;place-items:center;border-radius:13px;background:var(--accent);color:#fff;font-size:19px;font-weight:850;letter-spacing:-.04em}
-.premium-brand strong,.premium-brand small{display:block}
-.premium-brand strong{font-size:15px;font-weight:850;letter-spacing:-.025em}
-.premium-brand small{margin-top:3px;color:var(--muted);font-size:10px}
-.premium-nav-section{padding:13px 10px 7px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.12em}
-.premium-nav{display:grid;gap:4px}
-.premium-nav-link{display:flex;width:100%;min-height:41px;align-items:center;gap:10px;border:1px solid transparent;border-radius:11px;padding:0 10px;background:transparent;color:var(--muted);text-align:left;font-size:12px;font-weight:650;cursor:pointer;transition:background .15s,color .15s}
-.premium-nav-link:hover{background:var(--surface-muted);color:var(--foreground)}
-.premium-nav-link.active{border-color:color-mix(in srgb,var(--accent) 12%,var(--border));background:var(--accent-soft);color:var(--accent-strong);font-weight:800}
-.nav-icon-wrap{display:grid;width:24px;height:24px;flex:0 0 24px;place-items:center;border-radius:8px;background:var(--surface-muted);color:var(--foreground)}
-.nav-icon-wrap svg{width:17px;height:17px}
-.premium-nav-link.active .nav-icon-wrap{background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent-strong)}
-.premium-nav-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.premium-sidebar-footer{display:flex;align-items:center;gap:10px;margin-top:auto;border-top:1px solid var(--border);padding:16px 5px 2px;font-size:11px}
-.premium-sidebar-footer b,.premium-sidebar-footer small{display:block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.premium-sidebar-footer small{margin-top:3px;color:var(--muted);font-size:9px}
-.premium-user-avatar,.premium-mobile-avatar{display:grid;width:34px;height:34px;flex:0 0 34px;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent-strong);font-size:12px;font-weight:800}
-.premium-mobile-topbar{display:none}
-.premium-main{width:calc(100% - 248px);min-width:0;min-height:100dvh;margin-left:248px;padding:28px clamp(18px,3vw,44px) 44px}
-.premium-content-inner{width:min(100%,1180px);margin:0 auto}
-.premium-mobile-nav{display:none}
-.premium-more-root{display:none}
+/* Denge compatibility layer over the original Bütçem stylesheet.
+   Bütçem owns the shell, typography, spacing and component system.
+   These rules only adapt Denge's existing finance-renderer markup. */
+body.dark{color-scheme:dark}
+.premium-brand-mark img{display:block;width:29px;height:29px;object-fit:contain;border-radius:8px}
+.premium-mobile-brand{display:flex;align-items:center;gap:9px}
+.premium-mobile-brand strong{display:block;font-size:14px;font-weight:850}
+.premium-mobile-brand small{display:block;margin-top:2px;color:var(--muted);font-size:9px}
+.premium-mobile-actions{display:flex;align-items:center;gap:8px}
 .premium-icon-button{position:relative;display:grid;width:38px;height:38px;place-items:center;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--foreground)}
 .premium-icon-button svg{width:18px;height:18px}
 .premium-icon-button i{position:absolute;top:-5px;right:-4px;min-width:16px;border-radius:99px;padding:1px 4px;background:var(--danger);color:#fff;font-size:9px;font-style:normal;text-align:center}
-.premium-mobile-actions{display:flex;align-items:center;gap:8px}
-.header,.home-head,.profile-head,.account-header,.recon-header,.transactions-header,.add-header,.nw-header,.budget-head,.credit-center-head{
- display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px!important;padding:0 0 13px!important;border-bottom:1px solid var(--border)!important;
-}
-.header h1,.home-head h1,.profile-head h1,.account-header h1,.recon-header h1,.transactions-header h1,.add-header h1,.nw-header h1,.budget-head h1{
- margin:0!important;color:var(--foreground)!important;font-size:clamp(20px,2.4vw,27px)!important;font-weight:850!important;letter-spacing:-.045em!important;
-}
+.premium-mobile-avatar{display:grid;width:34px;height:34px;flex:0 0 34px;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent-strong);font-size:12px;font-weight:800}
+.premium-sidebar-footer{display:flex;align-items:center;gap:10px;margin-top:auto;border-top:1px solid var(--border);padding:16px 5px 2px;font-size:11px}
+.premium-sidebar-footer b,.premium-sidebar-footer small{display:block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.premium-sidebar-footer small{margin-top:3px;color:var(--muted);font-size:9px}
+.premium-user-avatar{display:grid;width:34px;height:34px;flex:0 0 34px;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent-strong);font-size:12px;font-weight:800}
+.premium-mobile-nav button{display:grid;min-width:0;min-height:48px;justify-items:center;align-content:center;gap:3px;border:0;border-radius:11px;padding:5px 1px;background:transparent;color:var(--muted);cursor:pointer}
+.premium-mobile-nav button>span{display:grid;width:26px;height:25px;place-items:center;border-radius:8px}
+.premium-mobile-nav button svg{width:19px;height:19px}
+.premium-mobile-nav button.selected{background:var(--accent-soft);color:var(--accent-strong)}
+.premium-more-root{position:fixed;inset:0;z-index:90;display:block;visibility:hidden;pointer-events:none}
+.premium-more-root.is-open{visibility:visible;pointer-events:auto}
+.premium-more-backdrop{position:absolute;inset:0;border:0;background:rgba(2,6,15,.56);opacity:0;transition:opacity .18s}
+.premium-more-root.is-open .premium-more-backdrop{opacity:1}
+.premium-more-sheet{position:absolute;inset-inline:0;bottom:0;max-height:min(78dvh,680px);overflow:auto;border:1px solid var(--border);border-bottom:0;border-radius:24px 24px 0 0;padding:10px 17px calc(20px + env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -16px 48px rgba(0,0,0,.2);transform:translateY(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.premium-more-root.is-open .premium-more-sheet{transform:translateY(0)}
+.premium-more-handle{width:38px;height:4px;margin:0 auto 15px;border-radius:99px;background:var(--muted);opacity:.45}
+.premium-more-sheet>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+.premium-more-sheet>header span{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.12em}
+.premium-more-sheet>header h2{margin:3px 0 0;font-size:20px;font-weight:800}
+.premium-more-sheet>header button{width:34px;height:34px;border:1px solid var(--border);border-radius:11px;background:var(--background);color:var(--foreground);font-size:20px}
+.premium-more-sheet nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.premium-more-link{display:flex;min-height:48px;align-items:center;gap:9px;border:1px solid var(--border);border-radius:13px;padding:7px 9px;background:var(--background);color:var(--foreground);text-align:left;font-size:11px;font-weight:700;cursor:pointer}
+.premium-more-link .nav-icon-wrap{display:grid;width:28px;height:28px;flex:0 0 28px;place-items:center;border-radius:9px;background:var(--surface-muted)}
+.premium-more-link .nav-icon-wrap svg{width:17px;height:17px}
+.premium-more-link.selected{border-color:color-mix(in srgb,var(--accent) 24%,var(--border));background:var(--accent-soft);color:var(--accent-strong)}
+.premium-main{flex:1 1 auto}
+.header,.home-head,.profile-head,.account-header,.recon-header,.transactions-header,.add-header,.nw-header,.budget-head,.credit-center-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px!important;padding:0 0 13px!important;border-bottom:1px solid var(--border)!important}
+.header h1,.home-head h1,.profile-head h1,.account-header h1,.recon-header h1,.transactions-header h1,.add-header h1,.nw-header h1,.budget-head h1{margin:0!important;color:var(--foreground)!important;font-size:clamp(20px,2.4vw,27px)!important;font-weight:850!important;letter-spacing:-.045em!important}
 .home-head{display:block!important;border:0!important;padding:0!important;margin-bottom:16px!important}
 .home-head .brand-lockup{display:none!important}
 .home-greeting{margin:0 0 3px!important;font-size:24px!important}
 .home-greeting-subtitle,.home-date,.home-head p{color:var(--muted)!important;font-size:11px!important}
 .home-date{margin-top:7px!important}
 .home-notification-button{display:none!important}
-.card,.balance,.home-balance,.recent-list,.chartcard,.progress-card,.account,.setting,.setting-group,.about-card,.profile-balance,.profile-hero,.networth-breakdown>div,.report-comparison>div,.report-summary-card,.report-category-list,.report-finance-breakdown,.expected-income-card,.empty,.tx-detail-cell,.picker-item,.add-form,.settings-modal-card,.tx-modal-card,.tx-menu-modal,.cloud-panel,.budget-item,.budget-list,.budget-summary,.category-card,.category-row,.reconciliation-page .recon-top-balance,.reconciliation-page .recon-entry-button,.reconciliation-page .recon-account-section,.reconciliation-page .recon-panel,.reconciliation-page .recon-period-section,.reconciliation-page .recon-footer,.reconciliation-page .recon-history,.nw-card,.debt-card,.credit-center-hero,.notification-card{
- border:1px solid var(--border)!important;border-radius:18px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:var(--shadow)!important;
-}
+.card,.balance,.home-balance,.recent-list,.chartcard,.progress-card,.account,.setting,.setting-group,.about-card,.profile-balance,.profile-hero,.networth-breakdown>div,.report-comparison>div,.report-summary-card,.report-category-list,.report-finance-breakdown,.expected-income-card,.empty,.tx-detail-cell,.picker-item,.add-form,.settings-modal-card,.tx-modal-card,.tx-menu-modal,.cloud-panel,.budget-item,.budget-list,.budget-summary,.category-card,.category-row,.reconciliation-page .recon-top-balance,.reconciliation-page .recon-entry-button,.reconciliation-page .recon-account-section,.reconciliation-page .recon-panel,.reconciliation-page .recon-period-section,.reconciliation-page .recon-footer,.reconciliation-page .recon-history,.nw-card,.debt-card,.credit-center-hero,.notification-card{border:1px solid var(--border)!important;border-radius:18px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:var(--shadow)!important}
 .card,.recent-list,.chartcard,.progress-card,.account,.setting-group,.about-card,.profile-balance,.profile-hero{padding:14px!important}
-.balance,.home-balance,.reconciliation-page .recon-top-balance,.credit-center-hero,.nw-hero{
- border:1px solid rgba(129,151,181,.24)!important;border-radius:23px!important;
- background:linear-gradient(135deg,#26384a 0%,#172433 58%,#344b60 100%)!important;color:#fff!important;
- box-shadow:0 15px 34px rgba(19,35,51,.14)!important;overflow:hidden;
-}
+.balance,.home-balance,.reconciliation-page .recon-top-balance,.credit-center-hero,.nw-hero{border:1px solid rgba(129,151,181,.24)!important;border-radius:23px!important;background:linear-gradient(135deg,#26384a 0%,#172433 58%,#344b60 100%)!important;color:#fff!important;box-shadow:0 15px 34px rgba(19,35,51,.14)!important;overflow:hidden}
 .balance .muted,.home-balance .muted,.home-balance-label,.home-balance-month-net{color:rgba(255,255,255,.76)!important}
 .balance strong,.home-balance strong,.home-balance-item strong,.recon-top-balance strong{color:#fff!important}
 .home-balance-breakdown{border-top-color:rgba(255,255,255,.18)!important}
@@ -72,85 +54,23 @@ button,input,select,textarea{font:inherit}
 .section-title{margin:19px 2px 10px!important}
 .section-title h2,.section-title h3,.section-title b,.recon-section-heading b{color:var(--foreground)!important;font-size:14px!important;font-weight:800!important;letter-spacing:-.025em}
 .muted,.txmain span,.recent-main span,.account div span,.profile-head p,.profile-section-title,.report-section-title span,.setting-sub{color:var(--muted)!important}
-.money-card,.home-action,.expected-income-home,.account,.setting,.recent-item,.txrow,.day-list .tx-action,.report-summary-card,.report-category-list,.report-finance-breakdown{
- border-color:var(--border)!important;box-shadow:none!important;
-}
+.money-card,.home-action,.expected-income-home,.account,.setting,.recent-item,.txrow,.day-list .tx-action,.report-summary-card,.report-category-list,.report-finance-breakdown{border-color:var(--border)!important;box-shadow:none!important}
 .money-card{border-radius:15px!important;background:var(--surface)!important;padding:13px!important}
 .money-income{background:color-mix(in srgb,var(--success) 9%,var(--surface))!important;color:var(--success)!important}
 .money-expense{background:color-mix(in srgb,var(--danger) 8%,var(--surface))!important;color:var(--danger)!important}
 .home-action{border:1px solid var(--border)!important;border-radius:14px!important;background:var(--surface)!important;color:var(--foreground)!important}
 .income-action{color:var(--success)!important}.expense-action{color:var(--danger)!important}
-.primary,.tx-save,.tx-edit-btn,.desktop-new-transaction,.cloud-auth-submit,.crop-btn.primary,.goal-primary,.save-tx,.quick-add-fab,.add-fab{
- border:0!important;border-radius:13px!important;background:var(--accent)!important;color:#fff!important;box-shadow:none!important;
-}
-.outline,.secondary,.secondary-button,.iconbtn,.round,.profile-settings,.account-action,.recon-new-period{
- border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:none!important;
-}
-.field,.search,.transaction-advanced-filters select,.tx-edit-form .edit-field,.account-type-field,input,select,textarea{
- border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface)!important;color:var(--foreground)!important;
-}
+.primary,.tx-save,.tx-edit-btn,.desktop-new-transaction,.cloud-auth-submit,.crop-btn.primary,.goal-primary,.save-tx,.quick-add-fab,.add-fab{border:0!important;border-radius:13px!important;background:var(--accent)!important;color:#fff!important;box-shadow:none!important}
+.outline,.secondary,.secondary-button,.iconbtn,.round,.profile-settings,.account-action,.recon-new-period{border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:none!important}
+.field,.search,.transaction-advanced-filters select,.tx-edit-form .edit-field,.account-type-field,input,select,textarea{border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface)!important;color:var(--foreground)!important}
 .field:focus,input:focus,select:focus,textarea:focus{outline:0!important;border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)!important}
 .txrow,.recent-item,.account,.setting{background:var(--surface)!important;color:var(--foreground)!important}
 .txmain b,.recent-main b,.account strong,.setleft b,.setting b,.recon-account-copy b{color:var(--foreground)!important}
 .caticon,.recent-icon,.account-icon,.seticon,.recon-account-icon{border-radius:11px!important;background:var(--surface-muted)!important;color:var(--accent-strong)!important}
-.reconciliation-page{max-width:980px!important;margin:0 auto!important}
-.reconciliation-page .recon-entry-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
-.reconciliation-page .recon-entry-button{min-height:100px!important;padding:12px 8px!important}
-.reconciliation-page .recon-account-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
-.reconciliation-page .recon-account-tile,.reconciliation-page .recon-tip-jar{min-height:78px!important;border:1px solid var(--border)!important;border-radius:15px!important;background:var(--background)!important}
-.reconciliation-page .recon-account-copy b{font-size:11px!important}
-.reconciliation-page .recon-account-copy small{color:var(--muted)!important}
 .quick-add-fab{position:fixed!important;right:20px!important;bottom:24px!important;z-index:45!important;width:54px!important;height:54px!important;border-radius:17px!important}
-.settings-modal-card,.modal-card,.profile-photo-card,.quick-add-sheet,.bottom-sheet,.tx-modal-card,.confirm-card,.alert-card,.pin-modal-card{
- border:1px solid var(--border)!important;border-radius:22px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:0 20px 60px rgba(0,0,0,.2)!important;
-}
+.settings-modal-card,.modal-card,.profile-photo-card,.quick-add-sheet,.bottom-sheet,.tx-modal-card,.confirm-card,.alert-card,.pin-modal-card{border:1px solid var(--border)!important;border-radius:22px!important;background:var(--surface)!important;color:var(--foreground)!important;box-shadow:0 20px 60px rgba(0,0,0,.2)!important}
 .settings-modal,.quick-add-overlay,.tx-detail-modal,.alert-card-wrap{background:rgba(6,10,18,.52)!important;backdrop-filter:blur(5px)!important}
-.denge-toast,.toast,.toast-message{border-radius:13px!important;box-shadow:var(--shadow)!important}
-.premium-sidebar-footer{margin-top:auto}
-@media(max-width:860px){
- .premium-dashboard{display:block;min-height:100dvh;padding:0 0 calc(86px + env(safe-area-inset-bottom))}
- .premium-sidebar{display:none}
- .premium-mobile-topbar{position:sticky;top:0;z-index:65;display:flex;min-height:60px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 14px;background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(18px)}
- .premium-mobile-brand{display:flex;align-items:center;gap:9px}
- .premium-mobile-brand .premium-brand-mark{width:34px;height:34px;flex-basis:34px;border-radius:11px}
- .premium-mobile-brand strong{display:block;font-size:14px;font-weight:850}
- .premium-mobile-brand small{display:block;margin-top:2px;color:var(--muted);font-size:9px}
- .premium-mobile-avatar{width:34px;height:34px;flex-basis:34px}
- .premium-main{width:100%;min-height:calc(100dvh - 60px);margin:0;padding:17px 14px 28px}
- .premium-mobile-nav{position:fixed;right:9px;bottom:max(8px,env(safe-area-inset-bottom));left:9px;z-index:70;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;border:1px solid var(--border);border-radius:19px;padding:6px 5px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 12px 36px rgba(0,0,0,.16);backdrop-filter:blur(20px)}
- .premium-mobile-nav button{display:grid;min-width:0;min-height:48px;justify-items:center;align-content:center;gap:3px;border:0;border-radius:12px;background:transparent;color:var(--muted)}
- .premium-mobile-nav button>span{display:grid;width:26px;height:25px;place-items:center;border-radius:8px}
- .premium-mobile-nav svg{width:19px;height:19px}
- .premium-mobile-nav small{overflow:hidden;max-width:100%;font-size:8px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
- .premium-mobile-nav button.selected{background:var(--accent-soft);color:var(--accent-strong)}
- .premium-more-root{position:fixed;inset:0;z-index:90;display:block;visibility:hidden;pointer-events:none}
- .premium-more-root.is-open{visibility:visible;pointer-events:auto}
- .premium-more-backdrop{position:absolute;inset:0;border:0;background:rgba(2,6,15,.56);opacity:0;transition:opacity .18s}
- .premium-more-root.is-open .premium-more-backdrop{opacity:1}
- .premium-more-sheet{position:absolute;inset-inline:0;bottom:0;max-height:min(78dvh,680px);overflow:auto;border:1px solid var(--border);border-bottom:0;border-radius:24px 24px 0 0;padding:10px 17px calc(20px + env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -16px 48px rgba(0,0,0,.2);transform:translateY(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
- .premium-more-root.is-open .premium-more-sheet{transform:translateY(0)}
- .premium-more-handle{width:38px;height:4px;margin:0 auto 15px;border-radius:99px;background:var(--muted);opacity:.45}
- .premium-more-sheet>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
- .premium-more-sheet>header span{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.12em}
- .premium-more-sheet>header h2{margin:3px 0 0;font-size:20px;font-weight:800}
- .premium-more-sheet>header button{width:34px;height:34px;border:1px solid var(--border);border-radius:11px;background:var(--background);color:var(--foreground);font-size:20px}
- .premium-more-sheet nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .premium-more-link{display:flex;min-height:48px;align-items:center;gap:9px;border:1px solid var(--border);border-radius:13px;padding:7px 9px;background:var(--background);color:var(--foreground);text-align:left;font-size:11px;font-weight:700}
- .premium-more-link .nav-icon-wrap{width:28px;height:28px;flex-basis:28px}
- .header,.profile-head,.account-header,.recon-header,.transactions-header,.add-header,.nw-header,.budget-head{margin-bottom:14px!important;padding-bottom:10px!important}
- .home-greeting{font-size:22px!important}
- .card,.recent-list,.chartcard,.progress-card,.account,.setting-group,.about-card,.profile-balance,.profile-hero{border-radius:16px!important;padding:12px!important}
- .quick-add-fab{right:15px!important;bottom:calc(88px + env(safe-area-inset-bottom))!important}
-}
-@media(max-width:380px){
- .premium-mobile-topbar{padding-inline:11px}
- .premium-main{padding-inline:11px}
- .premium-more-sheet nav{grid-template-columns:1fr}
- .reconciliation-page .recon-entry-grid{gap:6px!important}
- .reconciliation-page .recon-entry-button{padding:8px 4px!important}
-}
-
-/* Bütçem dashboard composition */
+/* Denge dashboard composition, using Bütçem's source design tokens. */
 .premium-overview-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:2px 0 18px}
 .premium-kicker{margin:0;color:var(--accent-strong);font-size:9px;font-weight:850;letter-spacing:.13em}
 .premium-overview-header h1{margin:5px 0 4px;color:var(--foreground);font-size:clamp(23px,3vw,30px);font-weight:850;letter-spacing:-.05em}
@@ -194,10 +114,18 @@ button,input,select,textarea{font:inherit}
 .premium-recent-list .recent-item{padding:10px 0!important}
 .premium-recent-list .recent-main b{font-size:11px}
 .premium-recent-list .recent-amount{font-size:10px}
-@media(max-width:860px){.premium-overview-header{align-items:center;margin-bottom:13px}.premium-overview-header h1{font-size:23px}.premium-net-card{padding:16px;border-radius:20px}.premium-summary-grid{gap:7px}.premium-summary-card{padding:11px;border-radius:14px}.premium-dashboard-grid{grid-template-columns:minmax(0,1fr);gap:10px}.premium-panel{padding:13px;border-radius:17px}.premium-quick-actions{gap:6px}.premium-quick-action{gap:5px;min-height:46px;font-size:10px}}
-@media(max-width:360px){.premium-overview-actions{gap:5px}.premium-overview-actions .premium-icon-button{width:33px;height:33px}.premium-quick-action{flex-direction:column;gap:3px;padding:6px 3px}.premium-quick-action>span{width:22px;height:22px}.premium-quick-action b{font-size:9px}}
-
-/* Reconciliation page: use the same compact card hierarchy as Bütçem. */
+.premium-flow-panel{margin-bottom:13px}
+.premium-flow-legend{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:9px;font-weight:700}
+.premium-flow-legend i{width:7px;height:7px;border-radius:50%;background:var(--success)}
+.premium-flow-legend i.expense{margin-left:5px;background:var(--danger)}
+.premium-flow-bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-height:112px;padding-top:8px}
+.premium-flow-col{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
+.premium-flow-pair{display:flex;width:100%;height:82px;align-items:flex-end;justify-content:center;gap:4px;border-bottom:1px solid var(--border)}
+.premium-flow-pair i{display:block;width:min(14px,34%);min-height:2px;border-radius:5px 5px 2px 2px;background:var(--success)}
+.premium-flow-pair i.expense{background:var(--danger)}
+.premium-flow-col small{color:var(--muted);font-size:9px;font-weight:700;text-transform:capitalize}
+/* Reconciliation page follows Bütçem's card hierarchy and spacing. */
+.reconciliation-page{width:100%;max-width:980px;margin:0 auto;padding:4px 0 24px}
 .reconciliation-page .recon-intro{display:none!important}
 .reconciliation-page .recon-top-balance{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"label label" "value status" "diff diff" "button button"!important;gap:7px 10px!important;padding:17px 19px!important}
 .reconciliation-page .recon-top-balance>small{grid-area:label!important;font-size:11px!important}
@@ -215,26 +143,40 @@ button,input,select,textarea{font:inherit}
 .reconciliation-page .recon-entry-button small{font-size:8.5px!important;color:var(--muted)!important;text-align:center!important}
 .reconciliation-page .recon-account-section{margin-top:0!important}
 .reconciliation-page .recon-section-heading button{border:0!important;background:transparent!important;color:var(--accent-strong)!important;font-size:10px!important;font-weight:800!important}
-@media(max-width:520px){
+.reconciliation-page .recon-account-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+.reconciliation-page .recon-account-tile,.reconciliation-page .recon-tip-jar{min-height:78px!important;border:1px solid var(--border)!important;border-radius:15px!important;background:var(--background)!important}
+.reconciliation-page .recon-account-icon{width:31px!important;height:31px!important;flex:0 0 31px!important}
+.reconciliation-page .recon-account-copy b{font-size:11px!important}
+.reconciliation-page .recon-account-copy small{color:var(--muted)!important}
+@media(max-width:860px){
+ .premium-sidebar{display:none}
+ .premium-main{width:100%;padding:19px 16px 30px}
+ .premium-mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ .premium-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+ .premium-overview-header{align-items:center;margin-bottom:13px}
+ .premium-overview-header h1{font-size:23px}
+ .premium-net-card{padding:16px;border-radius:20px}
+ .premium-summary-grid{gap:7px}
+ .premium-summary-card{padding:11px;border-radius:14px}
+ .premium-panel{padding:13px;border-radius:17px}
+ .premium-quick-actions{gap:6px}
+ .premium-quick-action{gap:5px;min-height:46px;font-size:10px}
  .reconciliation-page .recon-top-balance{padding:15px!important}
  .reconciliation-page .recon-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
  .reconciliation-page .recon-entry-button{min-height:93px!important;padding:8px 4px!important;border-radius:14px!important}
  .reconciliation-page .recon-entry-button b{font-size:9px!important}
  .reconciliation-page .recon-entry-button small{font-size:8px!important}
 }
-
-.premium-flow-panel{margin-bottom:13px}
-.premium-flow-legend{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:9px;font-weight:700}
-.premium-flow-legend i{width:7px;height:7px;border-radius:50%;background:var(--success)}
-.premium-flow-legend i.expense{margin-left:5px;background:var(--danger)}
-.premium-flow-bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-height:112px;padding-top:8px}
-.premium-flow-col{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
-.premium-flow-pair{display:flex;width:100%;height:82px;align-items:flex-end;justify-content:center;gap:4px;border-bottom:1px solid var(--border)}
-.premium-flow-pair i{display:block;width:min(14px,34%);min-height:2px;border-radius:5px 5px 2px 2px;background:var(--success)}
-.premium-flow-pair i.expense{background:var(--danger)}
-.premium-flow-col small{color:var(--muted);font-size:9px;font-weight:700;text-transform:capitalize}
-
-.premium-more-link.selected{border-color:color-mix(in srgb,var(--accent) 24%,var(--border));background:var(--accent-soft);color:var(--accent-strong)}
-
-.premium-brand-mark img{display:block;width:29px;height:29px;object-fit:contain;border-radius:8px}
-.premium-mobile-brand .premium-brand-mark img{width:26px;height:26px}
+@media(max-width:560px){
+ .premium-main{padding:17px 14px 28px}
+ .premium-more-sheet nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){
+ .premium-mobile-actions{gap:5px}
+ .premium-mobile-actions .premium-icon-button{width:33px;height:33px}
+ .premium-main{padding-inline:11px}
+ .premium-more-sheet nav{grid-template-columns:1fr}
+ .premium-quick-action{flex-direction:column;gap:3px;padding:6px 3px}
+ .premium-quick-action>span{width:22px;height:22px}
+ .premium-quick-action b{font-size:9px}
+}
