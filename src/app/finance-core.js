@@ -606,6 +606,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     accountTypeOf = (a) => String((a && a.type) || 'cash'),
     today = null
   } = options;
+  const cutoff = asOfDate || today;
   const out = {};
   const list = Array.isArray(accounts) ? accounts : [];
   const txs = Array.isArray(transactions) ? transactions : [];
@@ -639,8 +640,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     }
     out[name] = opening;
   });
-
-  const cutoff = asOfDate || today;
 
   txs.forEach((t) => {
     const txDate = String((t && t.date) || '').slice(0, 10);
