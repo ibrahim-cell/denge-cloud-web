@@ -60,6 +60,6 @@ export function bindButcemShell(){
  const root=document.getElementById('premiumMoreRoot');
  document.querySelectorAll('[data-more-toggle]').forEach(button=>button.onclick=()=>root?.classList.toggle('is-open'));
  document.querySelectorAll('[data-more-close]').forEach(button=>button.onclick=()=>root?.classList.remove('is-open'));
- document.querySelectorAll('.premium-more-link').forEach(button=>button.addEventListener('click',()=>root?.classList.remove('is-open')));
+ document.querySelectorAll('.premium-more-link').forEach(button=>{if(button.dataset.moreBound==='1')return;button.dataset.moreBound='1';button.addEventListener('click',()=>root?.classList.remove('is-open'))});
 
 }
