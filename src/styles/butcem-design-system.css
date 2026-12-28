@@ -1,0 +1,150 @@
+/* Bütçem design system port for Denge — presentation layer only. */
+:root{
+ --background:#f3efe6;--surface:#fffdf8;--surface-muted:#ebe6dc;
+ --foreground:#252720;--muted:#77776f;--border:#dfd9cd;
+ --accent:#4a4f50;--accent-strong:#34393a;--accent-soft:#e8e9e5;
+ --success:#24794f;--danger:#b94c46;
+ --shadow:0 12px 34px rgba(42,39,30,.065);
+ color-scheme:light;
+}
+body.dark{
+ --background:#090c13;--surface:#141b27;--surface-muted:#202b3a;
+ --foreground:#f5f7fc;--muted:#aebbd0;--border:#2c394c;
+ --accent:#4f8cff;--accent-strong:#a5c4ff;--accent-soft:#1a3154;
+ --success:#4cdda8;--danger:#ff8580;
+ --shadow:0 16px 42px rgba(0,0,0,.25);
+ color-scheme:dark;
+}
+html,body{background:var(--background)!important;color:var(--foreground)!important}
+body,.app,.shell{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif!important}
+body{background:var(--background)!important}
+.app{min-height:100dvh!important;background:var(--background)!important;color:var(--foreground)!important}
+.shell{width:min(100%,1180px)!important;max-width:1180px!important;min-height:100dvh!important;margin:0 auto!important;padding:24px 28px calc(96px + env(safe-area-inset-bottom))!important;background:var(--background)!important;color:var(--foreground)!important}
+.header{margin-bottom:18px!important}
+.header h1,.home-head h1,.section-title h2,.profile-head h1,.account-section-head b,.recon-section-heading b{color:var(--foreground)!important;letter-spacing:-.035em!important}
+.header h1{font-size:22px!important;font-weight:800!important}
+.home-head{margin:4px 0 20px!important}
+.home-head h1{font-size:25px!important;font-weight:800!important}
+.home-head p,.home-date,.home-tagline,.home-greeting-subtitle{color:var(--muted)!important}
+.home-brand .eyebrow,.brand-lockup-name{color:var(--foreground)!important}
+.home-brand-logo,.brand-lockup-logo{border-radius:12px!important}
+.card,.dashboard-panel,.formcard,.setting-group,.account-group,.account-net-hero,.recon-account-section,
+.reconciliation-page .recon-entry-button,.reconciliation-page .recon-panel,
+.reconciliation-page .recon-period-section,.reconciliation-page .recon-footer,
+.reconciliation-page .recon-history,.profile-hero,.profile-menu,.total,.progress-card,
+.widget-note-card,.notification-card,.analysis-card,.networth-card,.debt-card{
+ background:var(--surface)!important;border:1px solid var(--border)!important;
+ border-radius:20px!important;box-shadow:var(--shadow)!important;color:var(--foreground)!important;
+}
+.balance.home-balance,.recon-top-balance,.account-net-hero{
+ background:linear-gradient(135deg,#26384a 0%,#172433 58%,#344b60 100%)!important;
+ border:1px solid rgba(129,151,181,.25)!important;color:#fff!important;
+ border-radius:24px!important;box-shadow:0 16px 38px rgba(19,35,51,.15)!important;
+}
+body.dark .balance.home-balance,body.dark .recon-top-balance,body.dark .account-net-hero{
+ background:linear-gradient(135deg,#24364a 0%,#111a26 58%,#263d52 100%)!important;
+}
+.balance.home-balance .muted,.balance.home-balance .home-balance-month-net,
+.balance.home-balance .home-balance-item .home-balance-label{color:rgba(255,255,255,.76)!important}
+.balance.home-balance .home-balance-item{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.09)!important}
+.balance.home-balance .home-balance-item strong{color:#fff!important}
+.money-card,.account-summary-grid>div,.total,.analytics-metric-card{
+ background:var(--surface)!important;border:1px solid var(--border)!important;
+ border-radius:16px!important;box-shadow:none!important;color:var(--foreground)!important;
+}
+.card,.setting-group,.formcard,.account-group,.profile-menu{padding:14px!important}
+.section-title{margin:18px 2px 10px!important}
+.section-title h2{font-size:15px!important;font-weight:800!important}
+.txrow,.recent-item,.account,.setting,.day-list .tx-action{
+ border-color:var(--border)!important;color:var(--foreground)!important;
+}
+.txrow{padding:13px 14px!important}
+.txmain b,.recent-main b,.account-copy b,.setleft b,.setting b{color:var(--foreground)!important}
+.txmain small,.recent-main span,.account-type-label,.setting-sub{color:var(--muted)!important}
+.caticon,.account-icon,.seticon,.home-balance-icon,.recon-account-icon{
+ border-radius:12px!important;background:var(--surface-muted)!important;
+}
+.field,.search,.profile-name-field input,.settings-modal input,.settings-modal select,
+input,select,textarea{
+ background:var(--surface)!important;color:var(--foreground)!important;border-color:var(--border)!important;
+}
+.field::placeholder,input::placeholder,textarea::placeholder{color:var(--muted)!important;opacity:.8}
+.primary,.save-tx,.goal-primary,.photo-action.primary,.quick-add-fab,.add-fab{
+ background:linear-gradient(135deg,#34393a,#4a4f50)!important;color:#fff!important;
+ border:1px solid rgba(255,255,255,.12)!important;border-radius:14px!important;box-shadow:none!important;
+}
+body.dark .primary,body.dark .save-tx,body.dark .goal-primary,body.dark .photo-action.primary,
+body.dark .quick-add-fab,body.dark .add-fab{
+ background:linear-gradient(135deg,#2867c7,#4f8cff)!important;color:#fff!important;
+}
+.outline,.secondary,.secondary-button,.iconbtn,.round,.profile-settings,.account-action{
+ background:var(--surface)!important;color:var(--foreground)!important;border:1px solid var(--border)!important;
+ border-radius:13px!important;box-shadow:none!important;
+}
+.iconbtn:hover,.outline:hover,.secondary:hover{background:var(--surface-muted)!important}
+.home-action,.expected-income-home{border-radius:15px!important;box-shadow:none!important}
+.income-action{background:color-mix(in srgb,var(--success) 10%,var(--surface))!important;border:1px solid color-mix(in srgb,var(--success) 28%,var(--border))!important;color:var(--success)!important}
+.expense-action{background:color-mix(in srgb,var(--danger) 9%,var(--surface))!important;border:1px solid color-mix(in srgb,var(--danger) 25%,var(--border))!important;color:var(--danger)!important}
+.bottom{
+ position:fixed!important;z-index:40!important;left:50%!important;bottom:10px!important;
+ transform:translateX(-50%)!important;width:min(560px,calc(100% - 28px))!important;height:68px!important;
+ padding:5px 9px calc(5px + env(safe-area-inset-bottom))!important;
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ background:color-mix(in srgb,var(--surface) 92%,transparent)!important;
+ border:1px solid var(--border)!important;border-radius:21px!important;
+ box-shadow:0 12px 34px rgba(12,18,28,.14)!important;backdrop-filter:blur(22px)!important;
+}
+.navitem{gap:4px!important;color:var(--muted)!important;font-size:9px!important;font-weight:650!important}
+.navitem.active{color:var(--accent-strong)!important}
+.navitem.active .navicon{background:var(--accent-soft)!important;border-radius:9px!important}
+.navicon{width:27px!important;height:25px!important}
+.navicon svg{width:19px!important;height:19px!important}
+.quick-add-fab{right:18px!important;bottom:calc(91px + env(safe-area-inset-bottom))!important;width:54px!important;height:54px!important;border-radius:18px!important}
+.profile-head,.account-header{margin-bottom:16px!important}
+.profile-head h1,.account-header h1{font-size:25px!important;font-weight:850!important}
+.profile-hero{padding:16px!important}
+.setting-group{overflow:hidden!important;padding:0!important}
+.setting{padding:14px!important;border-bottom:1px solid var(--border)!important;background:transparent!important}
+.setting:last-child{border-bottom:0!important}
+.setting:active,.account:active,.txrow:active{background:var(--surface-muted)!important}
+.account{background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:17px!important;padding:13px!important}
+.account-group{padding:14px!important}
+.account-section-head{margin-bottom:10px!important}
+.account-summary-grid{gap:8px!important}
+.account-summary-grid>div{padding:12px!important}
+.reconciliation-page .recon-top-balance{border-radius:22px!important}
+.reconciliation-page .recon-entry-button{background:var(--surface)!important}
+.reconciliation-page .recon-account-tile,.reconciliation-page .recon-tip-jar{background:var(--background)!important}
+.reconciliation-page .recon-account-section{background:var(--surface)!important}
+.reconciliation-page .recon-account-copy b,.reconciliation-page .recon-section-heading b{color:var(--foreground)!important}
+.reconciliation-page .recon-account-copy small{color:var(--muted)!important}
+.settings-modal-card,.modal-card,.profile-photo-card,.quick-add-sheet,.bottom-sheet{
+ background:var(--surface)!important;color:var(--foreground)!important;border:1px solid var(--border)!important;
+ border-radius:24px 24px 0 0!important;box-shadow:0 -18px 50px rgba(0,0,0,.16)!important;
+}
+.settings-modal,.quick-add-overlay{background:rgba(10,14,22,.52)!important;backdrop-filter:blur(5px)!important}
+.toast,.toast-message{border-radius:14px!important;box-shadow:var(--shadow)!important}
+@media(min-width:900px){
+ .app{display:block!important}
+ .shell{width:calc(100% - 248px)!important;max-width:1280px!important;margin-left:248px!important;margin-right:0!important;padding:30px 38px 50px!important}
+ .bottom{
+  left:0!important;top:0!important;bottom:0!important;transform:none!important;
+  width:224px!important;height:100dvh!important;padding:24px 14px!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  justify-content:flex-start!important;gap:8px!important;border-radius:0 22px 22px 0!important;
+  border:0!important;border-right:1px solid var(--border)!important;
+  background:var(--surface)!important;box-shadow:8px 0 28px rgba(25,30,40,.04)!important;
+ }
+ .navitem{width:100%!important;min-height:48px!important;flex-direction:row!important;justify-content:flex-start!important;
+  gap:13px!important;padding:0 14px!important;border-radius:13px!important;font-size:12px!important;text-align:left!important}
+ .navitem.active{background:var(--accent-soft)!important;color:var(--accent-strong)!important}
+ .navitem.active .navicon{background:transparent!important}
+ .navicon{width:22px!important;height:22px!important}
+ .quick-add-fab{right:28px!important;bottom:28px!important}
+}
+@media(max-width:640px){
+ .shell{padding:16px 14px calc(112px + env(safe-area-inset-bottom))!important}
+ .header{margin-bottom:14px!important}
+ .balance.home-balance{padding:17px!important;border-radius:21px!important}
+ .card,.dashboard-panel{border-radius:17px!important}
+}
