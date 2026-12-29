@@ -15,6 +15,8 @@ import {
   isAfterLedgerStartCore,
   ysTipJarBalanceCore,
   resetYsCashLedgerCore,
+  resetCashLedgerCore,
+  cashTransactionsAfterReconciliationCore,
   ysWalletCycleStateCore
 } from '../src/app/finance-core.js';
 
@@ -450,6 +452,41 @@ test('YS Nakit yeni dönem sıfırlaması eski hareketleri dışarıda bırakır
   assert.equal(reset.cashBalanceReconciledAt, null);
   assert.equal(reset.cashBalanceReconciledValue, null);
   assert.equal(original.openingBalance, 90);
+});
+
+test('Normal Nakit geçmişi sıfırlanınca eski kayıtlar korunur ancak yeni bakiyeye katılmaz', () => {
+  const original = {
+    id: 1, name: 'Nakit', type: 'cash', openingBalance: 800, balance: 800,
+    cashBalanceReconciledAt: '2026-12-24T10:53:16.879Z',
+    cashBalanceReconciledValue: 308.35
+  };
+  const resetAt = '2026-12-29T03:00:00.000Z';
+  const reset = resetCashLedgerCore(original, resetAt);
+  assert.equal(reset.cashBalanceReconciledAt, resetAt);
+  assert.equal(reset.cashBalanceReconciledValue, 0);
+  assert.equal(reset.openingBalance, 800);
+  assert.equal(original.cashBalanceReconciledAt, '2026-12-24T10:53:16.879Z');
+  assert.equal(reset.cashLedgerResetVersion, 1);
+  assert.equal(resetCashLedgerCore({ name: 'YS Nakit', type: 'cash' }, resetAt), null);
+  assert.equal(resetCashLedgerCore({ name: 'Banka', type: 'bank' }, resetAt), null);
+
+  const history = [
+    { id: 'old-income', type: 'income', account: 'Nakit', amount: 1000, date: '2026-12-28', createdAt: '2026-12-28T12:00:00.000Z' },
+    { id: 'old-expense', type: 'expense', account: 'Nakit', amount: -200, date: '2026-12-28', createdAt: '2026-12-28T13:00:00.000Z' },
+    { id: 'new-income', type: 'income', account: 'Nakit', amount: 75, date: '2026-12-29', createdAt: '2026-12-29T03:01:00.000Z' }
+  ];
+  const retained = cashTransactionsAfterReconciliationCore(reset, history);
+  assert.deepEqual(retained.map(tx => tx.id), ['new-income']);
+  assert.equal(history.length, 3);
+});
+
+test('Nakit reseti diğer hesap ve kurye hesaplarının geçmiş başlangıçlarını değiştirmez', () => {
+  const reset = resetCashLedgerCore({ name: 'Nakit', type: 'cash', openingBalance: 0 }, '2026-12-29T03:00:00.000Z');
+  const bank = { name: 'Banka', type: 'bank', openingBalance: 500 };
+  const ysCash = { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-28T04:56:35.732Z' };
+  assert.equal(reset.cashBalanceReconciledValue, 0);
+  assert.equal(bank.openingBalance, 500);
+  assert.equal(ysCash.ysCashLedgerStartAt, '2026-12-28T04:56:35.732Z');
 });
 
 test('YS Nakit reseti sonrası yalnız yeni fiziksel tahsilat YS Nakit’i artırır; Ana Nakit korunur', () => {
