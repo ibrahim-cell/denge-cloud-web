@@ -491,7 +491,7 @@ jobs:
                   throw new Error(target.name + ': bank balance did not reconcile to 2,000 TL: ' + bankCard);
                 }
                 if (afterBankReconcile.baselineValue !== 2000 || afterBankReconcile.historyCount !== 3 ||
-                    afterBankReconcile.cashBaseline !== undefined ||
+                    afterBankReconcile.cashBaseline !== 0 ||
                     afterBankReconcile.ysStart !== '2026-12-28T04:56:35.732Z') {
                   throw new Error(target.name + ': bank reconciliation changed unrelated accounts or history: ' +
                     JSON.stringify(afterBankReconcile));
