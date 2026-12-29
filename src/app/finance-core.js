@@ -13,6 +13,32 @@
  * Ana Nakit a second time. The earliest legacy cutoff is preserved so the
  * historical Ana Nakit calculation remains unchanged.
  */
+/**
+ * Set a new current balance baseline for a bank account without deleting or
+ * rewriting its underlying transaction ledger.
+ */
+export function reconcileBankBalanceCore(account, value, reconciledAt) {
+  const timestamp = Date.parse(String(reconciledAt || ''));
+  const amount = Number(value);
+  if (!account || String(account.type || '') !== 'bank' ||
+      !Number.isFinite(timestamp) || !Number.isFinite(amount) || amount < 0) return null;
+  const reconciledIso = new Date(timestamp).toISOString();
+  const history = Array.isArray(account.balanceReconciliationHistory)
+    ? account.balanceReconciliationHistory.slice()
+    : [];
+  const previous = cashReconciliationBaselineCore(account);
+  if (previous.active &&
+      !history.some((entry) => Date.parse(String(entry && entry.at || '')) === previous.at)) {
+    history.push({ at: new Date(previous.at).toISOString(), value: previous.value });
+  }
+  return {
+    ...account,
+    balanceReconciliationHistory: history,
+    balanceReconciledAt: reconciledIso,
+    balanceReconciledValue: roundMoney(amount)
+  };
+}
+
 export function resetYsCashLedgerCore(account, resetAt) {
   const timestamp = Date.parse(String(resetAt || ''));
   if (!account || !Number.isFinite(timestamp)) return null;
@@ -117,17 +143,23 @@ export function ysCompanyCreditAllocationCore(ysBalanceBefore, cashBalanceBefore
 export function cashReconciliationBaselineCore(account, asOfDate = null) {
   if (!account) return { active: false, at: null, value: null };
   const candidates = [];
-  (Array.isArray(account.cashBalanceReconciliationHistory) ? account.cashBalanceReconciliationHistory : [])
-    .forEach((entry) => {
+  const addHistory = (history) => {
+    (Array.isArray(history) ? history : []).forEach((entry) => {
       const at = Date.parse(String(entry && (entry.at || entry.date) || ''));
       const value = Number(entry && entry.value);
       if (Number.isFinite(at) && Number.isFinite(value) && value >= 0) candidates.push({ at, value: roundMoney(value) });
     });
-  const currentAt = Date.parse(String(account.cashBalanceReconciledAt || ''));
-  const currentValue = Number(account.cashBalanceReconciledValue);
-  if (Number.isFinite(currentAt) && Number.isFinite(currentValue) && currentValue >= 0) {
-    candidates.push({ at: currentAt, value: roundMoney(currentValue) });
-  }
+  };
+  addHistory(account.cashBalanceReconciliationHistory);
+  addHistory(account.balanceReconciliationHistory);
+  [
+    [account.cashBalanceReconciledAt, account.cashBalanceReconciledValue],
+    [account.balanceReconciledAt, account.balanceReconciledValue]
+  ].forEach(([rawAt, rawValue]) => {
+    const at = Date.parse(String(rawAt || ''));
+    const value = Number(rawValue);
+    if (Number.isFinite(at) && Number.isFinite(value) && value >= 0) candidates.push({ at, value: roundMoney(value) });
+  });
   const cutoffDate = String(asOfDate || '').slice(0, 10);
   const eligible = candidates
     .filter((entry) => !cutoffDate || new Date(entry.at).toISOString().slice(0, 10) <= cutoffDate)
@@ -655,6 +687,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
   const out = {};
   const list = Array.isArray(accounts) ? accounts : [];
   const txs = Array.isArray(transactions) ? transactions : [];
+  const accountBaselines = new Map();
   const ysCashAccount = list.find((account) => String(account && account.name || '').trim().toLocaleLowerCase('tr-TR') === 'ys nakit');
   const ysCashLedgerStartAt = ysCashAccount && ysCashAccount.ysCashLedgerStartAt;
   const ysCashLegacyTipStartAt = ysCashAccount && (ysCashAccount.ysCashLegacyTipStartAt || ysCashLedgerStartAt);
@@ -683,6 +716,11 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     ) {
       opening = limit;
     }
+    const baseline = cashReconciliationBaselineCore(a, cutoff);
+    if (baseline.active) {
+      opening = baseline.value;
+      accountBaselines.set(name, a);
+    }
     out[name] = opening;
   });
 
@@ -693,13 +731,17 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
       t.type || ((t.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       applyTransferToBalancesCore(out, t, (transaction, accountName) =>
-        !!(ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
-          ((ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) ||
-           (ysCashCycleStartAt && !isAfterLedgerStartCore(transaction, ysCashCycleStartAt))))
+        !!((accountBaselines.has(String(accountName)) &&
+            !isAfterCashReconciliationCore(accountBaselines.get(String(accountName)), transaction, cutoff)) ||
+           (ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
+            ((ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) ||
+             (ysCashCycleStartAt && !isAfterLedgerStartCore(transaction, ysCashCycleStartAt)))))
       );
       return;
     }
     const account = String(t.account || '');
+    if (accountBaselines.has(account) &&
+        !isAfterCashReconciliationCore(accountBaselines.get(account), t, cutoff)) return;
     if (type === 'ys_wallet') {
       const walletAccount = list.find(
         (a) => String(a.name || '') === account && isYsCourierAccount(a)
