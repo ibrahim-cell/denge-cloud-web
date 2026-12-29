@@ -46,8 +46,17 @@ export function resetCashLedgerCore(account, resetAt) {
   const name = String(account.name || '').trim().toLocaleLowerCase('tr-TR');
   if (!['nakit', 'ana nakit'].includes(name) || String(account.type || 'cash') !== 'cash') return null;
   const resetIso = new Date(timestamp).toISOString();
+  const baselineHistory = Array.isArray(account.cashBalanceReconciliationHistory)
+    ? account.cashBalanceReconciliationHistory.slice()
+    : [];
+  const previousBaseline = cashReconciliationBaselineCore(account);
+  if (previousBaseline.active &&
+      !baselineHistory.some((entry) => Date.parse(String(entry && entry.at || '')) === previousBaseline.at)) {
+    baselineHistory.push({ at: new Date(previousBaseline.at).toISOString(), value: previousBaseline.value });
+  }
   return {
     ...account,
+    cashBalanceReconciliationHistory: baselineHistory,
     cashBalanceReconciledAt: resetIso,
     cashBalanceReconciledValue: 0,
     cashLedgerResetAt: resetIso,
@@ -105,15 +114,27 @@ export function ysCompanyCreditAllocationCore(ysBalanceBefore, cashBalanceBefore
  * transaction. Only movements strictly after the reconciliation timestamp
  * are applied on top of the reconciled physical amount.
  */
-export function cashReconciliationBaselineCore(account) {
-  const at = Date.parse(String(account && account.cashBalanceReconciledAt || ''));
-  const value = Number(account && account.cashBalanceReconciledValue);
-  if (!Number.isFinite(at) || !Number.isFinite(value) || value < 0) {
-    return { active: false, at: null, value: null };
+export function cashReconciliationBaselineCore(account, asOfDate = null) {
+  if (!account) return { active: false, at: null, value: null };
+  const candidates = [];
+  (Array.isArray(account.cashBalanceReconciliationHistory) ? account.cashBalanceReconciliationHistory : [])
+    .forEach((entry) => {
+      const at = Date.parse(String(entry && (entry.at || entry.date) || ''));
+      const value = Number(entry && entry.value);
+      if (Number.isFinite(at) && Number.isFinite(value) && value >= 0) candidates.push({ at, value: roundMoney(value) });
+    });
+  const currentAt = Date.parse(String(account.cashBalanceReconciledAt || ''));
+  const currentValue = Number(account.cashBalanceReconciledValue);
+  if (Number.isFinite(currentAt) && Number.isFinite(currentValue) && currentValue >= 0) {
+    candidates.push({ at: currentAt, value: roundMoney(currentValue) });
   }
-  return { active: true, at, value: roundMoney(value) };
+  const cutoffDate = String(asOfDate || '').slice(0, 10);
+  const eligible = candidates
+    .filter((entry) => !cutoffDate || new Date(entry.at).toISOString().slice(0, 10) <= cutoffDate)
+    .sort((left, right) => left.at - right.at);
+  if (!eligible.length) return { active: false, at: null, value: null };
+  return { active: true, at: eligible[eligible.length - 1].at, value: eligible[eligible.length - 1].value };
 }
-
 /** Resolve a ledger event timestamp without mutating its source record. */
 export function cashTransactionTimestampCore(transaction) {
   if (!transaction) return null;
@@ -129,20 +150,22 @@ export function cashTransactionTimestampCore(transaction) {
 }
 
 /** True only for movements after the last physical-cash reconciliation. */
-export function isAfterCashReconciliationCore(account, transaction) {
-  const baseline = cashReconciliationBaselineCore(account);
+export function isAfterCashReconciliationCore(account, transaction, asOfDate = null) {
+  const baseline = cashReconciliationBaselineCore(account, asOfDate);
   if (!baseline.active) return true;
   const eventAt = cashTransactionTimestampCore(transaction);
   return eventAt !== null && eventAt > baseline.at;
 }
-
 /** Return only ledger events after the current cash baseline. */
-export function cashTransactionsAfterReconciliationCore(account, transactions) {
+export function cashTransactionsAfterReconciliationCore(account, transactions, asOfDate = null) {
   const list = Array.isArray(transactions) ? transactions : [];
-  if (!cashReconciliationBaselineCore(account).active) return list.slice();
-  return list.filter((transaction) => isAfterCashReconciliationCore(account, transaction));
+  const baseline = cashReconciliationBaselineCore(account, asOfDate);
+  if (!baseline.active) return list.slice();
+  return list.filter((transaction) => {
+    const eventAt = cashTransactionTimestampCore(transaction);
+    return eventAt !== null && eventAt > baseline.at;
+  });
 }
-
 /** Parse money-like input to kuruş-safe number (TR format tolerant). */
 
 /**
