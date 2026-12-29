@@ -820,9 +820,9 @@ function accountOpeningBalanceOf(account){
 }
 function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,date);}
 function accountBalanceAtDate(account,date){
- const cashBaseline=cashReconciliationBaselineCore(account);
- const useCashBaseline=cashBaseline.active&&String(date||'')>=String(account.cashBalanceReconciledAt||'').slice(0,10);
- let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions):data.transactions;
+ const cashBaseline=cashReconciliationBaselineCore(account,date);
+ const useCashBaseline=cashBaseline.active;
+ let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions,date):data.transactions;
  const isYsCash=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit';
  const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account),ysCash=ysNakitAccount();
  const ysWalletAccount=(data.accounts||[]).find(isYsCourierAccount)||null;
