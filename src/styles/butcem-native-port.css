@@ -465,3 +465,11 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
 .rc-actions .rc-action.pay:hover {
   filter: brightness(1.08);
 }
+
+/* Keep the floating quick-add action fully above the fixed mobile tab bar. */
+@media (max-width: 860px) {
+  .quick-add-fab {
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+    z-index: 60 !important;
+  }
+}
