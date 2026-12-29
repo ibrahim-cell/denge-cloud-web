@@ -33,6 +33,28 @@ export function resetYsCashLedgerCore(account, resetAt) {
   };
 }
 
+
+/**
+ * Start a fresh personal physical-cash ledger at zero.
+ * Historical transactions remain intact and continue to appear in history;
+ * the new reconciliation baseline excludes them from the current balance.
+ * Courier-managed YS Nakit must use its dedicated reset flow.
+ */
+export function resetCashLedgerCore(account, resetAt) {
+  const timestamp = Date.parse(String(resetAt || ''));
+  if (!account || !Number.isFinite(timestamp)) return null;
+  const name = String(account.name || '').trim().toLocaleLowerCase('tr-TR');
+  if (!['nakit', 'ana nakit'].includes(name) || String(account.type || 'cash') !== 'cash') return null;
+  const resetIso = new Date(timestamp).toISOString();
+  return {
+    ...account,
+    cashBalanceReconciledAt: resetIso,
+    cashBalanceReconciledValue: 0,
+    cashLedgerResetAt: resetIso,
+    cashLedgerResetVersion: Math.max(1, (Number(account.cashLedgerResetVersion) || 0) + 1)
+  };
+}
+
 export function isAfterLedgerStartCore(transaction, startAt) {
   const cutoff = Date.parse(String(startAt || ''));
   if (!Number.isFinite(cutoff)) return true;
