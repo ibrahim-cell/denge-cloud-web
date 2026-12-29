@@ -780,7 +780,7 @@ function computedAccountBalances(){
    if(walletAccount&&out[account]!==undefined)out[account]+=Number(t.amount||0);
    if(walletAccount&&t.ysWalletAction==='customer_collection'){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
-    const fresh=(!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt))&&afterYsCashCycle(t);
+    const fresh=!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt);
     if(t.ysPhysicalCashToCash===true&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
     const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
     const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
