@@ -469,6 +469,33 @@ jobs:
                   throw new Error(target.name + ': normal cash reset did not preserve scope/history: ' +
                     JSON.stringify({ resetCashCard, retainedAccounts }));
                 }
+
+                // Bank account reconciliation is independent from cash and YS accounts.
+                await goTo('accounts');
+                await page.locator('[data-account-menu="Banka"]').click();
+                await page.locator('#accountActionReconcileBank').click();
+                await page.getByRole('button', { name: 'Banka bakiyesini 2.000 TL yap', exact: true }).last().click();
+                const bankCard = await page.locator('[data-account-card="Banka"]').innerText();
+                const afterBankReconcile = await page.evaluate(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  const bank = state.accounts.find(account => account.name === 'Banka');
+                  return {
+                    historyCount: state.transactions.length,
+                    baselineValue: bank.balanceReconciledValue,
+                    baselineAt: bank.balanceReconciledAt,
+                    cashBaseline: state.accounts.find(account => account.name === 'Nakit').cashBalanceReconciledValue,
+                    ysStart: state.accounts.find(account => account.name === 'YS Nakit').ysCashLedgerStartAt
+                  };
+                });
+                if (!/2\.000,00/.test(bankCard) && !/₺2\.000/.test(bankCard)) {
+                  throw new Error(target.name + ': bank balance did not reconcile to 2,000 TL: ' + bankCard);
+                }
+                if (afterBankReconcile.baselineValue !== 2000 || afterBankReconcile.historyCount !== 3 ||
+                    afterBankReconcile.cashBaseline !== 0 ||
+                    afterBankReconcile.ysStart !== '2026-12-28T04:56:35.732Z') {
+                  throw new Error(target.name + ': bank reconciliation changed unrelated accounts or history: ' +
+                    JSON.stringify(afterBankReconcile));
+                }
                 await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));

@@ -18,6 +18,7 @@ import {
   resetCashLedgerCore,
   cashTransactionsAfterReconciliationCore,
   cashReconciliationBaselineCore,
+  reconcileBankBalanceCore,
   ysWalletCycleStateCore
 } from '../src/app/finance-core.js';
 
@@ -488,6 +489,34 @@ test('Normal Nakit geçmişi sıfırlanınca eski kayıtlar korunur ancak yeni b
   const retained = cashTransactionsAfterReconciliationCore(reset, history);
   assert.deepEqual(retained.map(tx => tx.id), ['new-income']);
   assert.equal(history.length, 3);
+});
+
+test('Banka 2.000 TL olarak mutabıklaştırılınca eski işlemler ve geçmiş tarihli bakiye korunur', () => {
+  const bank = { name: 'Banka', type: 'bank', openingBalance: 0 };
+  const transactions = [
+    { id: 'old-income', type: 'income', account: 'Banka', amount: 1000,
+      date: '2026-12-28', createdAt: '2026-12-28T10:00:00.000Z' },
+    { id: 'old-expense', type: 'expense', account: 'Banka', amount: -524.23,
+      date: '2026-12-28', createdAt: '2026-12-28T11:00:00.000Z' },
+    { id: 'new-expense', type: 'expense', account: 'Banka', amount: -100,
+      date: '2026-12-29', createdAt: '2026-12-29T03:01:00.000Z' }
+  ];
+  const before = computedBalancesCore([bank], transactions, { today: '2026-12-28', accountTypeOf });
+  assert.equal(before.Banka, 475.77);
+
+  const reconciledAt = '2026-12-29T03:00:00.000Z';
+  const reconciled = reconcileBankBalanceCore(bank, 2000, reconciledAt);
+  assert.equal(reconciled.balanceReconciledValue, 2000);
+  assert.equal(reconciled.balanceReconciledAt, reconciledAt);
+  assert.equal(bank.balanceReconciledAt, undefined);
+
+  const after = computedBalancesCore([reconciled], transactions, { today: '2026-12-29', accountTypeOf });
+  assert.equal(after.Banka, 1900);
+  const historical = computedBalancesCore([reconciled], transactions, { today: '2026-12-28', accountTypeOf });
+  assert.equal(historical.Banka, 475.77);
+  assert.equal(transactions.length, 3);
+  assert.equal(reconcileBankBalanceCore({ name: 'Kredi Kartı', type: 'credit' }, 2000, reconciledAt), null);
+  assert.equal(reconcileBankBalanceCore({ name: 'Banka', type: 'bank' }, -1, reconciledAt), null);
 });
 
 test('Nakit reseti diğer hesap ve kurye hesaplarının geçmiş başlangıçlarını değiştirmez', () => {
