@@ -417,7 +417,7 @@ function selectableAccounts(){return (data.accounts||[]).filter(account=>isRealA
 function isAccountShownInNetBalance(account){return !!account&&account.showInNetBalance!==false;}
 function setAccountNetBalanceVisibility(accountName,visible){const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));if(!account)return false;account.showInNetBalance=!!visible;save();return true;}
 function accountTypeDescription(type){return ({cash:'Elde bulunan fiziksel nakdi takip eder. Nakit gelirleri artırır; harcamalar ve bankaya yatırılan tutarlar bakiyeyi azaltır.',bank:'Banka hesabındaki gerçek bakiyeyi takip eder. Para yatırma ve çekme işlemlerini transfer olarak kaydet.',credit:'Kart limitini, yapılan harcamaları ve kalan borcu takip eder. Kart borcu ödemesini ikinci kez gider yazma.',saving:'Birikim ve vadeli hesaplarında ayırdığın parayı takip eder. Kendi hesapların arasındaki hareketleri transfer olarak kaydet.',investment:'Yatırım hesabındaki nakit ve varlık hareketlerini takip eder. Alım-satım ve değer değişimlerini birbirinden ayrı tut.',crypto:'Kripto varlıklarını ve bu hesapta izlediğin bakiyeyi takip et. Alım-satım hareketlerini uygun işlem türüyle kaydet.',prepaid:'Önceden yüklenen kart bakiyesini takip eder. Yükleme transferdir; karttan yapılan gerçek alışveriş giderdir.'})[type]||'Bu hesabın bakiyesini ve hareketlerini takip et.';}
-function accountGuidance(account){const name=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR');if(name==='ys nakit')return 'YS Cüzdanı artı bakiyedeyken bu hesap 0 TL kalır. YS Cüzdanı müşteri tahsilatı sonrasında eksiye geçtiğinde alınan fiziksel nakit burada artı görünür. Eski dönem hareketleri YS Nakit geçmişini sıfırladığında yeni bakiyeye taşınmaz.';if(isYsCourierAccount(account))return 'YS Cüzdanı artı bakiyedeyken müşteri nakit tahsilatı yoktur ve YS Nakit sıfır kalır. Cüzdan, gerçek müşteri tahsilatı sonrasında eksiye geçtiğinde alınan fiziksel tutar YS Nakit’e artı yazılır. Firma tarafından haftalık yansıtılan tutarlar Mahsuplaşma olarak kaydedilir. Pozitif bahşiş yalnızca Bahşiş Kutusu üzerinden Ana Nakit’e aktarılır.';return accountTypeDescription(accountTypeOf(account));}
+function accountGuidance(account){const name=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR');if(name==='ys nakit')return 'Müşteri tahsilatında alınan fiziksel nakit, işlem kaydedildiğinde bu hesaba geçer. YS Cüzdanından düşülen tutar ayrı izlenir. Eski dönem hareketleri YS Nakit geçmişini sıfırladığında yeni bakiyeye taşınmaz.';if(isYsCourierAccount(account))return 'Müşteriden alınan fiziksel nakit her tahsilat kaydında YS Nakit’e geçer. YS Cüzdanı uygulamada düşülen tutar kadar azalır. Firma tarafından haftalık yansıtılan tutarlar Mahsuplaşma olarak kaydedilir. Pozitif bahşiş yalnızca Bahşiş Kutusu üzerinden Ana Nakit’e aktarılır.';return accountTypeDescription(accountTypeOf(account));}
 
 function accountBalanceSummary(){
  const balances=computedAccountBalances();let assets=0,liabilities=0,creditCardDebt=0;
@@ -781,8 +781,7 @@ function computedAccountBalances(){
    if(walletAccount&&t.ysWalletAction==='customer_collection'){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
     const fresh=(!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt))&&afterYsCashCycle(t);
-    const walletAfter=Number(t.ysBalanceAfter),walletAllowsCash=!Number.isFinite(walletAfter)||walletAfter< -0.009;
-    if(t.ysPhysicalCashToCash===true&&walletAllowsCash&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
+    if(t.ysPhysicalCashToCash===true&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
     const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
     const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
     if(isLegacyTip){
@@ -810,8 +809,6 @@ function computedAccountBalances(){
    out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
   });
  });
- if(ysCashAccount&&ysWalletAccount&&Number(out[String(ysWalletAccount.name||'')]||0)>=-0.009)
-  out[String(ysCashAccount.name||'')]=0;
  Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
  return out;
 }
@@ -1466,9 +1463,9 @@ function showYsReconciliationModal(accountName){
  const calculate=()=>{
   const physical=parseMoneyInput(physicalInput.value),platform=parseMoneyInput(platformInput.value),inputValid=Number.isFinite(physical)&&Number.isFinite(platform)&&physical>0&&platform>0&&!!dateInput.value;
   const difference=inputValid?roundMoney(physical-platform):0,tip=inputValid&&difference>0.009?difference:0,balanceAfter=inputValid?roundMoney(balanceBefore-platform):balanceBefore;
-  const walletAllowsCash=inputValid&&balanceAfter< -0.009;
-  const notice=inputValid&&!walletAllowsCash?'<div class="ys-reconcile-footnote ys-reconcile-wallet-positive">YS Cüzdanı işlemden sonra artıda veya sıfırda kalıyor. Bu durumda müşteri nakit tahsilatı alınmış sayılmaz; YS Nakit 0 TL kalır.</div>':'';
-  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS bakiyesi (önce)</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülen gerçek tahsilât</span><b class="negative">−'+money(inputValid?platform:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b class="'+(difference< -0.009?'negative':'positive')+'">'+(difference>0.009?'+':difference< -0.009?'−':'')+money(Math.abs(difference))+'</b></div><div class="ys-reconcile-preview-result '+(balanceAfter<0?'negative':'positive')+'"><small>İŞLEM SONRASI YS CÜZDANI</small><strong>'+money(balanceAfter)+'</strong><span>'+(walletAllowsCash?'Cüzdan eksiye geçti. Gerçek fiziksel tahsilat YS Nakit’e eklenir.':'Cüzdan eksiye geçmedi; YS Nakit değişmez.')+'</span></div><div class="ys-reconcile-preview-line"><b>YS Nakit’e eklenecek fiziksel nakit</b><b class="'+(walletAllowsCash?'positive':'')+'">'+money(walletAllowsCash?physical:0)+'</b></div>'+notice;
+  const walletAllowsCash=inputValid;
+  const notice=inputValid?'<div class="ys-reconcile-footnote">Alınan fiziksel nakit, YS Cüzdanı artıda veya ekside kalsa da YS Nakit hesabına kaydedilir. YS Cüzdanı yalnızca uygulamada düşülen tutar kadar azalır.</div>':'';
+  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS bakiyesi (önce)</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülen gerçek tahsilât</span><b class="negative">−'+money(inputValid?platform:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b class="'+(difference< -0.009?'negative':'positive')+'">'+(difference>0.009?'+':difference< -0.009?'−':'')+money(Math.abs(difference))+'</b></div><div class="ys-reconcile-preview-result '+(balanceAfter<0?'negative':'positive')+'"><small>İŞLEM SONRASI YS CÜZDANI</small><strong>'+money(balanceAfter)+'</strong><span>'+'Fiziksel tahsilat YS Nakit’e aktarılır.'+'</span></div><div class="ys-reconcile-preview-line"><b>YS Nakit’e eklenecek fiziksel nakit</b><b class="'+(walletAllowsCash?'positive':'')+'">'+money(inputValid?physical:0)+'</b></div>'+notice;
   saveButton.disabled=!inputValid;return{valid:inputValid,inputValid,physical,platform,difference,tip,balanceAfter,walletAllowsCash};
  };
  [physicalInput,platformInput,dateInput].forEach(input=>{input.addEventListener('input',calculate);input.addEventListener('change',calculate)});

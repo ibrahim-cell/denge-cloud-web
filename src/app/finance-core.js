@@ -556,7 +556,6 @@ export function accountBalanceAtDateCore(
       ysCashLedgerStartAt,
       date
     );
-    if (walletState.balance >= -0.009) return 0;
     if (walletState.cycleStartAt) effectiveYsCashLedgerStartAt = walletState.cycleStartAt;
   }
 
@@ -616,9 +615,7 @@ export function accountBalanceAtDateCore(
         const cashImpact = Math.max(0, Number(
           transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
         ) || 0);
-        const walletAfter = Number(transaction.ysBalanceAfter);
-        const walletAllowsCash = !Number.isFinite(walletAfter) || walletAfter < -0.009;
-        if (walletAllowsCash && (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt))) balance += cashImpact;
+        if (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) balance += cashImpact;
       }
       const personalCashName = name.trim().toLocaleLowerCase('tr-TR');
       const tipAccountName = String(transaction.ysTipAccountName || 'Nakit');
