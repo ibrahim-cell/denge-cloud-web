@@ -420,6 +420,55 @@ jobs:
                   throw new Error(target.name + ': positive wallet did not settle YS cash: ' + settledYsCash + ' | ' + positiveWallet);
                 }
 
+
+                // Normal Nakit reset: retain all ledger rows, set current cash to zero,
+                // and leave the bank and courier accounts unchanged.
+                const normalCashResetScenario = await page.evaluate(() => {
+                  const bridge = window.__dengeCloudBridge;
+                  const state = JSON.parse(JSON.stringify(bridge.getData()));
+                  state.accounts = [
+                    { id: 1, name: 'Nakit', type: 'cash', openingBalance: 800, balance: 800, showInNetBalance: true },
+                    { id: 2, name: 'Banka', type: 'bank', openingBalance: 500, balance: 500, showInNetBalance: true },
+                    { id: 4, name: 'YS Nakit', type: 'cash', openingBalance: 0, balance: 0, systemManaged: true,
+                      ysCashLedgerStartAt: '2026-12-28T04:56:35.732Z', ysCashLedgerResetVersion: 1, showInNetBalance: true },
+                    { id: 5, name: 'YS Cüzdan', type: 'cash', openingBalance: 205.44, balance: 205.44, showInNetBalance: true }
+                  ];
+                  state.transactions = [
+                    { id: 'normal-cash-old-income', type: 'income', account: 'Nakit', amount: 1000, name: 'Eski gelir',
+                      date: '2026-12-28', createdAt: '2026-12-28T12:00:00.000Z' },
+                    { id: 'normal-cash-old-expense', type: 'expense', account: 'Nakit', amount: -200, name: 'Eski gider',
+                      date: '2026-12-28', createdAt: '2026-12-28T13:00:00.000Z' },
+                    { id: 'normal-cash-new-income', type: 'income', account: 'Nakit', amount: 75, name: 'Yeni gelir',
+                      date: '2026-12-29', createdAt: new Date().toISOString() }
+                  ];
+                  bridge.setData(state);
+                  return true;
+                });
+                if (!normalCashResetScenario) throw new Error(target.name + ': normal cash reset fixture failed');
+                await goTo('accounts');
+                await page.locator('[data-account-menu="Nakit"]').click();
+                await page.locator('#accountActionResetCashHistory').click();
+                await page.getByRole('button', { name: 'Nakit geçmişini sıfırla', exact: true }).last().click();
+                await page.locator('[data-account-card="Nakit"]').waitFor({ state: 'visible' });
+                const resetCashCard = await page.locator('[data-account-card="Nakit"]').innerText();
+                const retainedAccounts = await page.evaluate(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  return {
+                    historyCount: state.transactions.length,
+                    historyNames: state.transactions.map(tx => tx.name),
+                    bankBaseline: state.accounts.find(a => a.name === 'Banka').cashBalanceReconciledAt || null,
+                    ysStart: state.accounts.find(a => a.name === 'YS Nakit').ysCashLedgerStartAt,
+                    walletBalance: state.accounts.find(a => a.name === 'YS Cüzdan').openingBalance
+                  };
+                });
+                if (!/₺0(?:,00)?/.test(resetCashCard) || retainedAccounts.historyCount !== 3 ||
+                    !retainedAccounts.historyNames.includes('Eski gelir') ||
+                    retainedAccounts.bankBaseline !== null ||
+                    retainedAccounts.ysStart !== '2026-12-28T04:56:35.732Z' ||
+                    retainedAccounts.walletBalance !== 205.44) {
+                  throw new Error(target.name + ': normal cash reset did not preserve scope/history: ' +
+                    JSON.stringify({ resetCashCard, retainedAccounts }));
+                }
                 await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));

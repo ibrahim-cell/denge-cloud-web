@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore, ysWalletCycleStateCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore, resetCashLedgerCore, ysWalletCycleStateCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
@@ -820,9 +820,9 @@ function accountOpeningBalanceOf(account){
 }
 function creditLimitAtDate(account,date){return creditLimitAtDateCore(account,date);}
 function accountBalanceAtDate(account,date){
- const cashBaseline=cashReconciliationBaselineCore(account);
- const useCashBaseline=cashBaseline.active&&String(date||'')>=String(account.cashBalanceReconciledAt||'').slice(0,10);
- let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions):data.transactions;
+ const cashBaseline=cashReconciliationBaselineCore(account,date);
+ const useCashBaseline=cashBaseline.active;
+ let transactions=useCashBaseline?cashTransactionsAfterReconciliationCore(account,data.transactions,date):data.transactions;
  const isYsCash=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit';
  const openingBalance=useCashBaseline?cashBaseline.value:accountOpeningBalanceOf(account),ysCash=ysNakitAccount();
  const ysWalletAccount=(data.accounts||[]).find(isYsCourierAccount)||null;
@@ -1603,14 +1603,35 @@ function showAccountDetailModal(accountName){
 }
 function showAccountActionsModal(accountName){
  const account=(data.accounts||[]).find(a=>String(a.name)===String(accountName));
- const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account),isCredit=!!account&&accountTypeOf(account)==='credit',isClosed=isAccountClosed(account),isYsCash=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit';
+ const normalizedName=String(account&&account.name||'').trim().toLocaleLowerCase('tr-TR');
+ const canResetCashHistory=!!account&&accountTypeOf(account)==='cash'&&['nakit','ana nakit'].includes(normalizedName)&&!isYsCourierAccount(account);
+ const canToggleNetBalance=!!account,isShown=isAccountShownInNetBalance(account),isCredit=!!account&&accountTypeOf(account)==='credit',isClosed=isAccountClosed(account),isYsCash=normalizedName==='ys nakit';
  const canResetBalance=!!account&&accountTypeOf(account)!=='credit';
- const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(isCredit?'<button type="button" id="accountActionCardStatus">'+sicon(isClosed?'unlock':'lock')+' '+(isClosed?'Kartı yeniden kullanıma aç':'Kartı kullanıma kapat')+'</button>':'')+(canResetBalance?'<button type="button" id="accountActionResetBalance">'+sicon('rotate-ccw')+' Bakiye sıfırla</button>':'')+(isYsCash?'<button type="button" id="accountActionResetYsCash">'+sicon('history')+' YS Nakit geçmişini sıfırla</button>':'')+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
+ const html='<div class="settings-modal account-modal-overlay" id="accountActionsModal"><section class="settings-modal-card account-actions-card" role="dialog" aria-modal="true"><h3>'+esc(accountName)+'</h3><button type="button" id="accountActionDetail">'+sicon('info')+' Hesap detayları</button><button type="button" id="accountActionEdit">'+sicon('edit')+' Düzenle</button>'+(isCredit?'<button type="button" id="accountActionCardStatus">'+sicon(isClosed?'unlock':'lock')+' '+(isClosed?'Kartı yeniden kullanıma aç':'Kartı kullanıma kapat')+'</button>':'')+(canResetCashHistory?'<button type="button" id="accountActionResetCashHistory">'+sicon('history')+' Nakit geçmişini sıfırla</button>':'')+(canResetBalance?'<button type="button" id="accountActionResetBalance">'+sicon('rotate-ccw')+' Bakiye sıfırla</button>':'')+(isYsCash?'<button type="button" id="accountActionResetYsCash">'+sicon('history')+' YS Nakit geçmişini sıfırla</button>':'')+(canToggleNetBalance?'<button type="button" id="accountActionNetBalance">'+sicon(isShown?'eyeOff':'eye')+' '+(isShown?'Net Bakiye’den kaldır':'Net Bakiye’de göster')+'</button>':'')+'<button type="button" id="accountActionUp">'+sicon('arrow-up')+' Bir sıra yukarı</button><button type="button" id="accountActionDown">'+sicon('arrow-down')+' Bir sıra aşağı</button><button type="button" class="danger" id="accountActionDelete">'+sicon('trash')+' Sil</button><button type="button" class="account-action-cancel" id="accountActionCancel">Kapat</button></section></div>';
  const modal=mountAccessibleModal(html);
  modal.querySelector('#accountActionCancel').onclick=()=>modal.remove();
  modal.querySelector('#accountActionDetail').onclick=()=>{modal.remove();showAccountDetailModal(accountName)};
  modal.querySelector('#accountActionEdit').onclick=()=>{modal.remove();showAccountEditModal(accountName)};
  const cardStatusAction=modal.querySelector('#accountActionCardStatus');if(cardStatusAction)cardStatusAction.onclick=()=>{modal.remove();setCreditCardClosed(accountName,!isClosed)};
+ const resetCashHistoryAction=modal.querySelector('#accountActionResetCashHistory');
+ if(resetCashHistoryAction)resetCashHistoryAction.onclick=()=>{
+  const currentAccount=(data.accounts||[]).find(item=>String(item.name)===String(accountName));
+  if(!currentAccount){modal.remove();showAlertCard('Nakit hesabı bulunamadı.','Sıfırlama yapılamadı','error');return}
+  const current=Number(computedAccountBalances()[accountName]||0);
+  modal.remove();
+  showActionConfirm('Nakit geçmişini sıfırla',
+   'Nakit hesabının bakiyesi 0 TL’den yeniden başlayacak. Eski gelir, gider, transfer ve bahşiş hareketleri işlem geçmişinde korunacak ancak yeni Nakit bakiyesine katılmayacak. Sıfırlamadan sonra yapılan yeni Nakit işlemleri normal şekilde hesaba yansıyacak. Banka, YS Nakit, YS Cüzdan ve diğer hesaplar değişmeyecek. Mevcut Nakit bakiyesi: '+money(current)+'.',
+   'Nakit geçmişini sıfırla',
+   ()=>{
+    const latest=(data.accounts||[]).find(item=>String(item.name)===String(accountName));
+    if(!latest){showAlertCard('Nakit hesabı bulunamadı.','Sıfırlama yapılamadı','error');return}
+    const reset=resetCashLedgerCore(latest,new Date().toISOString());
+    if(!reset){showAlertCard('Bu hesap normal Nakit hesabı değil veya sıfırlama zamanı geçersiz.','Sıfırlama yapılamadı','error');return}
+    Object.assign(latest,reset);
+    save();render(true);
+    toast('Nakit geçmişi sıfırlandı. Yeni bakiye 0 TL’den başlayacak.');
+   },'history');
+ };
  const resetBalanceAction=modal.querySelector('#accountActionResetBalance');
  if(resetBalanceAction)resetBalanceAction.onclick=()=>{
   const current=Number(accountBalanceSummary().balances[accountName]||0);
