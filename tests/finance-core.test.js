@@ -17,6 +17,7 @@ import {
   resetYsCashLedgerCore,
   resetCashLedgerCore,
   cashTransactionsAfterReconciliationCore,
+  cashReconciliationBaselineCore,
   ysWalletCycleStateCore
 } from '../src/app/finance-core.js';
 
@@ -467,6 +468,15 @@ test('Normal Nakit geçmişi sıfırlanınca eski kayıtlar korunur ancak yeni b
   assert.equal(reset.openingBalance, 800);
   assert.equal(original.cashBalanceReconciledAt, '2026-12-24T10:53:16.879Z');
   assert.equal(reset.cashLedgerResetVersion, 1);
+  assert.deepEqual(reset.cashBalanceReconciliationHistory, [
+    { at: '2026-12-24T10:53:16.879Z', value: 308.35 }
+  ]);
+  assert.deepEqual(cashReconciliationBaselineCore(reset, '2026-12-25'), {
+    active: true, at: Date.parse('2026-12-24T10:53:16.879Z'), value: 308.35
+  });
+  assert.deepEqual(cashReconciliationBaselineCore(reset, '2026-12-29'), {
+    active: true, at: Date.parse(resetAt), value: 0
+  });
   assert.equal(resetCashLedgerCore({ name: 'YS Nakit', type: 'cash' }, resetAt), null);
   assert.equal(resetCashLedgerCore({ name: 'Banka', type: 'bank' }, resetAt), null);
 
