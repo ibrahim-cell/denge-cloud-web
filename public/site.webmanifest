@@ -1,16 +1,16 @@
 {
-  "id": "./",
+  "id": "/",
   "name": "Denge",
   "short_name": "Denge",
   "description": "Kolay Finans, Güzel Yaşam",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#070B14",
   "theme_color": "#070B14",
   "icons": [
     {
-      "src": "./assets/brand/denge-wallet-192.png",
+      "src": "/assets/brand/denge-wallet-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
