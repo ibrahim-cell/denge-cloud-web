@@ -1,4 +1,4 @@
-import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore, resetCashLedgerCore, reconcileBankBalanceCore, ysWalletCycleStateCore } from './finance-core.js';
+import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipalAsOfCore, creditLimitAtDateCore, creditAvailableCore, creditDebtCore, creditMetricsAtDateCore, computedBalancesCore, debtAccruedInterestCore, debtOutstandingCore, debtPrincipalRemainingCore, normalizeTransferCore, parseMoneyCore, roundMoney, transferAmountOfCore, transferAccountsOfCore, validateTransferIntegrityCore, applyTransferToBalancesCore, visibleTransactionHistoryCore, cashReconciliationBaselineCore, isAfterCashReconciliationCore, isAfterLedgerStartCore, ysTipJarBalanceCore, isYsCashHistoryTransactionCore, cashTransactionsAfterReconciliationCore, ysWalletBalanceBreakdownCore, resetYsCashLedgerCore, resetCashLedgerCore, reconcileBankBalanceCore, ysWalletCycleStateCore } from './finance-core.js';
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
@@ -799,7 +799,7 @@ function computedAccountBalances(){
   }
   const cashAccount=cashBaselines.get(account);
   if(cashAccount&&!isAfterCashReconciliationCore(cashAccount,t))return;
-  if(t&&t.ysTipIncome===true&&!(Number(t.amount||0)>0&&physicalCashNames.has(account)))return;
+  if(t&&t.ysTipIncome===true&&(!(Number(t.amount||0)>0&&physicalCashNames.has(account))||(ysCashAccount&&account===String(ysCashAccount.name))))return;
   if(account&&out[account]!==undefined)out[account]+=Number(t.amount||0);
  });
  (data.accounts||[]).forEach(a=>{
@@ -1108,7 +1108,7 @@ function transactions(){
   if(transactionDateTo&&txDate>transactionDateTo)return false;
   if(transactionAccountFilter!=='all'){
    if(transactionAccountFilter==='YS Nakit'){
-    if(t.ysTipTransfer===true||t.ysTipIncome===true||t.ysTipExpense===true)return false;
+    if(!isYsCashHistoryTransactionCore(t))return false;
     const ysCash=ysNakitAccount();
     if(t.type==='ys_wallet'&&t.ysWalletAction==='customer_collection'){
      if(!ysCash||!isAfterLedgerStartCore(t,ysCash.ysCashLedgerStartAt))return false;
