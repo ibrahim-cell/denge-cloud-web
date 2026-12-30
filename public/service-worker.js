@@ -1,6 +1,6 @@
-const CACHE_NAME = 'denge-static-v1.4.24-xlsx-report-standard';
+const CACHE_NAME = 'denge-static-v1.4.25-wallet-brand';
 const VITE_PRECACHE = [];
-const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-lotus-192.png', './assets/brand/denge-lotus-512.png', './assets/brand/favicon.svg'];
+const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-wallet-192.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });
@@ -28,8 +28,8 @@ self.addEventListener('push', event => {
   } catch (_) {}
   const options = {
     body,
-    icon: './assets/brand/denge-lotus-192.png',
-    badge: './assets/brand/favicon.svg',
+    icon: './assets/brand/denge-wallet-192.png',
+    badge: './assets/brand/denge-wallet-192.png',
     tag,
     renotify: false,
     data: { url: targetUrl, releaseId: String(payload.releaseId || tag).slice(0, 100) }
