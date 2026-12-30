@@ -4876,3 +4876,6 @@ body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradien
 .reconciliation-page .recon-metric{padding:10px!important;border-radius:14px!important}
 }
 @media(max-width:360px){.reconciliation-page .recon-entry-button small{display:none!important}.reconciliation-page .recon-account-tile>strong{font-size:8.5px!important}}
+
+/* Shared clean-edge treatment for the Denge app icon across every screen. */
+img[src*="denge-wallet-192.png"]{background-color:#0C1A35!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:18%!important;object-fit:contain}

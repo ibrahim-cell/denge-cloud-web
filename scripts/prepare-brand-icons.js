@@ -1,20 +1,83 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = resolve(root, 'scripts/assets/denge-wallet-192.png.base64');
 const target = resolve(root, 'public/assets/brand/denge-wallet-192.png');
-const encoded = readFileSync(source, 'utf8').replace(/\s+/g, '');
+const encoded = readFileSync(source, 'utf8').replace(/\\s+/g, '');
+if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error('Invalid Denge icon base64 source.');
 
-if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
-  throw new Error('Denge app icon source contains invalid base64 data.');
+const sourcePng = Buffer.from(encoded, 'base64');
+const signature = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+if (!sourcePng.subarray(0,8).equals(signature)) throw new Error('Invalid Denge PNG signature.');
+
+function crc32(buffer) {
+  let crc=0xffffffff;
+  for (const byte of buffer) {
+    crc^=byte;
+    for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
 }
-const png = Buffer.from(encoded, 'base64');
-const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-if (!png.subarray(0, 8).equals(signature) || png.length !== 6048) {
-  throw new Error('Denge app icon failed PNG integrity validation.');
+function makeChunk(type,data) {
+  const name=Buffer.from(type,'ascii'), len=Buffer.alloc(4), crc=Buffer.alloc(4);
+  len.writeUInt32BE(data.length,0);
+  crc.writeUInt32BE(crc32(Buffer.concat([name,data])),0);
+  return Buffer.concat([len,name,data,crc]);
 }
-mkdirSync(dirname(target), { recursive: true });
-writeFileSync(target, png);
-console.log('Prepared Denge wallet icon: 192x192 PNG, 6048 bytes.');
+function paeth(a,b,c) {
+  const p=a+b-c, pa=Math.abs(p-a), pb=Math.abs(p-b), pc=Math.abs(p-c);
+  return pa<=pb&&pa<=pc?a:pb<=pc?b:c;
+}
+const chunks=[]; let offset=8;
+while(offset<sourcePng.length) {
+  if(offset+12>sourcePng.length) throw new Error('Truncated PNG chunk.');
+  const length=sourcePng.readUInt32BE(offset), end=offset+12+length;
+  if(end>sourcePng.length) throw new Error('Invalid PNG chunk length.');
+  const type=sourcePng.toString('ascii',offset+4,offset+8);
+  chunks.push({type,data:sourcePng.subarray(offset+8,offset+8+length),raw:sourcePng.subarray(offset,end)});
+  offset=end; if(type==='IEND') break;
+}
+const ihdr=chunks.find(c=>c.type==='IHDR')?.data;
+if(!ihdr||ihdr.length!==13) throw new Error('Missing PNG header.');
+const width=ihdr.readUInt32BE(0),height=ihdr.readUInt32BE(4),depth=ihdr[8],color=ihdr[9],interlace=ihdr[12];
+if(width!==192||height!==192||depth!==8||color!==6||interlace!==0) throw new Error('Expected 192x192 non-interlaced RGBA PNG.');
+const packed=inflateSync(Buffer.concat(chunks.filter(c=>c.type==='IDAT').map(c=>c.data)));
+const bpp=4,rowBytes=width*bpp;
+if(packed.length!==height*(rowBytes+1)) throw new Error('Unexpected PNG pixel stream length.');
+const pixels=Buffer.alloc(height*rowBytes);
+for(let y=0;y<height;y++) {
+  const src=y*(rowBytes+1),dst=y*rowBytes,filter=packed[src];
+  for(let i=0;i<rowBytes;i++) {
+    const raw=packed[src+1+i],left=i>=bpp?pixels[dst+i-bpp]:0,up=y?pixels[dst-rowBytes+i]:0,ul=y&&i>=bpp?pixels[dst-rowBytes+i-bpp]:0;
+    let predictor=0;
+    if(filter===1) predictor=left;
+    else if(filter===2) predictor=up;
+    else if(filter===3) predictor=Math.floor((left+up)/2);
+    else if(filter===4) predictor=paeth(left,up,ul);
+    else if(filter!==0) throw new Error('Unsupported PNG filter '+filter);
+    pixels[dst+i]=(raw+predictor)&255;
+  }
+}
+const navy=[12,26,53],edgeBand=8; let cleaned=0;
+for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+  if(Math.min(x,y,width-1-x,height-1-y)>=edgeBand) continue;
+  const i=(y*width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+  if((r+g+b)/3>=105 && Math.max(r,g,b)-Math.min(r,g,b)<=58) {
+    pixels[i]=navy[0];pixels[i+1]=navy[1];pixels[i+2]=navy[2];cleaned++;
+  }
+}
+const rows=Buffer.alloc(height*(rowBytes+1));
+for(let y=0;y<height;y++){const at=y*(rowBytes+1);rows[at]=0;pixels.copy(rows,at+1,y*rowBytes,(y+1)*rowBytes);}
+const compressed=deflateSync(rows,{level:9}),out=[];
+let replaced=false;
+for(const chunk of chunks) {
+  if(chunk.type==='IDAT'){if(!replaced)out.push(makeChunk('IDAT',compressed));replaced=true;}
+  else out.push(chunk.raw);
+}
+if(!replaced) throw new Error('PNG image data missing.');
+const cleanPng=Buffer.concat([signature,...out]);
+mkdirSync(dirname(target),{recursive:true});writeFileSync(target,cleanPng);
+console.log('Prepared Denge icon: 192x192; cleaned '+cleaned+' pale edge pixels; '+cleanPng.length+' bytes.');
