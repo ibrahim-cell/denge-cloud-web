@@ -488,7 +488,7 @@
 .cloud-auth-card{position:relative;z-index:1;width:min(100%,440px);max-height:calc(100vh - 52px);overflow:auto;border:1px solid rgba(255,255,255,.86);border-radius:29px;background:#fff;padding:45px 34px 28px;box-shadow:0 30px 90px rgba(4,5,24,.38);color:#20243a;text-align:left}
 .cloud-auth-close{position:absolute;right:15px;top:13px;width:34px;height:34px;border-radius:50%;background:#f0f1f7;color:#7c8293;font-size:23px;line-height:1}
 .cloud-auth-emblem{width:72px;height:72px;border-radius:50%;padding:6px;background:linear-gradient(140deg,#29c7dc,#7564ef,#ec62bd);box-shadow:0 8px 24px rgba(103,88,239,.28);margin:-12px auto 15px;position:relative;display:grid;place-items:center}
-.cloud-auth-emblem img{width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff}
+.cloud-auth-emblem img{display:block;width:42px;height:42px;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;background:#0C1A35}
 .cloud-auth-lock{position:absolute;right:-3px;bottom:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#7059ed;color:#fff;border:2px solid #fff}
 .cloud-auth-lock svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cloud-auth-brand{text-align:center;color:#695ce7;font-size:11px;font-weight:900;letter-spacing:2px}
