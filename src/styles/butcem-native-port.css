@@ -527,8 +527,14 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
   place-items: center;
 }
 .dashboard-period-control svg {
+  display: block;
   width: 16px;
   height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .dashboard-period-control input {
   width: 136px;
