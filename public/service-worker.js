@@ -1,6 +1,6 @@
-const CACHE_NAME = 'denge-static-v1.4.31-sidebar-and-favicon-fix';
+const CACHE_NAME = 'denge-static-v1.4.32-brand-pack-20261230-2';
 const VITE_PRECACHE = [];
-const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', '/assets/brand/denge-wallet-192.png', '/assets/brand/denge-wallet-32.png'];
+const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', '/assets/brand/denge-wallet-192.png', '/assets/brand/denge-wallet-180.png', '/assets/brand/denge-wallet-32.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });
