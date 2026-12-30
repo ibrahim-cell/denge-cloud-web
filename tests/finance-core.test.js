@@ -14,6 +14,7 @@ import {
   visibleTransactionHistoryCore,
   isAfterLedgerStartCore,
   ysTipJarBalanceCore,
+  isYsCashHistoryTransactionCore,
   resetYsCashLedgerCore,
   resetCashLedgerCore,
   cashTransactionsAfterReconciliationCore,
@@ -668,4 +669,51 @@ test('YS Cüzdanı artıda kalırsa müşteri nakdi YS Nakit’e eklenmez; eksiy
     accounts[0].ysCashLedgerStartAt
   );
   assert.equal(ana, 200);
+});
+
+
+test('legacy tip transfers never reduce YS Nakit and remain credited to Ana Nakit', () => {
+  const accounts = [
+    { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-01T00:00:00.000Z' },
+    { name: 'Ana Nakit', type: 'cash', openingBalance: 200 }
+  ];
+  const legacyTipTransfer = {
+    id: 'legacy-tip-transfer', type: 'transfer', date: '2026-12-30',
+    transferAmount: 2867.09, fromAccount: 'YS Nakit', toAccount: 'Ana Nakit',
+    ysTipTransfer: true, createdAt: '2026-12-30T12:00:00.000Z'
+  };
+  const balances = computedBalancesCore(accounts, [legacyTipTransfer], { today: '2026-12-31', accountTypeOf });
+  assert.equal(balances['YS Nakit'], 0);
+  assert.equal(balances['Ana Nakit'], 3067.09);
+});
+
+test('dated YS Nakit balance also excludes old Bahşiş Kutusu transfers', () => {
+  const ysCash = { name: 'YS Nakit', type: 'cash', createdAt: '2026-01-01' };
+  const legacyTipTransfer = {
+    id: 'legacy-tip-transfer', type: 'transfer', date: '2026-12-30',
+    transferAmount: 2867.09, fromAccount: 'YS Nakit', toAccount: 'Ana Nakit',
+    ysTipTransfer: true
+  };
+  const balance = accountBalanceAtDateCore(
+    ysCash, '2026-12-31', [legacyTipTransfer], 0,
+    accountTypeOf, transferAmountOf, transferAccountsOf,
+    (transaction, accountName) => transaction.ysTipTransfer === true && accountName === transferAccountsOf(transaction).from,
+    '2026-12-01T00:00:00.000Z'
+  );
+  assert.equal(balance, 0);
+});
+
+test('YS Nakit history excludes Bahşiş Kutusu mirror and transfer rows but keeps real customer collections', () => {
+  assert.equal(isYsCashHistoryTransactionCore({
+    type: 'transfer', ysTipTransfer: true, fromAccount: 'YS Nakit', toAccount: 'Ana Nakit'
+  }), false);
+  assert.equal(isYsCashHistoryTransactionCore({
+    type: 'income', ysTipIncome: true, account: 'YS Nakit', amount: 5
+  }), false);
+  assert.equal(isYsCashHistoryTransactionCore({
+    type: 'expense', ysTipExpense: true, account: 'YS Nakit', amount: -5
+  }), false);
+  assert.equal(isYsCashHistoryTransactionCore({
+    type: 'ys_wallet', ysWalletAction: 'customer_collection', account: 'YS Cüzdan', amount: -408.99
+  }), true);
 });
