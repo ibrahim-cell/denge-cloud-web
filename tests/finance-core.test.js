@@ -717,3 +717,20 @@ test('YS Nakit history excludes Bahşiş Kutusu mirror and transfer rows but kee
     type: 'ys_wallet', ysWalletAction: 'customer_collection', account: 'YS Cüzdan', amount: -408.99
   }), true);
 });
+
+
+test('legacy tip-only income rows are not included in YS Nakit balances', () => {
+  const ysCash = { name: 'YS Nakit', type: 'cash', openingBalance: 0, createdAt: '2026-01-01' };
+  const tipMirror = {
+    id: 'legacy-tip-mirror', type: 'income', date: '2026-12-30',
+    account: 'YS Nakit', amount: 106.65, ysTipIncome: true
+  };
+  const current = computedBalancesCore([ysCash], [tipMirror], { today: '2026-12-31', accountTypeOf });
+  assert.equal(current['YS Nakit'], 0);
+  const historical = accountBalanceAtDateCore(
+    ysCash, '2026-12-31', [tipMirror], 0,
+    accountTypeOf, transferAmountOf, transferAccountsOf, null,
+    '2026-12-01T00:00:00.000Z'
+  );
+  assert.equal(historical, 0);
+});
