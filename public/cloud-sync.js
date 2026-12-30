@@ -968,7 +968,7 @@
       });
       if (result && (result.status === 'saved' || result.status === 'inserted')) {
         const check = await fetchRemoteRow();
-        if (!check || !check.payload || Number(check.revision || 0) <= baseRevision ||
+        if (!check || !check.payload || Number(check.revision || 0) < baseRevision ||
             !same(cleanPayload(check.payload), desired)) {
           throw new Error('Yedek sunucuya yazıldı ancak doğrulama eşleşmedi. Otomatik eşitleme beklemeye alındı.');
         }
