@@ -85,6 +85,7 @@ const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.g
 try{processRecurring()}catch(e){console.warn('İlk düzenli ödeme kontrolü başarısız:',e)}
 startRecurringMaintenance();
 try{processGoalContributions()}catch(e){console.warn('Otomatik hedef katkısı işlenemedi:',e)}
+let dashboardMonth=currentMonth();
 let page=(window.location&&window.location.pathname.replace(/^\/+|\/+$/g,'')==='mutabakat'?'mutabakat':'home'),addOriginPage='home',hide=false,q='',filter='activity',searchOpen=false,analysisMonth=currentMonth(),analysisMode='expense',budgetMonth=currentMonth();
 let notificationCenterOrigin={page:'home',scrollY:0};
 let notificationHistoryOrigin='notificationCenter';
@@ -1055,7 +1056,7 @@ function homeRecentRow(t,catIcon){
 function home(){
  const summary=accountBalanceSummary(),balances=summary.balances||{},net=Number(summary.net||0);
  const visibleBalanceAccounts=(data.accounts||[]).filter(a=>isRealAccount(a.name)&&isAccountShownInNetBalance(a));
- const monthKey=currentMonth(),monthTx=data.transactions.filter(t=>String(t.date||'').slice(0,7)===monthKey);
+ const monthKey=/^\d{4}-\d{2}$/.test(dashboardMonth)?dashboardMonth:currentMonth(),monthTx=data.transactions.filter(t=>String(t.date||'').slice(0,7)===monthKey);
  const income=monthTx.filter(t=>t.type==='income'&&!t.isRefund&&Number(t.amount||0)>0).reduce((a,t)=>a+Number(t.amount||0),0);
  const expenseGross=-monthTx.filter(t=>t.type==='expense'&&Number(t.amount||0)<0).reduce((a,t)=>a+Number(t.amount||0),0);
  const expense=Math.max(0,expenseGross-monthTx.filter(t=>t.type==='refund'&&Number(t.amount||0)>0).reduce((a,t)=>a+Number(t.amount||0),0));
@@ -1071,11 +1072,11 @@ function home(){
  };
  const pending=expectedIncomePendingTotals();
  return '<section class="premium-home-content">'+
- '<div class="premium-overview-header dashboard-overview-header"><div><p class="premium-kicker">GENEL BAKIŞ</p><h1>Finansal Özet</h1><p class="premium-muted">'+greetingTitle+' · '+date+'</p></div><div class="premium-overview-actions"><button type="button" class="premium-icon-button" data-nav="notificationCenter" aria-label="Bildirimler">'+sicon('bell')+(unreadNotificationCount()?'<i>'+Math.min(99,unreadNotificationCount())+'</i>':'')+'</button></div></div>'+
- '<section class="premium-net-card" data-home-accounts role="button" tabindex="0" aria-label="Hesapları aç"><div class="premium-net-top"><span>TOPLAM NET BAKİYE</span><button type="button" id="hide" class="premium-eye" aria-label="Bakiyeyi gizle">'+(hide?sicon('eyeOff'):sicon('eye'))+'</button></div><strong class="premium-net-value">'+(hide?'••••••':money(net))+'</strong><div class="premium-net-foot"><span>Bu ay net hareket</span><b class="'+(income-expense>=0?'positive':'negative')+'">'+(hide?'••••••':(income-expense>0?'+':income-expense<0?'−':'')+money(Math.abs(income-expense)))+'</b></div></section>'+
- '<section class="premium-summary-grid dashboard-summary-grid"><article class="premium-summary-card income"><span class="premium-summary-label">BU AY GELİR</span><strong>'+(hide?'••••••':money(income))+'</strong><small>Gerçekleşen gelir</small></article><article class="premium-summary-card expense"><span class="premium-summary-label">BU AY GİDER</span><strong>'+(hide?'••••••':money(expense))+'</strong><small>Gerçekleşen gider</small></article></section>'+
+ '<div class="premium-overview-header dashboard-overview-header"><div class="dashboard-overview-copy"><p class="premium-kicker">GENEL BAKIŞ</p><h1>Finansal Özet</h1><p class="premium-muted">'+greetingTitle+' · '+date+'</p></div><div class="premium-overview-actions dashboard-toolbar"><label class="dashboard-period-control"><span>'+sicon('calendar')+'</span><input id="dashboardMonthPicker" type="month" value="'+esc(monthKey)+'" aria-label="Ay ve yıl seç"></label><button type="button" class="dashboard-toolbar-button primary" data-dashboard-month-apply>Göster</button><button type="button" class="dashboard-toolbar-button pending" data-home-expected-income><span>Bekleyenler</span><b>'+pending.count+'</b></button><button type="button" class="dashboard-toolbar-button analysis" data-nav="analysis"><span>↗</span>Detaylı analiz</button></div></div>'+
+ '<section class="premium-net-card" data-home-accounts role="button" tabindex="0" aria-label="Hesapları aç"><div class="premium-net-top"><span>TOPLAM NET BAKİYE</span><button type="button" id="hide" class="premium-eye" aria-label="Bakiyeyi gizle">'+(hide?sicon('eyeOff'):sicon('eye'))+'</button></div><strong class="premium-net-value">'+(hide?'••••••':money(net))+'</strong><div class="premium-net-foot"><span>Seçilen ay net hareket</span><b class="'+(income-expense>=0?'positive':'negative')+'">'+(hide?'••••••':(income-expense>0?'+':income-expense<0?'−':'')+money(Math.abs(income-expense)))+'</b></div></section>'+
+ '<section class="premium-summary-grid dashboard-summary-grid"><article class="premium-summary-card income"><span class="premium-summary-label">AYLIK GELİR</span><strong>'+(hide?'••••••':money(income))+'</strong><small>Gerçekleşen gelir</small></article><article class="premium-summary-card expense"><span class="premium-summary-label">AYLIK GİDER</span><strong>'+(hide?'••••••':money(expense))+'</strong><small>Gerçekleşen gider</small></article></section>'+
  '<div class="premium-quick-actions"><button type="button" class="premium-quick-action income" data-home-add="income"><span>＋</span><b>Gelir ekle</b></button><button type="button" class="premium-quick-action expense" data-home-add="expense"><span>−</span><b>Gider ekle</b></button><button type="button" class="premium-quick-action transfer" data-home-add="transfer"><span>⇄</span><b>Transfer</b></button></div>'+
- (pending.count>0?'<button type="button" class="premium-pending-card" data-home-expected-income><span><b>Bekleyen işlemler</b><small>Yaklaşan gelir ve ödemeler</small></span><strong>'+pending.count+'</strong><span>›</span></button>':'')+
+ ''+
  '<section class="premium-dashboard-grid"><article class="premium-panel dashboard-panel"><div class="premium-panel-heading"><div><p class="premium-kicker">HESAPLAR</p><h2>Hesap bakiyeleri</h2></div><button type="button" class="premium-text-link" data-nav="accounts">Tümünü gör →</button></div>'+
  (visibleBalanceAccounts.length?'<div class="premium-account-list">'+visibleBalanceAccounts.slice(0,6).map(accountItem).join('')+'</div>':'<div class="premium-empty">Henüz hesap bulunmuyor.</div>')+
  '</article><article class="premium-panel dashboard-panel premium-recent-panel"><div class="premium-panel-heading"><div><p class="premium-kicker">HAREKETLER</p><h2>Son işlemler</h2></div><button type="button" class="premium-text-link" data-home-all-transactions>Tümünü gör →</button></div>'+
@@ -4511,6 +4512,13 @@ function bind(){
    document.addEventListener('click',event=>{
     const target=event.target instanceof Element?event.target:null;
     if(!target)return;
+    const monthApplyButton=target.closest('[data-dashboard-month-apply]');
+    if(monthApplyButton){
+     event.preventDefault();event.stopImmediatePropagation();
+     const monthInput=document.getElementById('dashboardMonthPicker'),value=String(monthInput&&monthInput.value||'');
+     if(/^\d{4}-\d{2}$/.test(value)){dashboardMonth=value;render(true)}else toast('Geçerli bir ay seç.','error');
+     return;
+    }
     const navButton=target.closest('[data-nav]');
     if(navButton&&navButton.dataset.nav){
      event.preventDefault();event.stopImmediatePropagation();

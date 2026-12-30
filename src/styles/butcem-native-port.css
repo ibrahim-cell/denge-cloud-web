@@ -473,3 +473,160 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
     z-index: 60 !important;
   }
 }
+
+
+/* Denge dashboard top area: align the brand and keep period actions compact. */
+@media (max-width: 860px) {
+  .premium-mobile-topbar .premium-brand {
+    min-height: 38px;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .premium-mobile-topbar .premium-brand-mark {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+}
+.premium-overview-header.dashboard-overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 2px 0 18px;
+}
+.dashboard-overview-copy {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.dashboard-toolbar {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.dashboard-period-control {
+  display: inline-flex;
+  min-width: 0;
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.dashboard-period-control > span {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+.dashboard-period-control svg {
+  width: 16px;
+  height: 16px;
+}
+.dashboard-period-control input {
+  width: 136px;
+  min-width: 0;
+  height: 34px;
+  border: 0 !important;
+  outline: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--foreground) !important;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  color-scheme: inherit;
+}
+.dashboard-toolbar-button {
+  display: inline-flex;
+  width: auto !important;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 !important;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dashboard-toolbar-button.primary {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+.dashboard-toolbar-button.pending {
+  background: var(--surface-muted);
+}
+.dashboard-toolbar-button.pending b {
+  display: grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: 7px;
+  padding: 0 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 10px;
+}
+.dashboard-toolbar-button.analysis {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+@media (max-width: 860px) {
+  .premium-overview-header.dashboard-overview-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .dashboard-overview-copy {
+    flex: none;
+  }
+  .dashboard-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-content: stretch;
+    gap: 7px;
+  }
+  .dashboard-period-control {
+    width: 100%;
+    height: 40px;
+  }
+  .dashboard-period-control input {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+  .dashboard-toolbar-button {
+    min-height: 40px;
+    padding-inline: 11px;
+  }
+  .dashboard-toolbar-button.pending,
+  .dashboard-toolbar-button.analysis {
+    min-width: 0;
+  }
+}
+@media (max-width: 380px) {
+  .dashboard-toolbar {
+    gap: 6px;
+  }
+  .dashboard-toolbar-button {
+    gap: 5px;
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+}
