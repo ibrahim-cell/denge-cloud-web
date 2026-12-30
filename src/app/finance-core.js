@@ -99,6 +99,10 @@ export function isAfterLedgerStartCore(transaction, startAt) {
   const txDate = String(transaction && transaction.date || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(txDate) && txDate > startDate;
 }
+export function isYsCashHistoryTransactionCore(transaction) {
+  return !!transaction && transaction.ysTipTransfer !== true && transaction.ysTipIncome !== true && transaction.ysTipExpense !== true;
+}
+
 export function ysTipJarBalanceCore(transactions, startAt) {
   let earned = 0, transferred = 0;
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
@@ -626,6 +630,7 @@ export function accountBalanceAtDateCore(
         balance += Math.max(0, Number(transaction.cashDifference) || 0);
       }
     } else if (String(transaction.account || '') === name) {
+      if (isYsCashTarget && transaction.ysTipIncome === true) return;
       balance += Number(transaction.amount || 0);
     }
   });
@@ -789,7 +794,8 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
       }
       return;
     }
-    if (account && out[account] !== undefined) {
+    if (account && out[account] !== undefined &&
+        !(ysCashAccount && account === String(ysCashAccount.name || '') && t.ysTipIncome === true)) {
       out[account] = roundMoney(out[account] + Number(t.amount || 0));
     }
   });
