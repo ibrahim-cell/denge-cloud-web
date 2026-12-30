@@ -7,12 +7,12 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "npm run check && vite build",
+    "dev": "node scripts/prepare-brand-icons.js && vite --host 0.0.0.0",
+    "build": "node scripts/prepare-brand-icons.js && npm run check && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "npm run check:js && npm test",
     "test": "node --test",
-    "check:js": "node --check vite.config.js && find src public api -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check:js": "node --check vite.config.js && find src public api scripts -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
   },
   "devDependencies": {
     "vite": "8.4.1"

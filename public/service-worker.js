@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denge-static-v1.4.25-wallet-brand';
+const CACHE_NAME = 'denge-static-v1.4.26-wallet-icon192';
 const VITE_PRECACHE = [];
 const CORE = [...VITE_PRECACHE, './', './index.html', './cloud-config.js', './cloud-sync.js', './export-tools.js', './site.webmanifest', './assets/brand/denge-wallet-192.png'];
 self.addEventListener('install', event => {
