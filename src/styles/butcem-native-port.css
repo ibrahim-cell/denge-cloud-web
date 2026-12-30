@@ -887,3 +887,38 @@ html:has(.premium-dashboard),body:has(.premium-dashboard),#app:has(.premium-dash
     flex: 0 0 110px;
   }
 }
+
+
+/* Mobile viewport overflow fix — keep dashboard content inside the device width. */
+html,body,#app,.app,.premium-main,.premium-home-content{min-width:0;max-width:100%;width:100%}
+html,body{overflow-x:clip}
+.app{overflow-x:clip}
+.premium-main{box-sizing:border-box;overflow-x:clip}
+.premium-home-content{box-sizing:border-box}
+.premium-home-content>*{min-width:0;max-width:100%}
+.premium-dashboard-grid,.premium-summary-grid,.premium-quick-actions{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.premium-quick-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.premium-panel,.premium-net-card,.premium-summary-card,.premium-account-row{min-width:0;max-width:100%}
+.premium-panel-heading{min-width:0;gap:8px}
+.premium-panel-heading>div{min-width:0}
+.premium-panel-heading h2{overflow-wrap:anywhere}
+@media(max-width:520px){
+  .premium-main{padding-left:14px!important;padding-right:14px!important}
+  .premium-overview-header.dashboard-overview-header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap}
+  .dashboard-toolbar{display:grid!important;width:100%!important;min-width:0!important;max-width:100%!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:7px!important;overflow:visible!important;padding:0!important}
+  .dashboard-period-group{width:100%!important;min-width:0!important;max-width:100%!important;flex:1 1 auto!important}
+  .dashboard-period-control{min-width:0!important;padding-inline:7px!important}
+  .dashboard-period-control input{width:0!important;min-width:0!important;flex:1 1 auto!important}
+  .dashboard-toolbar-button.pending{width:100%!important;min-width:0!important;max-width:100%!important;flex:1 1 auto!important}
+  .dashboard-toolbar-button.analysis{grid-column:1/-1;width:100%!important;min-width:0!important;max-width:100%!important;flex:1 1 auto!important}
+  .dashboard-toolbar-button{white-space:nowrap;min-width:0!important;padding-inline:9px!important}
+  .premium-quick-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+  .premium-quick-action{min-width:0!important;padding-inline:4px!important;gap:4px!important;font-size:clamp(9px,2.6vw,11px)!important}
+  .premium-quick-action>span{flex:0 0 24px}
+  .premium-account-row>strong{font-size:clamp(9px,2.6vw,10px)!important}
+}
+@media(max-width:360px){
+  .premium-main{padding-left:11px!important;padding-right:11px!important}
+  .premium-quick-action{flex-direction:column;gap:3px!important;padding:6px 2px!important}
+  .premium-quick-action>span{width:23px;height:23px;flex-basis:23px}
+}
