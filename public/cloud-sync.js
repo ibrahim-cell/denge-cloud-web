@@ -967,17 +967,23 @@
         method: 'POST', body: JSON.stringify({ p_base_revision: baseRevision, p_payload: desired })
       });
       if (result && (result.status === 'saved' || result.status === 'inserted')) {
+        // The restore RPC canonicalizes the backup (including deletion metadata
+        // and tombstone filtering). Verify the persisted row against that exact
+        // server-accepted payload, not the pre-canonicalized client input.
+        const acceptedPayload = result.payload ? cleanPayload(result.payload) : null;
         const check = await fetchRemoteRow();
-        if (!check || !check.payload || Number(check.revision || 0) < baseRevision ||
-            !same(cleanPayload(check.payload), desired)) {
+        if (!acceptedPayload || !check || !check.payload ||
+            Number(check.revision || 0) < Number(result.revision || baseRevision) ||
+            !same(cleanPayload(check.payload), acceptedPayload)) {
           throw new Error('Yedek sunucuya yazıldı ancak doğrulama eşleşmedi. Otomatik eşitleme beklemeye alındı.');
         }
-        saveBase(uid, Number(check.revision || 0), desired);
+        const verifiedPayload = cleanPayload(check.payload);
+        saveBase(uid, Number(check.revision || 0), verifiedPayload);
         suppressLocal = true;
         try {
           const bridge = getBridge();
           if (!bridge || typeof bridge.setData !== 'function') throw new Error('Uygulama veri köprüsü hazır değil.');
-          bridge.setData(clone(desired), { preserveDeviceSettings: true, authoritativeRestore: true });
+          bridge.setData(clone(verifiedPayload), { preserveDeviceSettings: true, authoritativeRestore: true });
         } finally { suppressLocal = false; }
         clearPending(uid);
         saveUserLocal(uid);
