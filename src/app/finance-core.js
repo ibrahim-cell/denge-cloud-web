@@ -104,7 +104,7 @@ export function ysTipJarBalanceCore(transactions, startAt) {
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
     if (!transaction || !isAfterLedgerStartCore(transaction, startAt)) return;
     if (transaction.type === 'ys_wallet' && transaction.ysWalletAction === 'customer_collection') earned += Math.max(0, Number(transaction.cashDifference) || 0);
-    if (transaction.type === 'transfer' && transaction.ysTipTransfer === true) transferred += Math.abs(Number(transaction.transferAmount !== undefined ? transaction.transferAmount : transaction.amount) || 0);
+    if ((transaction.type === 'transfer' || transaction.type === 'income') && transaction.ysTipTransfer === true) transferred += Math.abs(Number(transaction.transferAmount !== undefined ? transaction.transferAmount : transaction.amount) || 0);
   });
   return roundMoney(Math.max(0, earned - transferred));
 }
