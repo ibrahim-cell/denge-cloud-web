@@ -123,7 +123,7 @@
   let retryTimer = null;
   let retryDelay = 3000;
   let autoRetryCount = 0;
-  let syncPrefs = { autoSync: true, retryMinutes: 15 };
+  let syncPrefs = { autoSync: false, retryMinutes: 15 };
   let syncing = false;
   let pushPromise = null;
   let initialized = false;
@@ -156,7 +156,7 @@
   function normalizeSyncPreferences(value) {
     const source = value && typeof value === 'object' ? value : {};
     const retryMinutes = [5, 15, 30].includes(Number(source.retryMinutes)) ? Number(source.retryMinutes) : 15;
-    return { autoSync: source.autoSync !== false, retryMinutes };
+    return { autoSync: source.autoSync === true, retryMinutes };
   }
   syncPrefs = normalizeSyncPreferences(readJson(SYNC_PREFS_KEY, syncPrefs));
   function retryKey(uid) { return RETRY_PREFIX + String(uid || ''); }
@@ -753,6 +753,12 @@
     }
   }
   async function bootstrapAccount() {
+    if (!syncPrefs.autoSync) {
+      const uid = session && session.user ? session.user.id : null;
+      if (uid && readJson(pendingKey(uid), null)) setStatus('queued', text('autoSyncDisabled'));
+      else setStatus('synced', text('autoSyncDisabled'));
+      return;
+    }
     if (!session || !session.user || !navigator.onLine) {
       setStatus('offline', text('offline'));
       return;
@@ -831,8 +837,8 @@
       }
     } catch (error) { handleSyncError(error); }
   }
-  async function pollRemote() {
-    if (syncing || !session || !session.user || !navigator.onLine || !configured) return;
+  async function pollRemote(force) {
+    if ((!force && !syncPrefs.autoSync) || syncing || !session || !session.user || !navigator.onLine || !configured) return;
     try {
       await refreshSession();
       const row = await fetchRemoteRow();
@@ -940,7 +946,7 @@
     const uid = session.user.id;
     const queued = readJson(pendingKey(uid), null);
     if (queued) throw new Error(text('syncFailed'));
-    await pollRemote();
+    await pollRemote(true);
     if (status.pending) throw new Error(text('syncFailed'));
     await ensureDailyBackup();
     return getStatus();
@@ -1040,7 +1046,7 @@
     try {
       await refreshSession();
       await bootstrapAccount();
-      startPolling();
+      if (syncPrefs.autoSync) startPolling();
     } catch (error) {
       if (error && (error.status === 400 || error.status === 401)) {
         persistSession(null);
