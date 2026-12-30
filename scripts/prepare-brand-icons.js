@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = resolve(root, 'scripts/assets/denge-wallet-192.png.base64');
 const target = resolve(root, 'public/assets/brand/denge-wallet-192.png');
-const encoded = readFileSync(source, 'utf8').replace(/\\s+/g, '');
+const encoded = readFileSync(source, 'utf8').replace(/\s+/g, '');
 
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
   throw new Error('Denge app icon source contains invalid base64 data.');
