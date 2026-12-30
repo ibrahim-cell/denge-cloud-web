@@ -122,4 +122,28 @@ for(const chunk of chunks) {
 if(!wroteIdat) throw new Error('PNG image data missing.');
 const cleanPng=Buffer.concat([signature,...outChunks]);
 mkdirSync(dirname(target),{recursive:true});writeFileSync(target,cleanPng);
-console.log('Prepared Denge icon: 192x192 RGBA; cleaned '+cleaned+' pale edge pixels; '+cleanPng.length+' bytes.');
+
+// Build a dedicated browser-tab favicon from the cleaned master icon.
+const faviconSize=32,scale=width/faviconSize;
+const faviconPixels=Buffer.alloc(faviconSize*faviconSize*4);
+for(let y=0;y<faviconSize;y++) for(let x=0;x<faviconSize;x++) {
+  let r=0,g=0,b=0,a=0,count=0;
+  for(let sy=0;sy<scale;sy++) for(let sx=0;sx<scale;sx++) {
+    const i=((y*scale+sy)*width+(x*scale+sx))*4;
+    r+=rgba[i];g+=rgba[i+1];b+=rgba[i+2];a+=rgba[i+3];count++;
+  }
+  const o=(y*faviconSize+x)*4;
+  faviconPixels[o]=Math.round(r/count);faviconPixels[o+1]=Math.round(g/count);
+  faviconPixels[o+2]=Math.round(b/count);faviconPixels[o+3]=Math.round(a/count);
+}
+const faviconRows=Buffer.alloc(faviconSize*(faviconSize*4+1));
+for(let y=0;y<faviconSize;y++) {
+  const at=y*(faviconSize*4+1);faviconRows[at]=0;
+  faviconPixels.copy(faviconRows,at+1,y*faviconSize*4,(y+1)*faviconSize*4);
+}
+const faviconHeader=Buffer.alloc(13);
+faviconHeader.writeUInt32BE(faviconSize,0);faviconHeader.writeUInt32BE(faviconSize,4);
+faviconHeader[8]=8;faviconHeader[9]=6;faviconHeader[10]=0;faviconHeader[11]=0;faviconHeader[12]=0;
+const faviconPng=Buffer.concat([signature,makeChunk('IHDR',faviconHeader),makeChunk('IDAT',deflateSync(faviconRows,{level:9})),makeChunk('IEND',Buffer.alloc(0))]);
+writeFileSync(resolve(root,'public/assets/brand/denge-wallet-32.png'),faviconPng);
+console.log('Prepared Denge icons: 192x192 master and 32x32 favicon; cleaned '+cleaned+' pale edge pixels.');
