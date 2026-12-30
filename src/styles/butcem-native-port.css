@@ -922,3 +922,51 @@ html,body{overflow-x:clip}
   .premium-quick-action{flex-direction:column;gap:3px!important;padding:6px 2px!important}
   .premium-quick-action>span{width:23px;height:23px;flex-basis:23px}
 }
+
+
+/* Mobile dashboard cards: stack panels and keep headings on one balanced line. */
+@media(max-width:600px){
+  .premium-dashboard-grid{
+    display:grid!important;
+    width:100%!important;
+    min-width:0!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:12px!important;
+  }
+  .premium-dashboard-grid>.premium-panel{
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  .premium-dashboard-grid .premium-panel-heading{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    flex-wrap:nowrap!important;
+    gap:10px!important;
+  }
+  .premium-dashboard-grid .premium-panel-heading>div{
+    flex:1 1 auto!important;
+    min-width:0!important;
+  }
+  .premium-dashboard-grid .premium-panel-heading .premium-kicker,
+  .premium-dashboard-grid .premium-panel-heading h2{
+    white-space:normal!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+    hyphens:none!important;
+  }
+  .premium-dashboard-grid .premium-panel-heading h2{
+    font-size:16px!important;
+    line-height:1.25!important;
+    letter-spacing:-.025em!important;
+    max-width:none!important;
+  }
+  .premium-dashboard-grid .premium-panel-heading .premium-text-link{
+    flex:0 0 auto!important;
+    white-space:nowrap!important;
+    font-size:10px!important;
+  }
+}
