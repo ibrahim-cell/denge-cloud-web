@@ -2991,27 +2991,7 @@ function showReminderEditor(existing){
 }
 
 function cloudStatusInfo(s){const en=data.settings.language==='en';const map=en?{notConfigured:['Configuration required','warn'],signedOut:['Signed out','warn'],offline:['Offline','warn'],syncing:['Syncing…','warn'],synced:['Synced','ok'],queued:['Waiting','warn'],confirmation:['Email confirmation required','warn'],error:['Connection issue','err']}:{notConfigured:['Yapılandırma bekleniyor','warn'],signedOut:['Oturum kapalı','warn'],offline:['Çevrimdışı','warn'],syncing:['Eşitleniyor…','warn'],synced:['Eşitlendi','ok'],queued:['Beklemede','warn'],confirmation:['E-posta doğrulaması gerekli','warn'],error:['Bağlantı sorunu','err']};return map[s&&s.state]||[en?'Checking status':'Durum kontrol ediliyor','warn']}
-function cloudSettings(){
- const s=window.DengeCloud?window.DengeCloud.getStatus():{state:'notConfigured',message:data.settings.language==='en'?'Cloud module could not be loaded.':'Bulut modülü yüklenemedi.',configured:false};
- const prefs=window.DengeCloud&&window.DengeCloud.getSyncPreferences?window.DengeCloud.getSyncPreferences():{autoSync:true,retryMinutes:15};
- const [label,cls]=cloudStatusInfo(s),signed=!!s.userId,en=data.settings.language==='en';
- const autoLabel=en?'Automatic sync':'Otomatik eşitleme';
- const autoHint=en?'Send new records when online':'İnternet varken yeni kayıtları gönder';
- const retryLabel=en?'Retry after failure':'Hata sonrası yeniden deneme';
- const retryHint=prefs.autoSync!==false
-  ?(en?'6 attempts · pauses if all fail':'6 deneme · başarısızsa duraklatılır')
-  :(en?'Automatic sync off · manual sync only':'Otomatik kapalı · manuel eşitleme');
- const minutes=value=>en?value+' min':value+' dk';
- return '<section class="cloud-panel" id="cloudPanel">'
-  +'<div class="cloud-panel-head"><div class="cloud-panel-title"><span>'+sicon('cloud')+'</span><b>Denge Cloud</b></div><span class="cloud-state '+cls+'" id="cloudStatePill">'+esc(label)+'</span></div>'
-  +'<p id="cloudMessage">'+esc(s.message||'Telefon ve bilgisayarındaki kayıtları ortak hesapta eşitle.')+'</p>'
-  +'<div class="cloud-user" id="cloudUserEmail"'+(signed?'':' hidden')+'>'+esc(s.userEmail||'')+'</div>'
-  +'<div class="cloud-actions"><button type="button" class="primary-cloud" id="cloudAuthOpen"'+(signed?' hidden':'')+'>E-posta ile giriş / kayıt</button><button type="button" id="cloudSyncNow"'+(signed?'':' hidden')+'>Şimdi eşitle</button><button type="button" class="danger-cloud" id="cloudSignOut"'+(signed?'':' hidden')+'>Oturumu kapat</button></div>'
-  +'<div class="cloud-sync-preferences" id="cloudSyncPreferences"'+(signed?'':' hidden')+'>'
-  +'<div class="cloud-sync-pref-row"><div class="cloud-sync-pref-copy"><b>'+autoLabel+'</b><small>'+autoHint+'</small></div><button type="button" role="switch" aria-label="'+autoLabel+'" aria-checked="'+(prefs.autoSync?'true':'false')+'" class="switch cloud-auto-switch '+(prefs.autoSync?'on':'')+'" id="cloudAutoSyncToggle"><i></i></button></div>'
-  +'<div class="cloud-sync-pref-row cloud-retry-pref"><div class="cloud-retry-label"><b>'+retryLabel+'</b><small id="cloudRetryHint">'+retryHint+'</small></div><select id="cloudRetryMinutes" aria-label="'+retryLabel+'" class="cloud-retry-select"><option value="5" '+(prefs.retryMinutes===5?'selected':'')+'>'+minutes(5)+'</option><option value="15" '+(prefs.retryMinutes===15?'selected':'')+'>'+minutes(15)+'</option><option value="30" '+(prefs.retryMinutes===30?'selected':'')+'>'+minutes(30)+'</option></select></div>'
-  +'</div><p class="cloud-last-sync" id="cloudLastSync">'+(s.lastSyncAt?(en?'Last successful sync: ':'Son başarılı eşitleme: ')+esc(new Date(s.lastSyncAt).toLocaleString(en?'en-US':'tr-TR')):'')+'</p></section>';
-}
+function cloudSettings(){return '';}
 function isNativeAndroidBridge(){return !!(window.AndroidBridge&&typeof AndroidBridge.isNativeAndroid==='function'&&AndroidBridge.isNativeAndroid())}
 function isNativeBiometricAvailable(){
  if(!isNativeAndroidBridge()||typeof AndroidBridge.isBiometricAvailable!=='function')return false;
