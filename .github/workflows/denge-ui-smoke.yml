@@ -47,8 +47,6 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/service-worker.js
-          test -f dist/cloud-config.js
-          test -f dist/cloud-sync.js
           test -f dist/export-tools.js
           grep -q "denge-static-v1.4.7-vite-" dist/service-worker.js
           grep -q "const VITE_PRECACHE = \[" dist/service-worker.js
@@ -497,6 +495,57 @@ jobs:
                     JSON.stringify(afterBankReconcile));
                 }
                 await page.locator('.premium-content-inner [data-nav="profile"]').first().click();
+
+                // Full financial reset must clear every ledger/plan/history collection,
+                // keep app preferences, and must not create a new net-worth snapshot.
+                await goTo('settings');
+                await page.locator('#clearData').click();
+                await page.evaluate(() => {
+                  const bridge = window.__dengeCloudBridge;
+                  const state = JSON.parse(JSON.stringify(bridge.getData()));
+                  state.transactions = [{ id: 'reset-smoke-tx', type: 'income', amount: 999, account: 'Nakit', name: 'Reset test' }];
+                  state.expectedIncomes = [{ id: 'reset-smoke-expected', status: 'pending', amount: 10 }];
+                  state.netWorthHistory = [{ date: '2026-12-01', value: 999 }];
+                  state.creditPlans = [{ id: 'reset-smoke-credit', status: 'active' }];
+                  state.notifications = [{ id: 'reset-smoke-notification', title: 'Reset test' }];
+                  state.reconciliationPeriods = [{ id: 'reset-smoke-period' }];
+                  state.reconciliationDrafts = [{ id: 'reset-smoke-draft' }];
+                  state.currentReconciliation = { id: 'reset-smoke-current' };
+                  state.debts = [{ id: 'reset-smoke-debt' }];
+                  state.goals = [{ id: 'reset-smoke-goal' }];
+                  state.recurring = [{ id: 'reset-smoke-recurring' }];
+                  state.reminders = [{ id: 'reset-smoke-reminder' }];
+                  state.budgets = { 'Reset test': 100 };
+                  state.settings = Object.assign({}, state.settings, { theme: 'Koyu', language: 'tr', currency: 'TRY' });
+                  bridge.setData(state);
+                });
+                await page.locator('#clearConfirm').click();
+                await page.waitForFunction(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  return state.transactions.length === 0 && state.expectedIncomes.length === 0 &&
+                    state.creditPlans.length === 0 && state.notifications.length === 0 &&
+                    state.reconciliationPeriods.length === 0 && state.reconciliationDrafts.length === 0 &&
+                    state.currentReconciliation === null && state.debts.length === 0 &&
+                    state.goals.length === 0 && state.recurring.length === 0 && state.reminders.length === 0 &&
+                    Object.keys(state.budgets).length === 0 && state.netWorthHistory.length === 0;
+                }, null, { timeout: 7000 });
+                const clearedState = await page.evaluate(() => {
+                  const state = window.__dengeCloudBridge.getData();
+                  return {
+                    accounts: state.accounts.map(account => ({ name: account.name, balance: account.balance, openingBalance: account.openingBalance })),
+                    theme: state.settings.theme,
+                    language: state.settings.language,
+                    currency: state.settings.currency,
+                    transactionCount: state.transactions.length,
+                    netWorthHistoryCount: state.netWorthHistory.length
+                  };
+                });
+                if (clearedState.accounts.length !== 3 ||
+                    clearedState.accounts.some(account => Number(account.balance) !== 0 || Number(account.openingBalance) !== 0) ||
+                    clearedState.theme !== 'Koyu' || clearedState.language !== 'tr' || clearedState.currency !== 'TRY' ||
+                    clearedState.transactionCount !== 0 || clearedState.netWorthHistoryCount !== 0) {
+                  throw new Error(target.name + ': complete reset failed or preferences were lost: ' + JSON.stringify(clearedState));
+                }
 
                 const analysisRequests = lazyModuleRequests.filter(url => url.includes('analysis-page-'));
                 const auxiliaryRequests = lazyModuleRequests.filter(url => url.includes('auxiliary-pages-'));
