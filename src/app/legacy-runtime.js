@@ -1013,6 +1013,17 @@ function txRow(t,del=false){
 }
 function header(title,back,add){return '<div class="header"><button class="iconbtn" data-nav="'+(back||'')+'">'+(back?'‹':'')+'</button><h1>'+title+'</h1><span class="header-actions">'+(add?'<button class="round" data-nav="add">＋</button>':'')+'</span></div>'}
 function quickAddFab(){return '<button type="button" class="quick-add-fab" id="quickAddFab" aria-label="Hızlı işlem ekle" title="Hızlı işlem ekle">'+sicon('plus')+'</button>'}
+function showQuickAddChooser(){
+ if(document.getElementById('quickAddChooser'))return;
+ const html='<div class="quick-add-chooser-backdrop" id="quickAddChooser"><section class="quick-add-chooser" role="dialog" aria-modal="true" aria-labelledby="quickAddChooserTitle"><div class="quick-add-chooser-handle"></div><div class="quick-add-chooser-head"><div><h3 id="quickAddChooserTitle">Yeni işlem</h3><p>Ne eklemek istiyorsun?</p></div><button type="button" class="quick-add-chooser-close" aria-label="Kapat">×</button></div><div class="quick-add-chooser-options"><button type="button" class="quick-add-choice income" data-quick-kind="income"><span class="quick-add-choice-icon">'+sicon('income')+'</span><span><b>Gelir</b><small>Yeni gelir kaydı oluştur</small></span><span class="quick-add-choice-arrow">›</span></button><button type="button" class="quick-add-choice expense" data-quick-kind="expense"><span class="quick-add-choice-icon">'+sicon('expense')+'</span><span><b>Gider</b><small>Yeni gider kaydı oluştur</small></span><span class="quick-add-choice-arrow">›</span></button></div></section></div>';
+ document.body.insertAdjacentHTML('beforeend',html);
+ const modal=document.getElementById('quickAddChooser'),close=()=>{modal.classList.add('closing');setTimeout(()=>modal.remove(),180)};
+ modal.querySelector('.quick-add-chooser-close').onclick=close;
+ modal.onclick=e=>{if(e.target===modal)close()};
+ modal.querySelectorAll('[data-quick-kind]').forEach(btn=>btn.onclick=()=>{const kind=btn.dataset.quickKind;modal.remove();window.homeAddType=kind;nav('add')});
+ const onKey=e=>{if(e.key==='Escape'&&document.getElementById('quickAddChooser')){close();document.removeEventListener('keydown',onKey)}};
+ document.addEventListener('keydown',onKey);
+}
 function navSvg(name){const a={home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8 12 4l8.5 6.8v8.2a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 19z"/><path d="M9.2 20.5v-6h5.6v6"/></svg>',transactions:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="15" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>',analysis:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5" y="12" width="3.2" height="6" rx="1.1" fill="currentColor" opacity=".55" stroke="none"/><rect x="10.4" y="8.5" width="3.2" height="9.5" rx="1.1" fill="currentColor" opacity=".72" stroke="none"/><rect x="15.8" y="5" width="3.2" height="13" rx="1.1" fill="currentColor" opacity=".9" stroke="none"/><path d="m4.8 9.8 4.1-2.7 3.4 1.6 6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.8 3.7h2.7v2.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z"/><path d="m19.2 13.3 1.2 1-.9 1.6-1.5-.5a7.3 7.3 0 0 1-1.8 1l-.2 1.6h-1.9l-.4-1.5a7.5 7.5 0 0 1-2.1 0l-.4 1.5h-1.9l-.2-1.6a7.3 7.3 0 0 1-1.8-1l-1.5.5-.9-1.6 1.2-1a7.3 7.3 0 0 1 0-2.6l-1.2-1 .9-1.6 1.5.5a7.3 7.3 0 0 1 1.8-1l.2-1.6h1.9l.4 1.5a7.5 7.5 0 0 1 2.1 0l.4-1.5h1.9l.2 1.6a7.3 7.3 0 0 1 1.8 1l1.5-.5.9 1.6-1.2 1a7.3 7.3 0 0 1 0 2.6Z"/></svg>',profile:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>'};return a[name]||a.home}
 var transactionSortCacheSource=null,transactionSortCache=null;
 function invalidateTransactionSortCache(){transactionSortCacheSource=null;transactionSortCache=null;}
@@ -4536,7 +4547,7 @@ function bind(){
      transactionsView='history';filter='activity';q='';searchOpen=false;nav('transactions');return;
     }
     if(target.closest('#quickAddFab')){
-     event.preventDefault();event.stopImmediatePropagation();window.homeAddType=null;nav('add');
+     event.preventDefault();event.stopImmediatePropagation();showQuickAddChooser();
     }
    },true);
   }
@@ -4546,7 +4557,7 @@ function bind(){
   const expected=document.querySelector('[data-home-expected-income]');
   if(expected)expected.onclick=()=>{transactionsView='expected';expectedIncomeFilter='pending';page='transactions';render(true)};
   const fab=document.getElementById('quickAddFab');
-  if(fab)fab.onclick=()=>{window.homeAddType=null;nav('add')};
+  if(fab)fab.onclick=()=>showQuickAddChooser();
   const noteSave=document.getElementById('saveWidgetNote');
   if(noteSave)noteSave.onclick=()=>{const input=document.getElementById('widgetNoteInput');data.widgetNote=String(input&&input.value||'').trim().slice(0,100);save();render();toast(data.widgetNote?'Widget notu kaydedildi.':'Widget notu temizlendi.')};
  };
