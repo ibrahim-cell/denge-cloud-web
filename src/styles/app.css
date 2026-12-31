@@ -4879,3 +4879,79 @@ body.dark .credit-summary-pay-btn{border-color:#6450b8;background:linear-gradien
 
 /* Shared clean-edge treatment for the Denge app icon across every screen. */
 img[src*="denge-wallet-192.png"]{background-color:#0C1A35!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:18%!important;object-fit:contain}
+
+
+/* Kredi Merkezi — iOS inspired refinement */
+.credit-center-page{padding:4px 0 28px;max-width:980px;margin:0 auto}
+.credit-center-head{gap:12px;margin:2px 0 18px;padding:0 2px 14px;border-bottom:1px solid var(--border-color,#2b2e3d)}
+.credit-center-head>.iconbtn{width:42px;height:42px;flex:0 0 42px;border-radius:15px;background:var(--surface-2,#1a1c29);border:1px solid var(--border-color,#303345);font-size:21px}
+.credit-center-head>div{min-width:0;flex:1}
+.credit-center-head h1{font-size:clamp(18px,2.5vw,23px);letter-spacing:-.55px;font-weight:800}
+.credit-center-head p{font-size:11px;line-height:1.4;margin-top:5px}
+.credit-center-hero{position:relative;overflow:hidden;min-height:132px;padding:22px 20px;border:1px solid rgba(160,174,210,.2);border-radius:26px;background:radial-gradient(ellipse at 92% 12%,rgba(92,137,202,.24),transparent 42%),linear-gradient(135deg,#202c40 0%,#25364b 54%,#1c293b 100%);box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.credit-center-hero:after{content:"";position:absolute;width:180px;height:180px;right:38px;top:-112px;border:1px solid rgba(255,255,255,.08);border-radius:50%;box-shadow:0 0 0 22px rgba(255,255,255,.025),0 0 0 44px rgba(255,255,255,.018);pointer-events:none}
+.credit-center-hero>div:first-child{position:relative;z-index:1}
+.credit-center-hero span{font-size:12px;color:#c0ccdd}
+.credit-center-hero strong{font-size:clamp(28px,4vw,34px);font-weight:780;letter-spacing:-1.1px;margin:8px 0 5px;font-variant-numeric:tabular-nums}
+.credit-center-hero small{font-size:10px;color:#aebdd0}
+.credit-center-orbit{position:relative;z-index:1;width:52px;height:52px;border-radius:18px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.13);color:#d3def0;backdrop-filter:blur(12px)}
+.credit-center-summary{gap:9px;margin:12px 0 14px}
+.credit-center-summary>div{padding:13px 12px;min-height:88px;border-radius:19px;background:var(--surface-2,#191b28);border:1px solid var(--border-color,#2b2e3d);box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.credit-center-summary small{font-size:10px;line-height:1.35;min-height:28px;color:var(--text-secondary,#a1a8ba)}
+.credit-center-summary b{font-size:clamp(13px,1.8vw,16px);letter-spacing:-.25px;margin-top:7px;font-variant-numeric:tabular-nums}
+.credit-center-summary .credit-summary-pay-btn{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:8px;padding:7px 8px;border-radius:11px;background:#292744;color:#bcb4ff;font-size:10px;font-weight:750}
+.credit-center-summary .credit-summary-pay-btn:disabled{opacity:.42}
+.credit-center-actions{gap:9px;margin:0 0 22px}
+.credit-center-actions button{min-height:82px;padding:13px 6px;border-radius:19px;background:var(--surface-2,#191b28);border:1px solid var(--border-color,#2b2e3d);color:var(--text-primary,#edf0fa);box-shadow:0 3px 12px rgba(0,0,0,.05);transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.credit-center-actions button:active{transform:scale(.97)}
+.credit-center-actions button span{width:36px;height:36px;border-radius:13px;background:#292640;color:#bcb3ff}
+.credit-center-actions b{font-size:10px;font-weight:700;letter-spacing:-.1px}
+.credit-upcoming-section,.credit-plans-section{margin-top:22px}
+.credit-upcoming-section .section-title,.credit-plans-section .section-title{margin:0 2px 10px}
+.credit-upcoming-section .section-title h2,.credit-plans-section .section-title h2{font-size:15px;letter-spacing:-.25px;font-weight:780}
+.credit-upcoming-row{grid-template-columns:76px minmax(0,1fr) auto auto;gap:10px;padding:13px 14px;border-radius:17px;background:var(--surface-2,#191b28);border:1px solid var(--border-color,#2b2e3d)}
+.credit-upcoming-row b{font-size:11px}
+.credit-upcoming-row small{font-size:10px}
+.credit-upcoming-row>strong{font-size:13px;font-variant-numeric:tabular-nums}
+.credit-plan-card{padding:15px;margin-bottom:10px;border-radius:21px;background:var(--surface-2,#191b28);border:1px solid var(--border-color,#2b2e3d);box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.credit-plan-top{gap:11px}
+.credit-plan-icon{width:42px;height:42px;border-radius:14px}
+.credit-plan-heading b{font-size:13px;letter-spacing:-.15px}
+.credit-plan-heading small{font-size:10px}
+.credit-plan-badge{padding:6px 9px;border-radius:999px;font-size:9px}
+.credit-plan-metrics{gap:10px;margin-top:14px;padding:13px 0;border-color:var(--border-color,#2b2e3d)}
+.credit-plan-metrics small{font-size:9px}
+.credit-plan-metrics b{font-size:12px;font-variant-numeric:tabular-nums}
+.credit-plan-foot{padding:10px 1px 2px;font-size:10px}
+.credit-schedule-details{margin-top:11px;padding-top:11px;border-color:var(--border-color,#2b2e3d)}
+.credit-schedule-details summary{font-size:11px}
+.credit-installment-row{grid-template-columns:86px minmax(0,1fr) auto;gap:9px;padding:11px 2px;border-color:var(--border-color,#2b2e3d)}
+.credit-installment-row b{font-size:11px}
+.credit-installment-row small{font-size:9px}
+.credit-installment-row strong{font-size:12px}
+.credit-pay-btn{padding:7px 10px;border-radius:10px;font-size:10px}
+.credit-empty{padding:17px 15px;border-radius:17px;background:var(--surface-2,#191b28);border:1px solid var(--border-color,#2b2e3d);border-style:solid;color:var(--text-secondary,#a1a8ba);font-size:11px}
+.credit-center-note{margin-top:18px;padding:13px 14px;border-radius:15px;font-size:10px}
+@media(max-width:520px){
+ .credit-center-page{padding-bottom:30px}
+ .credit-center-head{margin-bottom:14px}
+ .credit-center-hero{min-height:126px;padding:19px 16px;border-radius:23px}
+ .credit-center-orbit{width:46px;height:46px;border-radius:16px}
+ .credit-center-summary{gap:7px}
+ .credit-center-summary>div{padding:11px 9px;min-height:84px;border-radius:16px}
+ .credit-center-summary small{font-size:9px;min-height:27px}
+ .credit-center-summary b{font-size:12px}
+ .credit-center-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:20px}
+ .credit-center-actions button{min-height:76px;flex-direction:row;justify-content:flex-start;gap:10px;padding:11px 12px;border-radius:17px}
+ .credit-center-actions button span{width:36px;height:36px;flex:0 0 36px}
+ .credit-center-actions b{text-align:left;font-size:11px}
+ .credit-upcoming-row{grid-template-columns:68px minmax(0,1fr) auto;gap:8px;padding:12px}
+ .credit-upcoming-row .credit-state{grid-column:2/4;justify-self:start}
+ .credit-upcoming-row>strong{grid-column:3;grid-row:1}
+ .credit-plan-card{padding:13px;border-radius:19px}
+ .credit-plan-metrics{gap:6px}
+ .credit-plan-metrics b{font-size:10px}
+ .credit-plan-metrics small{font-size:8px}
+ .credit-installment-row{grid-template-columns:72px minmax(0,1fr) auto;gap:6px}
+}
+@media(max-width:360px){.credit-center-summary{grid-template-columns:1fr 1fr}.credit-center-summary>div:last-child{grid-column:1/-1;min-height:62px}.credit-center-summary>div:last-child small{min-height:0}.credit-center-actions button{padding:10px}.credit-upcoming-row{grid-template-columns:1fr auto}.credit-upcoming-row>div:nth-child(2){grid-column:1/-1;grid-row:2}.credit-upcoming-row>strong{grid-column:2;grid-row:1}.credit-upcoming-row .credit-state{grid-column:1/-1;grid-row:3}}
