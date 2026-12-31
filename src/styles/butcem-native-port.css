@@ -970,3 +970,41 @@ html,body{overflow-x:clip}
     font-size:10px!important;
   }
 }
+
+
+/* iOS-style credit liability hero */
+.credit-center-hero{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  min-height:138px;padding:17px 18px;border:1px solid rgba(185,202,224,.18);
+  border-radius:23px;overflow:hidden;color:#f4f7fc;
+  background:linear-gradient(135deg,#19283a 0%,#24394f 58%,#1d2c40 100%);
+  box-shadow:0 10px 26px rgba(7,16,30,.16);
+}
+.credit-center-hero:after{content:none}
+.credit-center-hero-main{position:relative;z-index:1;display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start}
+.credit-center-hero-heading{display:flex;align-items:center;gap:10px;margin-bottom:9px;min-width:0}
+.credit-center-hero-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.08);color:#dbe8f8}
+.credit-center-hero-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.credit-center-hero-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.credit-center-hero .credit-center-hero-title{display:block;color:#f4f7fc;font-size:13px;line-height:1.2;font-weight:750;letter-spacing:-.15px}
+.credit-center-hero .credit-center-hero-caption{display:block;color:#aebed1;font-size:10.5px;line-height:1.25}
+.credit-center-hero-main>strong{display:block;margin:0 0 3px;color:#fff;font-size:clamp(29px,4vw,34px);font-weight:790;line-height:1.12;letter-spacing:-1.1px;font-variant-numeric:tabular-nums}
+.credit-center-hero .credit-center-hero-footnote{display:block;color:#91a6bd;font-size:10px;line-height:1.3}
+.credit-center-toggle{position:relative;z-index:2;display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;padding:0;border:1px solid rgba(255,255,255,.13);border-radius:50%;background:rgba(255,255,255,.09);color:#e4edf8;cursor:pointer;transition:background .18s ease,transform .18s ease}
+.credit-center-toggle:active{transform:scale(.94)}
+.credit-center-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
+.credit-center-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.credit-center-content{min-width:0}
+.credit-center-content[hidden]{display:none!important}
+@media(max-width:520px){
+  .credit-center-hero{min-height:130px;padding:16px 14px;border-radius:21px;gap:10px}
+  .credit-center-hero-heading{gap:9px;margin-bottom:8px}
+  .credit-center-hero-icon{width:36px;height:36px;flex-basis:36px;border-radius:12px}
+  .credit-center-hero .credit-center-hero-title{font-size:12.5px}
+  .credit-center-hero .credit-center-hero-caption{font-size:10px}
+  .credit-center-hero-main>strong{font-size:29px}
+  .credit-center-toggle{width:36px;height:36px;flex-basis:36px}
+}
+@media(prefers-reduced-motion:reduce){
+  .credit-center-toggle,.credit-center-toggle svg{transition:none}
+}
