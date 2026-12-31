@@ -4955,3 +4955,28 @@ img[src*="denge-wallet-192.png"]{background-color:#0C1A35!important;border:0!imp
  .credit-installment-row{grid-template-columns:72px minmax(0,1fr) auto;gap:6px}
 }
 @media(max-width:360px){.credit-center-summary{grid-template-columns:1fr 1fr}.credit-center-summary>div:last-child{grid-column:1/-1;min-height:62px}.credit-center-summary>div:last-child small{min-height:0}.credit-center-actions button{padding:10px}.credit-upcoming-row{grid-template-columns:1fr auto}.credit-upcoming-row>div:nth-child(2){grid-column:1/-1;grid-row:2}.credit-upcoming-row>strong{grid-column:2;grid-row:1}.credit-upcoming-row .credit-state{grid-column:1/-1;grid-row:3}}
+
+
+/* iOS bottom sheet for FAB income/expense chooser */
+.quick-add-chooser-backdrop{position:fixed;inset:0;z-index:100020;display:flex;align-items:flex-end;justify-content:center;padding:14px 12px max(14px,env(safe-area-inset-bottom));background:rgba(5,8,17,.52);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:quickChooserFade .18s ease}
+.quick-add-chooser-backdrop.closing{opacity:0;transition:opacity .18s ease}
+.quick-add-chooser{width:min(100%,520px);padding:10px 16px 18px;border:1px solid rgba(255,255,255,.09);border-radius:27px;background:var(--surface-1,#191b28);color:var(--text-primary,#f2f3fa);box-shadow:0 -12px 48px rgba(0,0,0,.28);animation:quickChooserRise .24s cubic-bezier(.2,.8,.2,1)}
+.quick-add-chooser-handle{width:38px;height:5px;border-radius:99px;margin:2px auto 16px;background:rgba(150,157,178,.42)}
+.quick-add-chooser-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.quick-add-chooser-head h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.45px}
+.quick-add-chooser-head p{margin:4px 0 0;font-size:12px;color:var(--text-secondary,#9da5b8)}
+.quick-add-chooser-close{width:34px;height:34px;border:0;border-radius:50%;background:var(--surface-2,#252838);color:var(--text-secondary,#aab1c3);font-size:23px;line-height:1}
+.quick-add-chooser-options{display:grid;gap:10px}
+.quick-add-choice{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:12px 14px;border:1px solid var(--border-color,#303345);border-radius:19px;background:var(--surface-2,#202333);color:var(--text-primary,#f2f3fa);text-align:left}
+.quick-add-choice:active{transform:scale(.985)}
+.quick-add-choice-icon{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:15px}
+.quick-add-choice-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.quick-add-choice.income .quick-add-choice-icon{background:rgba(45,180,125,.14);color:#58d6a0}
+.quick-add-choice.expense .quick-add-choice-icon{background:rgba(235,91,112,.14);color:#ff8797}
+.quick-add-choice>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.quick-add-choice b{font-size:14px;font-weight:800}
+.quick-add-choice small{font-size:11px;color:var(--text-secondary,#9da5b8)}
+.quick-add-choice-arrow{font-size:25px;color:var(--text-secondary,#8e96aa);line-height:1}
+@keyframes quickChooserFade{from{opacity:0}to{opacity:1}}
+@keyframes quickChooserRise{from{transform:translateY(28px);opacity:.7}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.quick-add-chooser-backdrop,.quick-add-chooser{animation:none}}
