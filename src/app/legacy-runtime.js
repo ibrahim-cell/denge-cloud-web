@@ -173,7 +173,7 @@ function suggestCategoryIcon(name){
 }
 function getCategoryIcon(name){return sicon(getCategoryIconKey(name))}
 function icoIcon(k){return getCategoryIcon(k);} // legacy helper
-function save(){invalidateTransactionSortCache();try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();try{refreshSmartNotifications({persist:false})}catch(e){console.warn('Bildirim merkezi güncellenemedi:',e)}localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
+function save(options={}){invalidateTransactionSortCache();try{migrateFutureIncomeTransactions()}catch(e){console.warn('Gelecek tarihli gelir göçü başarısız:',e)}if(options.skipNetWorthSnapshot!==true&&typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();try{refreshSmartNotifications({persist:false})}catch(e){console.warn('Bildirim merkezi güncellenemedi:',e)}localStorage.setItem(KEY,JSON.stringify(data));try{if(window.DengeCloud&&typeof window.DengeCloud.localSave==='function')window.DengeCloud.localSave(data)}catch(e){console.warn('Denge Cloud kuyruğu güncellenemedi:',e)}try{syncNativeFinanceSchedule();checkBudgetThresholdAlerts();checkExpectedIncomeAlerts();syncNativeHomeWidget()}catch(e){console.warn('Denge Android widget güncellenemedi:',e)}}
 function cloneDengeData(value){return JSON.parse(JSON.stringify(value==null?{}:value))}
 window.__dengeCloudBridge={
  getData:()=>data,
@@ -4730,51 +4730,57 @@ function showPinUnlock(){
  else revealPin();
 }
 function showClearDataConfirm(){
- const cloud=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
- const signedIn=!!(cloud&&cloud.userId);
  const en=data.settings.language==='en';
- const title=en?'Clear financial data':'Verileri temizle';
- const description=signedIn
-  ?(en?'This clears financial records on this device and sends the empty state to your Denge Cloud account and other devices. This cannot be undone.':'Bu cihazdaki finansal kayıtlar temizlenecek ve boş durum Denge Cloud hesabına, ardından diğer cihazlarına gönderilecek. Bu işlem geri alınamaz.')
-  :(en?'This clears financial data only on this device. Sign in to Denge Cloud to synchronize changes across devices.':'Bu işlem yalnızca bu cihazdaki finansal verileri temizler. Değişikliği diğer cihazlara göndermek için Denge Cloud hesabına giriş yapmalısın.');
- const html='<div class="settings-modal" id="clearDataModal"><div class="confirm-card"><div class="confirm-icon">'+sicon('trash')+'</div><h3>'+title+'</h3><p>'+description+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="clearCancel">'+(en?'Cancel':'Vazgeç')+'</button><button type="button" class="confirm-danger" id="clearConfirm">'+(en?'Clear data':'Verileri Sil')+'</button></div></div></div>';
+ const title=en?'Clear all financial data':'Tüm finansal verileri sıfırla';
+ const description=en
+  ?'This permanently clears transactions, accounts, balances, credit plans, debts, budgets, goals, reminders, notification history and reconciliation records on this device. App appearance and language preferences stay.'
+  :'Bu işlem cihazdaki tüm finansal kayıtları temizler: işlemler, hesaplar ve bakiyeler, kredi planları, borç/alacaklar, bütçeler, hedefler, hatırlatmalar, bildirim geçmişi ve mutabakat kayıtları. Tema, dil ve uygulama tercihlerin korunur.';
+ const html='<div class="settings-modal" id="clearDataModal"><div class="confirm-card"><div class="confirm-icon">'+sicon('trash')+'</div><h3>'+title+'</h3><p>'+description+'</p><div class="confirm-actions"><button type="button" class="confirm-cancel" id="clearCancel">'+(en?'Cancel':'Vazgeç')+'</button><button type="button" class="confirm-danger" id="clearConfirm">'+(en?'Clear all data':'Hepsini sıfırla')+'</button></div></div></div>';
  document.body.insertAdjacentHTML('beforeend',html);
  const modal=document.getElementById('clearDataModal'),button=document.getElementById('clearConfirm');
  document.getElementById('clearCancel').onclick=()=>modal.remove();
- button.onclick=async()=>{
+ button.onclick=()=>{
   if(button.disabled)return;
   button.disabled=true;
   const previous=data.settings||{};
   data={
-   transactions:[],expectedIncomes:[],netWorthHistory:[],
-   accounts:[{id:1,name:'Nakit',balance:0,openingBalance:0},{id:2,name:'Banka',balance:0,openingBalance:0},{id:3,name:'Kredi Kartı',balance:0,openingBalance:0}],
+   widgetNote:'',
+   transactions:[],
+   expectedIncomes:[],
+   netWorthHistory:[],
+   creditPlans:[],
+   notifications:[],
+   reconciliationPeriods:[],
+   reconciliationDrafts:[],
+   currentReconciliation:null,
+   accounts:[
+    {id:1,name:'Nakit',type:'cash',balance:0,openingBalance:0},
+    {id:2,name:'Banka',type:'bank',balance:0,openingBalance:0},
+    {id:3,name:'Kredi Kartı',type:'credit',balance:0,openingBalance:0,creditLimit:0}
+   ],
    categories:{income:['Maaş','Ek Gelir','Yatırım','Freelance','Diğer'],expense:['Market','Fatura','Ulaşım','Yemek','Alışveriş','Eğlence','Sağlık','Diğer']},
-   budgets:{},debts:[],goals:[],recurring:[],categoryIcons:{},
-   _denge_deleted:previous._denge_deleted||{},
-   settings:{theme:previous.theme||'Açık',notifications:previous.notifications!==false,currency:previous.currency||'TRY',security:false,pin:'',profileName:previous.profileName||'',profilePhoto:previous.profilePhoto||'',language:previous.language||'tr'}
+   budgets:{},
+   debts:[],
+   goals:[],
+   recurring:[],
+   reminders:[],
+   categoryIcons:{},
+   _denge_deleted:{},
+   settings:Object.assign({},previous,{security:false,pin:''})
   };
-  save();modal.remove();page='home';render();
-  const current=window.DengeCloud&&window.DengeCloud.getStatus?window.DengeCloud.getStatus():null;
-  if(current&&current.userId){
-   if(navigator.onLine){
-    try{
-     await window.DengeCloud.syncNow();
-     updateCloudPanel();
-     toast(en?'Financial data cleared and synchronized to your account.':'Veriler temizlendi ve Denge Cloud hesabına eşitlendi.');
-    }catch(error){
-     updateCloudPanel();
-     showAlertCard(window.DengeCloud&&window.DengeCloud.getLocalizedError?window.DengeCloud.getLocalizedError(error):(error.message||'Eşitleme tamamlanamadı.'),'Denge Cloud','error');
-    }
-   }else{
-    toast(en?'Data cleared on this device. Cloud sync is queued until you reconnect.':'Veriler bu cihazda temizlendi. İnternet gelince buluta gönderilecek.');
-   }
-  }else{
-   toast(en?'Data cleared on this device only.':'Veriler yalnızca bu cihazda temizlendi.');
-  }
+  try{
+   localStorage.removeItem('denge-expected-income-alerts-v1');
+   localStorage.removeItem('denge-budget-alert-state-v1');
+  }catch(error){console.warn('Eski bildirim sayaçları temizlenemedi:',error)}
+  // Do not create a fresh net-worth history point as part of the reset itself.
+  save({skipNetWorthSnapshot:true});
+  modal.remove();
+  page='home';
+  render(true);
+  toast(en?'All financial data was reset on this device.':'Tüm finansal veriler bu cihazda sıfırlandı.');
  };
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
-
 function showGoalModal(){
  const html='<div class="settings-modal form-editor-overlay" id="goalModal"><section class="quick-add-sheet form-editor-sheet" role="dialog" aria-modal="true"><div class="form-editor-handle" aria-hidden="true"></div><div class="settings-modal-card goal-modal-card form-editor-card"><div class="picker-title"><span class="picker-modal-icon">'+sicon('target')+'</span><div><h3>Finansal hedef ekle</h3><p>Hedefini belirle, düzenli katkı planla.</p></div></div><div class="goal-fields"><div class="goal-field"><label>Hedef adı</label><input id="goalName" maxlength="70" placeholder="Örn. Yeni telefon"></div><div class="goal-field"><label>Hedef tutarı</label><input id="goalTarget" inputmode="decimal" placeholder="2.000"></div><div class="goal-field"><label>Mevcut birikim</label><input id="goalSaved" inputmode="decimal" placeholder="0"></div><div class="goal-field"><label>Hedef tarihi</label><input id="goalDate" type="date"></div><div class="goal-field"><label>Otomatik aylık katkı (isteğe bağlı)</label><input id="goalAutoAmount" inputmode="decimal" placeholder="0"></div><div class="goal-field"><label>Her ay hangi gün katkı işlensin?</label><input id="goalAutoDay" type="number" min="1" max="28" value="1"></div></div><div class="goal-actions"><button type="button" class="goal-cancel" id="goalCancel">Vazgeç</button><button type="button" class="goal-primary" id="goalSave">Hedefi Kaydet</button></div></div></section></div>'
  document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('goalModal');
