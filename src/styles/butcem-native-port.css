@@ -1008,3 +1008,76 @@ html,body{overflow-x:clip}
 @media(prefers-reduced-motion:reduce){
   .credit-center-toggle,.credit-center-toggle svg{transition:none}
 }
+
+
+/* Mobile transaction editor: native iOS bottom sheet */
+@media(max-width:699px){
+  #quickAddOverlay.quick-add-overlay{
+    align-items:flex-end!important;
+    justify-content:center!important;
+    padding:6px 0 0!important;
+    overflow:hidden;
+  }
+  #quickAddOverlay .quick-add-sheet{
+    width:100%!important;
+    max-width:620px!important;
+    max-height:calc(var(--app-visual-viewport-height,100dvh) - 6px)!important;
+    margin:0 auto!important;
+    border-radius:27px 27px 0 0!important;
+    border-bottom:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    transform-origin:bottom center;
+  }
+  #quickAddOverlay .quick-add-sheet-handle{
+    position:sticky;
+    top:0;
+    z-index:8;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:27px;
+    margin:0;
+    padding:7px 0 5px;
+    border-radius:27px 27px 0 0;
+    background:var(--surface,#181a27);
+    cursor:grab;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  #quickAddOverlay .quick-add-sheet-handle:before{
+    content:"";
+    display:block;
+    width:37px;
+    height:4px;
+    border-radius:99px;
+    background:rgba(150,160,180,.48);
+  }
+  #quickAddOverlay .quick-add-sheet .add-page{
+    padding-top:5px!important;
+    padding-bottom:calc(16px + env(safe-area-inset-bottom))!important;
+  }
+  #quickAddOverlay .quick-add-sheet .add-header{
+    top:-5px;
+    margin-top:-5px;
+    padding-top:10px;
+    border-radius:0;
+  }
+  #quickAddOverlay .quick-add-sheet .add-page .save-tx{
+    position:sticky!important;
+    bottom:env(safe-area-inset-bottom)!important;
+    z-index:7;
+    box-shadow:0 -8px 18px var(--surface,#181a27)!important;
+  }
+  #quickAddOverlay .quick-add-sheet .add-form{
+    padding-bottom:4px;
+  }
+}
+@media(min-width:700px){
+  #quickAddOverlay .quick-add-sheet-handle{display:none}
+}
