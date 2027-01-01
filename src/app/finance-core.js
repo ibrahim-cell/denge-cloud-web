@@ -724,14 +724,17 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
       t.type || ((t.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       applyTransferToBalancesCore(out, t, (transaction, accountName) =>
-        !!((transaction && transaction.ysTipTransfer === true &&
-             String(accountName) === String(transferAccountsOfCore(transaction).from || '')) ||
-           (accountBaselines.has(String(accountName)) &&
+        !!(
+          (transaction && transaction.ysTipTransfer === true &&
+            String(accountName) === String(transferAccountsOfCore(transaction).from || '')) ||
+          (accountBaselines.has(String(accountName)) &&
             !isAfterCashReconciliationCore(accountBaselines.get(String(accountName)), transaction, cutoff)) ||
-           (ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
-            ((ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) ||
-)))
-      );
+          (ysCashAccount &&
+            String(accountName) === String(ysCashAccount.name || '') &&
+            ysCashLedgerStartAt &&
+            !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt))
+        )
+      )
       return;
     }
     const account = String(t.account || '');
