@@ -3953,16 +3953,17 @@ function creditTextRows(text){
  const x=String(text||'').replace(/\\r/g,''),low=x.toLocaleLowerCase('tr-TR'),out=[];
  const taxDocument=low.includes('borç taksitli detay listesi')||low.includes('vergi türü');
  if(taxDocument){
+  const taxRowPattern=/(?<!\\d)(\\d{1,2})\\s+(\\d{8})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})(?!\\d)/g;
   x.split('\\n').forEach(line=>{
-   const cells=line.trim().split(/\\s+/);if(cells.length<6)return;
-   const number=Number(cells[0]),rawDate=String(cells[1]||'');
-   if(!Number.isInteger(number)||number<1||number>600||!/^\\d{8}$/.test(rawDate))return;
-   const dueDate=creditDate(rawDate.slice(6,8)+'/'+rawDate.slice(4,6)+'/'+rawDate.slice(0,4));
-   const values=cells.slice(2).map(creditNumber).filter(Number.isFinite);
-   if(!dueDate||values.length<4)return;
-   const [principal,delay,discount,amount]=values;
-   if(amount<=0||principal<0||delay<0||discount<0)return;
-   out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
+   for(const match of line.matchAll(taxRowPattern)){
+    const number=Number(match[1]),rawDate=match[2];
+    const dueDate=creditDate(rawDate.slice(6,8)+'/'+rawDate.slice(4,6)+'/'+rawDate.slice(0,4));
+    const values=match.slice(3,7).map(creditNumber);
+    if(!Number.isInteger(number)||number<1||number>600||!dueDate||values.some(value=>!Number.isFinite(value)))continue;
+    const [principal,delay,discount,amount]=values;
+    if(amount<=0||principal<0||delay<0||discount<0)continue;
+    out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
+   }
   });
   return {kind:'tax',rows:out};
  }
