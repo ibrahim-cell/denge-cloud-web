@@ -3988,8 +3988,37 @@ function showCreditImportModal(){
  document.body.insertAdjacentHTML('beforeend',html);const m=document.getElementById('creditImportModal'),status=m.querySelector('#creditImportStatus'),preview=m.querySelector('#creditImportPreview'),fields=m.querySelector('#creditImportFields'),confirm=m.querySelector('#creditImportConfirm');let parsed=null,meta=null;m.querySelector('#creditImportCancel').onclick=()=>m.remove();
  async function readFile(file){
   const ext=file.name.split('.').pop().toLowerCase();
-  if(ext==='pdf'){await creditLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjsLib');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
-   for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),content=await page.getTextContent(),groups={};content.items.forEach(item=>{if(!item.str||!item.str.trim())return;const y=Math.round(Number(item.transform?.[5]||0)*2)/2;(groups[y]||(groups[y]=[])).push({x:Number(item.transform?.[4]||0),text:item.str})});Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(t=>t.text).join(' ')))}return creditTextRows(lines.join('\n'))}
+  if(ext==='pdf'){
+   await creditLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjsLib');
+   const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+   const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
+   for(let i=1;i<=doc.numPages;i++){
+    const page=await doc.getPage(i),content=await page.getTextContent(),groups={};
+    content.items.forEach(item=>{if(!item.str||!item.str.trim())return;const y=Math.round(Number(item.transform?.[5]||0)*2)/2;(groups[y]||(groups[y]=[])).push({x:Number(item.transform?.[4]||0),text:item.str})});
+    Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(t=>t.text).join(' ')));
+   }
+   const extracted=creditTextRows(lines.join('\\n'));if(extracted.rows.length)return extracted;
+   status.textContent='Taranmış PDF algılandı. OCR ile tablo okunuyor…';
+   await creditLoadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','Tesseract');
+   const worker=await window.Tesseract.createWorker('eng',1,{logger:event=>{if(event.status==='recognizing text')status.textContent='PDF OCR okunuyor… '+Math.round((event.progress||0)*100)+'%'}});
+   try{
+    const rows=[];
+    for(let i=1;i<=doc.numPages;i++){
+     const page=await doc.getPage(i),viewport=page.getViewport({scale:3}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+     canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+     await page.render({canvasContext:ctx,viewport}).promise;
+     const crop=document.createElement('canvas'),cropCtx=crop.getContext('2d');
+     crop.width=Math.floor(canvas.width*.47);crop.height=canvas.height;
+     cropCtx.drawImage(canvas,Math.floor(canvas.width*.53),0,crop.width,crop.height,0,0,crop.width,crop.height);
+     const result=await worker.recognize(crop);
+     const parsedPage=creditTextRows(result.data.text);if(parsedPage.kind==='tax')rows.push(...parsedPage.rows);
+    }
+    const unique=[],seen=new Set();
+    rows.forEach(row=>{const key=row.number+'|'+row.dueDate+'|'+row.amount;if(!seen.has(key)){seen.add(key);unique.push(row)}});
+    if(unique.length)return {kind:'tax',rows:unique};
+    throw new Error('PDF OCR tamamlandı ancak taksit tablosu güvenilir biçimde okunamadı. Daha net PDF veya Excel yükleyin.');
+   }finally{await worker.terminate()}
+  }
   if(ext==='xlsx'||ext==='xls'){await creditLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','XLSX');const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}),rows=[];wb.SheetNames.forEach(name=>{const sh=wb.Sheets[name];if(sh)rows.push(...window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}))});return creditGridRows(rows)}
   const text=await file.text(),grid=creditGridRows(creditDelimited(text));return grid.rows.length?grid:creditTextRows(text);
  }
