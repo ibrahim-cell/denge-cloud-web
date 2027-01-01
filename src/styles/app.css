@@ -4980,3 +4980,12 @@ img[src*="denge-wallet-192.png"]{background-color:#0C1A35!important;border:0!imp
 @keyframes quickChooserFade{from{opacity:0}to{opacity:1}}
 @keyframes quickChooserRise{from{transform:translateY(28px);opacity:.7}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.quick-add-chooser-backdrop,.quick-add-chooser{animation:none}}
+
+
+/* Credit center: centered bank icon and hide empty zero-value summaries */
+.credit-center-hero .credit-center-hero-icon{display:grid!important;place-items:center!important;align-content:center!important;justify-content:center!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;line-height:0!important;flex:0 0 38px!important;box-sizing:border-box!important;border-radius:13px!important;overflow:hidden}
+.credit-center-hero .credit-center-hero-icon svg{display:block!important;width:21px!important;height:21px!important;max-width:21px!important;max-height:21px!important;margin:0!important;flex:none!important;transform:none!important;vertical-align:middle!important}
+.credit-center-summary{grid-template-columns:repeat(auto-fit,minmax(0,1fr))!important}
+.credit-center-summary>div[hidden]{display:none!important}
+.credit-center-summary>div{min-width:0}
+.credit-center-summary>div:only-child{grid-column:1/-1}
