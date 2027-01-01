@@ -552,16 +552,7 @@ export function accountBalanceAtDateCore(
   const accountsOf =
     typeof transferAccountsOf === 'function' ? transferAccountsOf : transferAccountsOfCore;
   const isYsCashTarget = name.trim().toLocaleLowerCase('tr-TR') === 'ys nakit';
-  let effectiveYsCashLedgerStartAt = ysCashLedgerStartAt;
-  if (isYsCashTarget) {
-    const walletState = ysWalletCycleStateCore(
-      { name: ysWalletAccountName, openingBalance: ysWalletOpeningBalance },
-      transactions,
-      ysCashLedgerStartAt,
-      date
-    );
-    if (walletState.cycleStartAt) effectiveYsCashLedgerStartAt = walletState.cycleStartAt;
-  }
+  const effectiveYsCashLedgerStartAt = ysCashLedgerStartAt;
 
   (Array.isArray(transactions) ? transactions : []).forEach((transaction) => {
     const txDate = String((transaction && transaction.date) || '').slice(0, 10);
@@ -619,7 +610,12 @@ export function accountBalanceAtDateCore(
         const cashImpact = Math.max(0, Number(
           transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
         ) || 0);
-        if (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) balance += cashImpact;
+        const walletAfter = Number(transaction.ysBalanceAfter);
+        const walletAllowsCash = !Number.isFinite(walletAfter) || walletAfter < -0.009;
+        if (walletAllowsCash &&
+            (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt))) {
+          balance += cashImpact;
+        }
       }
       const personalCashName = name.trim().toLocaleLowerCase('tr-TR');
       const tipAccountName = String(transaction.ysTipAccountName || 'Nakit');
@@ -694,11 +690,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
   const ysCashLedgerStartAt = ysCashAccount && ysCashAccount.ysCashLedgerStartAt;
   const ysCashLegacyTipStartAt = ysCashAccount && (ysCashAccount.ysCashLegacyTipStartAt || ysCashLedgerStartAt);
   const ysWalletAccount = list.find((account) => isYsCourierAccount(account));
-  const ysWalletCycle = ysWalletAccount
-    ? ysWalletCycleStateCore(ysWalletAccount, txs, ysCashLedgerStartAt, cutoff)
-    : null;
-  const ysCashCycleStartAt = ysWalletCycle && ysWalletCycle.cycleStartAt;
-
   list.forEach((a) => {
     const name = String(a.name || '');
     const type = accountTypeOf(a);
@@ -739,8 +730,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
             !isAfterCashReconciliationCore(accountBaselines.get(String(accountName)), transaction, cutoff)) ||
            (ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
             ((ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) ||
-             (transferAccountsOfCore(transaction).from !== String(ysCashAccount.name || '') &&
-              ysCashCycleStartAt && !isAfterLedgerStartCore(transaction, ysCashCycleStartAt)))))
+)))
       );
       return;
     }
@@ -780,7 +770,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         const walletAfter = Number(t.ysBalanceAfter);
         const walletAllowsCash = !Number.isFinite(walletAfter) || walletAfter < -0.009;
         if (withinNewLedger && walletAllowsCash &&
-            (!ysCashCycleStartAt || isAfterLedgerStartCore(t, ysCashCycleStartAt)) &&
             out[cashName] !== undefined) {
           out[cashName] = roundMoney(out[cashName] + cashImpact);
         }
@@ -832,14 +821,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
       previous = next;
     });
   });
-
-  // A non-negative YS wallet closes the current customer-cash cycle.
-  // This closes YS Nakit only; the YS Cüzdan balance itself is never reset.
-  if (ysCashAccount && ysWalletAccount &&
-      Number(out[String(ysWalletAccount.name || '')] || 0) >= -0.009) {
-    out[String(ysCashAccount.name || '')] = 0;
-  }
-  Object.keys(out).forEach((name) => {
+Object.keys(out).forEach((name) => {
     out[name] = roundMoney(out[name]);
   });
   return out;

@@ -30,7 +30,7 @@ export function classifyYsWalletTransactionCore(transaction){
 }
 /** Read-only YS wallet projection: only a positive physical cash difference becomes a Nakit tip. */
 export function buildReconciliationRowsCore(transactions,options={}){
- const list=Array.isArray(transactions)?transactions:[],account=String(options.ysAccountName||''),from=String(options.startDate||''),to=String(options.endDate||''),rows=[];
+ const list=Array.isArray(transactions)?transactions:[],account=String(options.ysAccountName||''),ysCash=String(options.ysCashAccountName||'YS Nakit'),mainCash=String(options.mainCashAccountName||'Ana Nakit'),from=String(options.startDate||''),to=String(options.endDate||''),rows=[];
  const inPeriod=t=>{const d=dateOf(t);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&(!from||d>=from)&&(!to||d<=to)};
  const add=(t,category,amount,title,description,status='matched')=>rows.push({id:String(t.id||t.ysReconciliationId||t.reconciliationId||rows.length),sourceId:String(t.id||''),reconciliationId:String(t.ysReconciliationId||t.reconciliationId||''),category,amount:roundMoney(amount),title,description:description||'',date:dateOf(t),time:String(t.time||''),status:statusOf(t,status),sourceType:t.type||''});
  list.forEach(t=>{
@@ -54,29 +54,35 @@ export function buildReconciliationRowsCore(transactions,options={}){
     const walletMovement=amountOf(t.amount)<0?amountOf(t.amount):-platform;
     if(platform>0||!valid)add(t,'TAHSILAT',walletMovement,'Müşteri Tahsilâtı','YS Cüzdanından düşülen gerçek tahsilât tutarı',rowStatus);
     if(difference>TOLERANCE)add(t,'BAHSIS',difference,'Bahşiş','Pozitif fiziksel nakit farkı Bahşiş Kutusu’nda bekler; aktarım onaylandığında Ana Nakit’e geçer',rowStatus);
-    else if(difference< -TOLERANCE)add(t,'NAKIT_EKSIK',difference,'Eksik Tahsilat','Fiziksel nakit eksiği yalnızca izlenir; Ana Nakit azaltılmaz',rowStatus);
+    else if(difference< -TOLERANCE)add(t,'NAKIT_EKSIK',difference,'Eksik Tahsilat','Fiziksel nakit eksiği kontrol edilmeden dönem kapatılamaz; Ana Nakit azaltılmaz',rowStatus==='matched'?'diff':rowStatus);
     return;
    }
    add(t,'UNKNOWN',amountOf(t.amount),t.name||t.category||'YS Cüzdan Hareketi',t.note||t.reference||'İşlem türü doğrulanamadı; kapanış öncesi kontrol edilmeli','pending');return;
   }
   if(t.type==='transfer'){
    const f=String(t.fromAccount||t.sourceAccount||''),toName=String(t.toAccount||t.targetAccount||t.account||'');
+   const a=Math.abs(amountOf(t.transferAmount!==undefined?t.transferAmount:t.amount)),valid=!!f&&!!toName&&f!==toName&&a>0;
+   if((f===ysCash&&toName===mainCash)||(f===mainCash&&toName===ysCash)){
+    const outbound=f===ysCash;
+    add(t,'YS_NAKIT_AKTARIM',outbound?-a:a,outbound?'YS Nakit → Ana Nakit':'Ana Nakit → YS Nakit',f+' → '+toName,valid?'matched':'pending');
+    return;
+   }
    if(f!==account&&toName!==account)return;
-   const a=Math.abs(amountOf(t.transferAmount!==undefined?t.transferAmount:t.amount)),direction=f===account?-1:1,valid=!!f&&!!toName&&f!==toName&&a>0;
+   const direction=f===account?-1:1;
    add(t,'TRANSFER',direction*a,direction>0?'YS Cüzdanına Transfer':'YS Cüzdanından Transfer',f+' → '+toName,valid?'matched':'pending');
   }
  });
  return rows.sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time));
 }
 export function summarizeReconciliationRowsCore(rows){
- const s={paraYatirma:{total:0,count:0},tahsilat:{total:0,count:0},mahsuplasma:{total:0,count:0},bahsis:{total:0,count:0},pendingCount:0,diffCount:0};
+ const s={paraYatirma:{total:0,count:0},tahsilat:{total:0,count:0},mahsuplasma:{total:0,count:0},bahsis:{total:0,count:0},ysNakitTransfer:{total:0,count:0},pendingCount:0,diffCount:0};
  (Array.isArray(rows)?rows:[]).forEach(r=>{if(!r)return;if(r.status==='pending')s.pendingCount++;if(r.status==='diff')s.diffCount++;const a=amountOf(r.amount);let target=null;
-  switch(r.category){case'PARA_YATIRMA':target=s.paraYatirma;break;case'TAHSILAT':target=s.tahsilat;break;case'MAHSUPLASMA':target=s.mahsuplasma;break;case'BAHSIS':target=s.bahsis;break;default:return}
-  target.total=roundMoney(target.total+(r.category==='TAHSILAT'?Math.abs(a):a));target.count++;
+  switch(r.category){case'PARA_YATIRMA':target=s.paraYatirma;break;case'TAHSILAT':target=s.tahsilat;break;case'MAHSUPLASMA':target=s.mahsuplasma;break;case'BAHSIS':target=s.bahsis;break;case'YS_NAKIT_AKTARIM':target=s.ysNakitTransfer;break;default:return}
+  target.total=roundMoney(target.total+(['TAHSILAT','YS_NAKIT_AKTARIM'].includes(r.category)?Math.abs(a):a));target.count++;
  });return s;
 }
 export function reconciliationDifferenceCore(actual,calculated){if(actual===null||actual===undefined||actual===''||calculated===null||calculated===undefined||calculated==='')return null;const a=Number(actual),c=Number(calculated);return Number.isFinite(a)&&Number.isFinite(c)?roundMoney(a-c):null}
-export function reconciliationCanCloseCore({ysDifference,pendingCount=0}={}){return ysDifference===0&&Number(pendingCount)===0}
+export function reconciliationCanCloseCore({ysDifference,pendingCount=0,diffCount=0,ysCashBalance=0}={}){return ysDifference===0&&Number(pendingCount)===0&&Number(diffCount)===0&&Math.abs(Number(ysCashBalance)||0)<=0.009}
 
 
 /**
@@ -97,4 +103,22 @@ export function ysTransactionDeletionGroupCore(transactions, transactionId) {
    String(item.ysReconciliationId || item.reconciliationId || '').trim() === key
   )
  );
+}
+
+/** True for records owned by the YS courier reconciliation ledger. */
+export function isYsReconciliationTransactionCore(transaction,options={}){
+ if(!transaction)return false;
+ const ysCash=String(options.ysCashAccountName||'YS Nakit');
+ const ysWallet=String(options.ysWalletAccountName||'YS Cüzdan');
+ if(transaction.ysCompanyCashIncome===true||transaction.ysWalletReleaseIncome===true||
+    transaction.ysTipExpense===true||transaction.ysTipIncome===true||transaction.ysTipTransfer===true)return true;
+ const account=String(transaction.account||'');
+ if(account===ysCash||account===ysWallet)return true;
+ if(transaction.type==='ys_wallet'&&String(transaction.ysCashAccountName||'')===ysCash)return true;
+ if(transaction.type==='transfer'){
+  const from=String(transaction.fromAccount||transaction.sourceAccount||'');
+  const to=String(transaction.toAccount||transaction.targetAccount||transaction.account||'');
+  return [from,to].includes(ysCash)||[from,to].includes(ysWallet);
+ }
+ return false;
 }
