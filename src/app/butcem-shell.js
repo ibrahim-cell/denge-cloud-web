@@ -22,7 +22,7 @@ const ITEMS = [
  ['home','Genel Bakış','Ana sayfa'],['accounts','Hesaplar','Hesaplar'],['transactions','İşlemler','İşlemler'],
  ['mutabakat','Mutabakat','Mutabakat'],['analysis','Analiz','Analiz'],
  ['budget','Bütçeler','Bütçe'],['debtOverview','Borç / Alacak','Borçlar'],['creditCenter','Kredi Merkezi','Kredi'],
- ['networth','Net Varlık','Net Varlık'],['recurring','Düzenli İşlemler','Düzenli'],['reminders','Hatırlatmalar','Hatırlatma'],
+ ['networth','Net Varlık','Net Varlık'],['recurring','Düzenli İşlemler','Düzenli'],['paymentCalendar','Ödeme Takvimi','Takvim'],['reminders','Hatırlatmalar','Hatırlatma'],
  ['notificationCenter','Bildirimler','Bildirimler'],['profile','Profil','Profil'],['categories','Kategoriler','Kategoriler'],
  ['backup','Yedekleme','Yedek'],['settings','Ayarlar','Ayarlar'],['about','Hakkında','Hakkında']
 ];
@@ -35,16 +35,16 @@ const PATHS = {
 };
 function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||ICONS.more)+'</svg>'}
 function navButton(key,label,active,desktop=false){
- return '<button type="button" class="premium-nav-link '+(active?'active':'')+'" data-nav="'+key+'" aria-current="'+(active?'page':'false')+'"><span class="nav-icon-wrap">'+icon(key==='home'?'home':key==='accounts'?'accounts':key==='transactions'?'transactions':key==='mutabakat'?'reconciliation':key==='analysis'?'analytics':key==='budget'?'budget':key==='debtOverview'||key==='creditCenter'?'debt':key==='networth'?'networth':key==='recurring'||key==='reminders'?'calendar':key==='notificationCenter'?'bell':key==='categories'?'categories':key==='backup'?'backup':key==='settings'?'settings':key==='profile'?'profile':'archive')+'</span><span class="premium-nav-label">'+label+'</span></button>';
+ return '<button type="button" class="premium-nav-link '+(active?'active':'')+'" data-nav="'+key+'" aria-current="'+(active?'page':'false')+'"><span class="nav-icon-wrap">'+icon(key==='home'?'home':key==='accounts'?'accounts':key==='transactions'?'transactions':key==='mutabakat'?'reconciliation':key==='analysis'?'analytics':key==='budget'?'budget':key==='debtOverview'||key==='creditCenter'?'debt':key==='networth'?'networth':key==='recurring'||key==='reminders'||key==='paymentCalendar'?'calendar':key==='notificationCenter'?'bell':key==='categories'?'categories':key==='backup'?'backup':key==='settings'?'settings':key==='profile'?'profile':'archive')+'</span><span class="premium-nav-label">'+label+'</span></button>';
 }
 export function buildButcemShell({content,page,unreadCount=0,profileName='Denge Kullanıcısı',quickAdd=''}) {
  const active=page==='notificationPreferences'||page==='notificationHistory'?'settings':page;
  const main=[['home','Ana Sayfa'],['accounts','Hesaplar'],['transactions','İşlemler'],['mutabakat','Mutabakat']];
- const planning=[['analysis','Analiz'],['budget','Bütçeler'],['debtOverview','Borçlar'],['networth','Net Varlık'],['recurring','Ödemeler'],['reminders','Ödeme Hatırlatmaları']];
+ const planning=[['analysis','Analiz'],['budget','Bütçeler'],['debtOverview','Borçlar'],['networth','Net Varlık'],['recurring','Ödemeler'],['paymentCalendar','Ödeme Takvimi'],['reminders','Ödeme Hatırlatmaları']];
  const tools=[['notificationCenter','Bildirimler'],['profile','Profil'],['backup','Yedekleme'],['settings','Ayarlar'],['about','Hakkında']];
  const menu=[...planning,...tools];
  const desktopGroup=(title,items)=>'<div class="premium-nav-section">'+title+'</div><nav class="premium-nav">'+items.map(([k,l])=>navButton(k,l,active===k,true)).join('')+'</nav>';
- const mobileMenu=menu.map(([k,l])=>'<button type="button" data-nav="'+k+'" class="premium-more-link"><span class="nav-icon-wrap">'+icon(k==='budget'?'budget':k==='debtOverview'||k==='creditCenter'?'debt':k==='networth'?'networth':k==='recurring'||k==='reminders'?'calendar':k==='notificationCenter'?'bell':k==='analysis'?'analytics':k==='categories'?'categories':k==='backup'?'backup':k==='settings'?'settings':k==='profile'?'profile':'archive')+'</span>'+l+'</button>').join('');
+ const mobileMenu=menu.map(([k,l])=>'<button type="button" data-nav="'+k+'" class="premium-more-link"><span class="nav-icon-wrap">'+icon(k==='budget'?'budget':k==='debtOverview'||k==='creditCenter'?'debt':k==='networth'?'networth':k==='recurring'||k==='reminders'||k==='paymentCalendar'?'calendar':k==='notificationCenter'?'bell':k==='analysis'?'analytics':k==='categories'?'categories':k==='backup'?'backup':k==='settings'?'settings':k==='profile'?'profile':'archive')+'</span>'+l+'</button>').join('');
  const logo='<span class="premium-brand-mark"><img src="/assets/brand/denge-wallet-192.png?v=20261230-2" alt=""></span><span class="premium-brand-copy"><strong>Denge</strong><small>Kolay Finans, Güzel Yaşam</small></span>';
  const initials=String(profileName||'D').trim().slice(0,1).toLocaleUpperCase('tr-TR');
  return '<div class="premium-dashboard app has-quick-add">'+
