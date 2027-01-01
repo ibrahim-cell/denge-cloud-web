@@ -571,7 +571,12 @@ export function accountBalanceAtDateCore(
       ((transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       if (isYsCashTarget && effectiveYsCashLedgerStartAt &&
-          !isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) return;
+          !isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) {
+        const transferPair = accountsOf(transaction);
+        const isPostResetCashWithdrawal = transferPair.from === name &&
+          ysCashLedgerStartAt && isAfterLedgerStartCore(transaction, ysCashLedgerStartAt);
+        if (!isPostResetCashWithdrawal) return;
+      }
       const amount = amountOf(transaction);
       const accounts = accountsOf(transaction);
       if (
@@ -739,7 +744,8 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
             !isAfterCashReconciliationCore(accountBaselines.get(String(accountName)), transaction, cutoff)) ||
            (ysCashAccount && String(accountName) === String(ysCashAccount.name || '') &&
             ((ysCashLedgerStartAt && !isAfterLedgerStartCore(transaction, ysCashLedgerStartAt)) ||
-             (ysCashCycleStartAt && !isAfterLedgerStartCore(transaction, ysCashCycleStartAt)))))
+             (transferAccountsOfCore(transaction).from !== String(ysCashAccount.name || '') &&
+              ysCashCycleStartAt && !isAfterLedgerStartCore(transaction, ysCashCycleStartAt)))))
       );
       return;
     }

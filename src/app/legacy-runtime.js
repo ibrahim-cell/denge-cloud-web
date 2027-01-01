@@ -770,7 +770,8 @@ function computedAccountBalances(){
     (transaction&&transaction.ysTipTransfer===true&&
      String(accountName)===String(transferAccountsOfCore(transaction).from||''))||
     (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&
-     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(transaction)))||
+     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||
+      (transferAccountsOfCore(transaction).from!==String(ysCashAccount.name)&&!afterYsCashCycle(transaction))))||
     (cashBaselines.has(String(accountName))&&!isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction))
    ));
    return;
@@ -2660,7 +2661,7 @@ function openReconciliationBalanceBreakdown(){
  const breakdown=ysWalletBalanceBreakdownCore(ys,endDate,data.transactions,accountOpeningBalanceOf(ys),accountTypeOf,transferAmountOf,transferAccountsOf);
  const signed=value=>(Number(value)<0?'−':'+')+money(Math.abs(Number(value)||0));
  const row=(label,value,count)=>'<div class="recon-balance-breakdown-row"><span>'+label+(count!==undefined?'<small>'+count+' hareket</small>':'')+'</span><b class="'+(Number(value)<0?'negative':'positive')+'">'+signed(value)+'</b></div>';
- const html='<div class="settings-modal recon-modal"><section class="settings-modal-card recon-balance-breakdown-modal" role="dialog" aria-modal="true" aria-labelledby="reconBalanceBreakdownTitle"><div class="recon-modal-head"><span>'+sicon('calculator')+'</span><div><h3 id="reconBalanceBreakdownTitle">YS bakiye dökümü</h3><p>'+reconciliationDateLabel(endDate)+' tarihine kadar</p></div><button type="button" id="reconBalanceBreakdownClose" aria-label="Kapat">×</button></div>'+
+ const html='<div class="settings-modal recon-modal"><section class="settings-modal-card recon-balance-breakdown-modal" role="dialog" aria-modal="true" aria-labelledby="reconBalanceBreakdownTitle"><div class="recon-modal-head"><span>'+sicon('calculator')+'</span><div><h3 id="reconBalanceBreakdownTitle">YS Cüzdan bakiye dökümü</h3><p>'+reconciliationDateLabel(endDate)+' tarihine kadar</p></div><button type="button" id="reconBalanceBreakdownClose" aria-label="Kapat">×</button></div>'+
  '<p class="recon-modal-tip">Negatif bakiye sıfırlanmaz. Açılış tutarı ve geçmiş hareketlerin etkisi ayrı gösterilir; hiçbir işlem kaydı değiştirilmez.</p>'+
  (breakdown.active?'<div class="recon-balance-breakdown-list">'+row('Açılış bakiyesi',breakdown.opening)+row('YS Cüzdan hareketleri (net)',breakdown.walletMovements,breakdown.counts.wallet)+row('YS Cüzdanına transfer girişleri',breakdown.transferIn)+row('YS Cüzdanından transfer çıkışları',-breakdown.transferOut)+row('Diğer hesap hareketleri',breakdown.otherMovements,breakdown.counts.other)+'</div><div class="recon-balance-breakdown-total"><span>Hesaplanan bakiye</span><b class="'+(breakdown.total<0?'negative':'positive')+'">'+money(breakdown.total)+'</b></div>':'<p class="recon-modal-tip">YS Cüzdanı seçilen tarihte henüz oluşturulmamış.</p>')+
  '<div class="recon-modal-actions"><button type="button" class="primary" id="reconBalanceBreakdownDone">Kapat</button></div></section></div>';
