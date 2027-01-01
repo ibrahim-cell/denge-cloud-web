@@ -3950,8 +3950,24 @@ function creditGridRows(rows){
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
 function creditTextRows(text){
- const x=String(text||'').replace(/\r/g,''),low=x.toLocaleLowerCase('tr-TR'),kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',out=[],mr=/((?:\d{1,3}(?:[.,]\d{3})*|\d+)(?:[.,]\d{1,2})?)\s*TL\b/gi,dr=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
- x.split('\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[1])).filter(Number.isFinite),n=/^\s*(\d{1,3})\s+/.exec(line);
+ const x=String(text||'').replace(/\\r/g,''),low=x.toLocaleLowerCase('tr-TR'),out=[];
+ const taxDocument=low.includes('borç taksitli detay listesi')||low.includes('vergi türü');
+ if(taxDocument){
+  x.split('\\n').forEach(line=>{
+   const cells=line.trim().split(/\\s+/);if(cells.length<6)return;
+   const number=Number(cells[0]),rawDate=String(cells[1]||'');
+   if(!Number.isInteger(number)||number<1||number>600||!/^\\d{8}$/.test(rawDate))return;
+   const dueDate=creditDate(rawDate.slice(6,8)+'/'+rawDate.slice(4,6)+'/'+rawDate.slice(0,4));
+   const values=cells.slice(2).map(creditNumber).filter(Number.isFinite);
+   if(!dueDate||values.length<4)return;
+   const [principal,delay,discount,amount]=values;
+   if(amount<=0||principal<0||delay<0||discount<0)return;
+   out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
+  });
+  return {kind:'tax',rows:out};
+ }
+ const kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',mr=/((?:\\d{1,3}(?:[.,]\\d{3})*|\\d+)(?:[.,]\\d{1,2})?)\\s*TL\\b/gi,dr=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/g;
+ x.split('\\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[1])).filter(Number.isFinite),n=/^\\s*(\\d{1,3})\\s+/.exec(line);
  if(kind==='loan'&&n&&dates.length&&nums.length>=5)out.push({kind:'loan',number:+n[1],dueDate:dates[0],paidDate:dates[1]||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if(kind==='card'&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0],dueDate:dates[1],amount:nums[0]})});
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
@@ -3977,14 +3993,46 @@ function showCreditImportModal(){
   const text=await file.text(),grid=creditGridRows(creditDelimited(text));return grid.rows.length?grid:creditTextRows(text);
  }
  function previewResult(result,file){
-  if(!result?.rows?.length)throw new Error('Taksit satırları tanınamadı. Belge metin tabanlı değilse OCR veya tabloyu yapıştırma gerekebilir.');
-  const seen=new Set();result.rows=result.rows.filter(r=>{const key=r.dueDate+'|'+Number(r.amount).toFixed(2);if(seen.has(key))return false;seen.add(key);return true});parsed=result;
-  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\.xlsx?$/)?'excel':'table'};
-  const total=creditRound(result.rows.reduce((s,r)=>s+Number(r.amount||0),0)),sample=result.rows.slice(0,6).map(r=>'<div class="credit-import-preview-row"><span>'+Number(r.number||1)+'. · '+creditDateText(r.dueDate)+'</span><b>'+money(r.amount)+'</b></div>').join('');
-  preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+result.rows.length+' taksit algılandı</b><span>'+money(total)+' toplam</span></div>'+sample;fields.hidden=false;const loan=result.kind==='loan';m.querySelector('#creditImportLoanFields').hidden=!loan;m.querySelector('#creditImportCardFields').hidden=loan;confirm.disabled=loan?!accounts.length:(!cards.length||!accounts.length);status.textContent=loan?'Banka kredisi ödeme planı algılandı.':'Kredi kartı gelecek dönem çizelgesi algılandı.';
+  if(!result?.rows?.length)throw new Error('Taksit satırları tanınamadı. PDF tablosu okunamadı veya desteklenmeyen biçimde.');
+  if(result.kind!=='tax'){
+   const seen=new Set();result.rows=result.rows.filter(r=>{const key=r.dueDate+'|'+Number(r.amount).toFixed(2);if(seen.has(key))return false;seen.add(key);return true});
+  }
+  parsed=result;
+  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:result.kind==='tax'?'tax':file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\\.xlsx?$/)?'excel':'table'};
+  const total=creditRound(result.rows.reduce((sum,row)=>sum+Number(row.amount||0),0)),sample=result.rows.slice(0,6).map((row,index)=>'<div class="credit-import-preview-row"><span>'+(result.kind==='tax'?'Vergi taksiti '+(index+1):Number(row.number||1)+'.')+' · '+creditDateText(row.dueDate)+'</span><b>'+money(row.amount)+'</b></div>').join('');
+  preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+result.rows.length+' '+(result.kind==='tax'?'vergi taksiti':'taksit')+' algılandı</b><span>'+money(total)+' toplam</span></div>'+sample;
+  const loan=result.kind==='loan',tax=result.kind==='tax';
+  fields.hidden=tax;
+  m.querySelector('#creditImportLoanFields').hidden=!loan;
+  m.querySelector('#creditImportCardFields').hidden=loan||tax;
+  confirm.disabled=tax?false:loan?!accounts.length:(!cards.length||!accounts.length);
+  status.textContent=tax?'Vergi dairesi tecil/taksit planı algılandı. Ödemeler Vergi kategorisinde ayrı kayıtlar olarak aktarılacak.':loan?'Banka kredisi ödeme planı algılandı.':'Kredi kartı gelecek dönem çizelgesi algılandı.';
  }
  m.querySelector('#creditImportRead').onclick=async()=>{const file=m.querySelector('#creditImportFile').files[0],paste=m.querySelector('#creditImportPaste').value.trim();if(!file&&!paste){status.textContent='Dosya seç veya tabloyu yapıştır.';return}confirm.disabled=true;status.textContent='Dosya okunuyor…';try{previewResult(file?await readFile(file):creditTextRows(paste),file)}catch(e){parsed=null;fields.hidden=true;preview.hidden=true;status.textContent=e.message||'Dosya okunamadı.'}};
- confirm.onclick=()=>{if(!parsed||!parsed.rows.length)return;const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};if(loan)details.paymentAccount=m.querySelector('#creditImportLoanAccount').value;else{details.cardAccount=m.querySelector('#creditImportCardAccount').value;details.paymentAccount=m.querySelector('#creditImportCardPayment').value}if(!details.paymentAccount||(!loan&&!details.cardAccount)){showAlertCard('Ödeme ve kart hesaplarını seç.','Hesap gerekli','error');return}if(creditPlans().some(p=>p.sourceFingerprint&&p.sourceFingerprint===meta.fingerprint)){showAlertCard('Bu belge daha önce aktarılmış.','Mükerrer belge','error');return}const p=creditImportedPlan(parsed,details);creditPlans().push(p);creditReminder(p);save();m.remove();page='creditCenter';render(true);toast(p.schedule.length+' taksit aktarıldı.')};
+ confirm.onclick=()=>{
+  if(!parsed||!parsed.rows.length)return;
+  if(creditPlans().some(plan=>plan.sourceFingerprint&&plan.sourceFingerprint===meta.fingerprint)||(data.paymentObligations||[]).some(record=>record.sourceFingerprint&&record.sourceFingerprint===meta.fingerprint)){
+   showAlertCard('Bu belge daha önce aktarılmış.','Mükerrer belge','error');return;
+  }
+  if(parsed.kind==='tax'){
+   data.paymentObligations=Array.isArray(data.paymentObligations)?data.paymentObligations:[];
+   const importedAt=new Date().toISOString(),baseName=m.querySelector('#creditImportName').value.trim()||'Vergi taksit planı';
+   parsed.rows.forEach((row,index)=>{
+    const id=creditUID('tax-payment');
+    data.paymentObligations.push({
+     id,name:baseName+' · '+(index+1)+'. taksit',category:'tax',amount:creditRound(row.amount),dueDate:row.dueDate,
+     note:'PDF aktarımı · Asıl borç '+money(row.principal)+' · Gecikme zammı '+money(row.delay)+' · İndirim '+money(row.discount),
+     status:'planned',payments:[],source:'tax-pdf',sourceFile:meta.file,sourceFingerprint:meta.fingerprint,
+     sourceInstallmentNumber:row.number,createdAt:importedAt
+    });
+   });
+   save();m.remove();page='paymentCalendar';render(true);toast(parsed.rows.length+' vergi taksiti ödeme takvimine aktarıldı.');return;
+  }
+  const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};
+  if(loan)details.paymentAccount=m.querySelector('#creditImportLoanAccount').value;else{details.cardAccount=m.querySelector('#creditImportCardAccount').value;details.paymentAccount=m.querySelector('#creditImportCardPayment').value}
+  if(!details.paymentAccount||(!loan&&!details.cardAccount)){showAlertCard('Ödeme ve kart hesaplarını seç.','Hesap gerekli','error');return}
+  const plan=creditImportedPlan(parsed,details);creditPlans().push(plan);creditReminder(plan);save();m.remove();page='creditCenter';render(true);toast(plan.schedule.length+' taksit aktarıldı.');
+ };
  m.onclick=e=>{if(e.target===m)m.remove()};
 }
 function creditBindActions(){
