@@ -328,7 +328,8 @@ jobs:
                 }
 
 
-                // A positive YS wallet closes the previous physical-cash cycle.
+                // A positive YS wallet does not erase accumulated physical YS cash.
+                // The cycle closes only through an explicit YS Nakit -> Ana Nakit transfer.
                 // Old tips already covered by the physical-cash reconciliation
                 // must not be replayed into Ana Nakit.
                 const cashReconciliationScenario = await page.evaluate(() => {
@@ -414,8 +415,23 @@ jobs:
                 if (!/1\.325,88/.test(reconciledNakit)) {
                   throw new Error(target.name + ': legacy tips were replayed over cash reconciliation: ' + reconciledNakit);
                 }
-                if (!/₺0(?:,00)?/.test(settledYsCash) || !/205,44/.test(positiveWallet)) {
-                  throw new Error(target.name + ': positive wallet did not settle YS cash: ' + settledYsCash + ' | ' + positiveWallet);
+                if (!/2\.035,00/.test(settledYsCash) || !/205,44/.test(positiveWallet)) {
+                  throw new Error(target.name + ': weekly settlement changed the wrong balance: ' + settledYsCash + ' | ' + positiveWallet);
+                }
+                await goTo('mutabakat');
+                await page.locator('#reconYsCashTransfer').waitFor({ timeout: 7000 });
+                await page.locator('#reconYsCashTransfer').click();
+                await page.locator('#ysCashCycleTransferSave').waitFor({ timeout: 5000 });
+                await page.locator('#ysCashCycleTransferSave').click();
+                await page.waitForFunction(() => window.__dengeCloudBridge.getData().transactions.some(transaction => transaction.ysCashCycleClose === true), null, { timeout: 7000 });
+                await goTo('accounts');
+                const [afterTransferYsCash, afterTransferNakit, afterTransferWallet] = await Promise.all([
+                  page.locator('[data-account-card="YS Nakit"]').innerText(),
+                  page.locator('[data-account-card="Nakit"]').innerText(),
+                  page.locator('[data-account-card="YS Cüzdan"]').innerText()
+                ]);
+                if (!/₺0(?:,00)?/.test(afterTransferYsCash) || !/3\.360,88/.test(afterTransferNakit) || !/205,44/.test(afterTransferWallet)) {
+                  throw new Error(target.name + ': explicit YS cash transfer did not balance accounts: ' + afterTransferYsCash + ' | ' + afterTransferNakit + ' | ' + afterTransferWallet);
                 }
 
 
