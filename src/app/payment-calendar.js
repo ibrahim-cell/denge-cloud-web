@@ -1,14 +1,14 @@
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const moneyNumber = (value) => {
-  const raw = String(value ?? "").trim().replace(/₺|TL/gi, "").replace(/\\s/g, "");
+  const raw = String(value ?? "").trim().replace(/₺|TL/gi, "").replace(/\s/g, "");
   if (!raw) return NaN;
-  const normalized = raw.includes(",") ? raw.replace(/\\./g, "").replace(",", ".") : raw;
+  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 const dateOnly = (value) => String(value || "").slice(0, 10);
 const monthKey = (date) => dateOnly(date).slice(0, 7);
-const validDate = (value) => /^\\d{4}-\\d{2}-\\d{2}$/.test(dateOnly(value));
+const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(dateOnly(value));
 const dateLabel = (value) => {
   if (!validDate(value)) return "Vade girilmedi";
   return new Date(dateOnly(value) + "T12:00:00").toLocaleDateString("tr-TR", {
