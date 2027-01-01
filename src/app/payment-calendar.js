@@ -105,6 +105,24 @@ export function createPaymentCalendar(api) {
         });
       });
 
+    const currentCards = typeof api.currentCardDebts === "function" ? api.currentCardDebts() : [];
+    currentCards.forEach((card) => {
+      const amount = Math.max(0, Number(card.amount) || 0);
+      if (amount <= 0.009) return;
+      items.push({
+        id: "card-current:" + card.name,
+        kind: "cardCurrent",
+        title: card.name + " · Güncel borç",
+        subtitle: "Kredi kartı mevcut borcu · Vade tarihi ayrıca belirlenmeli",
+        date: dateOnly(card.dueDate),
+        amount,
+        paid: 0,
+        remaining: amount,
+        paidThisMonth: 0,
+        direction: "outgoing"
+      });
+    });
+
     (Array.isArray(data.debts) ? data.debts : [])
       .filter((debt) => debt && debt.status !== "closed" && api.debtOutstanding(debt) > 0.009)
       .forEach((debt) => {
@@ -202,9 +220,11 @@ export function createPaymentCalendar(api) {
     const action = item.remaining > 0.009
       ? item.kind === "credit"
         ? '<button type="button" class="pc-action" data-pc-pay-credit="' + api.esc(String(item.planId)) + '|' + api.esc(String(item.rowId)) + '">Ödeme yap</button>'
-        : item.kind === "debt"
-          ? '<button type="button" class="pc-action" data-pc-pay-debt="' + api.esc(String(item.debtId)) + '">' + (isIncoming ? "Tahsilat al" : "Geri öde") + '</button>'
-          : item.kind === "manual"
+        : item.kind === "cardCurrent"
+          ? '<button type="button" class="pc-action" data-pc-pay-current-card>Güncel borcu öde</button>'
+          : item.kind === "debt"
+            ? '<button type="button" class="pc-action" data-pc-pay-debt="' + api.esc(String(item.debtId)) + '">' + (isIncoming ? "Tahsilat al" : "Geri öde") + '</button>'
+            : item.kind === "manual"
             ? '<button type="button" class="pc-action" data-pc-pay-manual="' + api.esc(String(item.recordId)) + '">Ödeme kaydet</button>'
             : '<button type="button" class="pc-action pc-action-muted" data-pc-open-expected>Bekleyen işlemleri aç</button>'
       : '<span class="pc-paid-mark">✓ Tamamlandı</span>';
@@ -412,6 +432,7 @@ export function createPaymentCalendar(api) {
     document.querySelectorAll("[data-pc-pay-debt]").forEach((button) => {
       button.onclick = () => api.payDebt(button.dataset.pcPayDebt);
     });
+    document.querySelector("[data-pc-pay-current-card]")?.addEventListener("click", api.payCurrentCardDebt);
     document.querySelectorAll("[data-pc-pay-manual]").forEach((button) => {
       button.onclick = () => openManualPayment(button.dataset.pcPayManual);
     });
