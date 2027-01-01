@@ -3944,9 +3944,30 @@ function showCreditDeletePlan(id){
 }
 function creditLoadScript(src,name){if(window[name])return Promise.resolve(window[name]);window.__creditScripts=window.__creditScripts||{};if(window.__creditScripts[src])return window.__creditScripts[src];window.__creditScripts[src]=new Promise((resolve,reject)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=()=>window[name]?resolve(window[name]):reject(new Error('Dosya okuma aracı yüklenemedi.'));e.onerror=()=>reject(new Error('Dosya okuma aracı açılamadı. İnternet bağlantısını kontrol et.'));document.head.appendChild(e)});return window.__creditScripts[src]}
 function creditGridRows(rows){
- let kind='',out=[];(rows||[]).forEach(row=>{if(!Array.isArray(row))return;const a=row.map(v=>v??''),t=a.map(String).join(' ').toLocaleLowerCase('tr-TR');if(!kind&&(t.includes('kalan anapara')||t.includes('taksit no')))kind='loan';if(!kind&&(t.includes('hesap kesim')||t.includes('son ödeme tarihi')))kind='card';
- const dates=[];a.forEach((v,i)=>{const d=creditDate(v);if(d)dates.push({i,d})});if(!dates.length)return;const nums=[];for(let i=dates[0].i+1;i<a.length;i++){if(creditDate(a[i]))continue;const n=creditNumber(a[i]);if(Number.isFinite(n))nums.push(n)}
- if((kind==='loan'||(!kind&&nums.length>=5))&&nums.length>=5)out.push({kind:'loan',number:out.length+1,dueDate:dates[0].d,paidDate:dates[1]?.d||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if((kind==='card'||(!kind&&dates.length>=2))&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0].d,dueDate:dates[1].d,amount:nums[0]})});
+ let kind='',out=[],taxColumns=null;
+ const normalizeHeader=value=>String(value??'').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/İ/g,'i').replace(/\s+/g,' ').trim();
+ (rows||[]).forEach(row=>{
+  if(!Array.isArray(row))return;
+  const a=row.map(v=>v??''),headers=a.map(normalizeHeader),joined=headers.join(' ');
+  if(headers.some(v=>v.includes('asil borc'))&&headers.some(v=>v.includes('gecikme zamm'))&&headers.some(v=>v.includes('indirim'))&&headers.some(v=>v.includes('toplam'))){
+   const find=patterns=>headers.findIndex(v=>patterns.some(p=>v.includes(p)));
+   taxColumns={number:find(['taksit']),date:find(['vade']),principal:find(['asil borc']),delay:find(['gecikme zamm']),discount:find(['indirim']),amount:find(['toplam'])};
+   if(Object.values(taxColumns).every(i=>i>=0))kind='tax';
+   return;
+  }
+  if(kind==='tax'&&taxColumns){
+   const c=taxColumns,number=Number(a[c.number]),dueDate=creditDate(a[c.date]),principal=creditNumber(a[c.principal]),delay=creditNumber(a[c.delay]),discount=creditNumber(a[c.discount]),amount=creditNumber(a[c.amount]);
+   if(Number.isInteger(number)&&number>0&&dueDate&&[principal,delay,discount,amount].every(Number.isFinite)&&amount>0&&principal>=0&&delay>=0&&discount>=0){
+    out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
+   }
+   return;
+  }
+  if(!kind&&(joined.includes('kalan anapara')||joined.includes('taksit no')))kind='loan';
+  if(!kind&&(joined.includes('hesap kesim')||joined.includes('son ödeme tarihi')))kind='card';
+  const dates=[];a.forEach((v,i)=>{const d=creditDate(v);if(d)dates.push({i,d})});if(!dates.length)return;
+  const nums=[];for(let i=dates[0].i+1;i<a.length;i++){if(creditDate(a[i]))continue;const n=creditNumber(a[i]);if(Number.isFinite(n))nums.push(n)}
+  if((kind==='loan'||(!kind&&nums.length>=5))&&nums.length>=5)out.push({kind:'loan',number:out.length+1,dueDate:dates[0].d,paidDate:dates[1]?.d||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if((kind==='card'||(!kind&&dates.length>=2))&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0].d,dueDate:dates[1].d,amount:nums[0]});
+ });
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
 function creditTextRows(text){
@@ -4051,8 +4072,8 @@ function showCreditImportModal(){
     const id=creditUID('tax-payment');
     data.paymentObligations.push({
      id,name:baseName+' · '+(index+1)+'. taksit',category:'tax',amount:creditRound(row.amount),dueDate:row.dueDate,
-     note:'PDF aktarımı · Asıl borç '+money(row.principal)+' · Gecikme zammı '+money(row.delay)+' · İndirim '+money(row.discount),
-     status:'planned',payments:[],source:'tax-pdf',sourceFile:meta.file,sourceFingerprint:meta.fingerprint,
+     note:(meta.source==='tax-excel'?'Excel aktarımı':'PDF aktarımı')+' · Asıl borç '+money(row.principal)+' · Gecikme zammı '+money(row.delay)+' · İndirim '+money(row.discount),
+     status:'planned',payments:[],source:meta.source==='tax-excel'?'tax-excel':'tax-pdf',sourceFile:meta.file,sourceFingerprint:meta.fingerprint,
      sourceInstallmentNumber:row.number,createdAt:importedAt
     });
    });
