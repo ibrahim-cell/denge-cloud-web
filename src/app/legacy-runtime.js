@@ -813,6 +813,11 @@ function computedAccountBalances(){
    out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
   });
  });
+ // Close the YS physical-cash cycle when the wallet is settled/positive.
+ // Do not change the YS Cüzdan account balance.
+ if(ysCashAccount&&ysWalletAccount&&Number(out[String(ysWalletAccount.name||'')]||0)>=-0.009){
+  out[String(ysCashAccount.name||'')]=0;
+ }
  Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
  return out;
 }
