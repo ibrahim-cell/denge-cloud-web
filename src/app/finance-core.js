@@ -179,9 +179,9 @@ export function cashTransactionTimestampCore(transaction) {
   const id = Number(transaction.id);
   if (Number.isFinite(id) && id >= 1e12) return id;
   const date = String(transaction.date || '').slice(0, 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const time = String(transaction.time || '00:00').slice(0, 5);
-  const localDate = Date.parse(date + 'T' + (/^\\d{2}:\\d{2}$/.test(time) ? time : '00:00') + ':00');
+  const localDate = Date.parse(date + 'T' + (/^\d{2}:\d{2}$/.test(time) ? time : '00:00') + ':00');
   return Number.isFinite(localDate) ? localDate : null;
 }
 
