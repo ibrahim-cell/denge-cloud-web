@@ -650,7 +650,7 @@ export function accountBalanceAtDateCore(
         const physical = Math.max(0, Number(transaction.physicalCash) || 0);
         const platform = Math.abs(Number(transaction.ysCashAmount !== undefined ? transaction.ysCashAmount : transaction.amount) || 0);
         const cashImpact = Math.max(0, Number(
-          transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : Math.min(physical, platform)
+          transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : physical
         ) || 0);
         const walletAfter = walletBalancesAfter.get(transaction);
         const walletAllowsCash = Number.isFinite(walletAfter) && walletAfter < -0.009;
@@ -811,7 +811,7 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         const physical = Math.max(0, Number(t.physicalCash) || 0);
         const platform = Math.abs(Number(t.ysCashAmount !== undefined ? t.ysCashAmount : t.amount) || 0);
         const cashImpact = Math.max(0, Number(
-          t.ysCashImpact !== undefined ? t.ysCashImpact : Math.min(physical, platform)
+          t.ysCashImpact !== undefined ? t.ysCashImpact : physical
         ) || 0);
         const withinNewLedger = !ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt);
         const walletAfter = ysWalletBalancesAfter.get(t);
