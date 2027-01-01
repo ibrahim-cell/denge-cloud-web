@@ -4011,7 +4011,7 @@ if(displayPage==='paymentCalendar'&&!paymentCalendar){
    paymentCalendar=createPaymentCalendar({
     get data(){return data},money,esc,sicon,localDateISO,
     creditDue,creditLoan,debtOutstanding,debtDirectionOf,
-    paymentAccounts:()=>creditPayAccounts().filter(name=>!/^ys\\b/i.test(String(name).trim())),
+    paymentAccounts:()=>creditPayAccounts().filter(name=>!/^ys\b/i.test(String(name).trim())),
     payCredit:(planId,rowId)=>showCreditPaymentModal(planId,rowId),
     payDebt:(debtId)=>showDebtPaymentModal(debtId),
     openExpectedExpenses:()=>{transactionsView='expected';expectedIncomeFilter='pending';nav('transactions')},
