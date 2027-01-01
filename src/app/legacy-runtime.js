@@ -2,7 +2,7 @@ import { accountBalanceAtDateCore, accountSummaryTotalsCore, creditLoanPrincipal
 import { analyzeRestoreIntegrity, validateBackupPayload, sanitizeBackupData as sanitizeBackupDataCore, createBackupPayload, recoverPendingSnapshot } from './data-safety.js';
 import { mountAccessibleModal, releaseAccessibleModal, releaseAllAccessibleModals } from './modal-accessibility.js';
 import { recurringMonthKey, recurringDueDate as buildRecurringDueDate, shouldQueueRecurringExpense, isRecurringOccurrenceCompleted, mergePendingRecurringRecord, buildRecurringExpectedRecord } from './recurring-core.js';
-import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore, ysTransactionDeletionGroupCore } from './reconciliation-core.js';
+import { buildReconciliationRowsCore, summarizeReconciliationRowsCore, reconciliationDifferenceCore, reconciliationCanCloseCore, classifyYsWalletTransactionCore, ysTransactionDeletionGroupCore, isYsReconciliationTransactionCore } from './reconciliation-core.js';
 import { isAccountClosedCore, canUseAccountForNewTransactionsCore } from './account-lifecycle.js';
 import { buildButcemShell, bindButcemShell } from './butcem-shell.js';
 
@@ -725,7 +725,9 @@ function isYsCashTransferAccounts(from,to){
 }
 function isYsCashTransfer(transaction){
  const accounts=transferAccountsOf(transaction||{});
- return isYsCashTransferAccounts(accounts.from,accounts.to);
+ if(isYsCashTransferAccounts(accounts.from,accounts.to))return true;
+ const cash=ysNakitAccount(),main=anaNakitAccount();
+ return !!(cash&&main&&accounts.from===String(cash.name)&&accounts.to===String(main.name));
 }
 function ysNakitAccount(){return (data.accounts||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('tr-TR')==='ys nakit')||null;}
 function anaNakitAccount(){const a=data.accounts||[];return a.find(x=>String(x.name||'').trim().toLocaleLowerCase('tr-TR')==='ana nakit')||a.find(x=>String(x.name||'').trim().toLocaleLowerCase('tr-TR')==='nakit')||null;}
@@ -743,14 +745,6 @@ function ysTipTransferableBalance(){return roundMoney(Math.max(0,ysTipJarBalance
 function computedAccountBalances(){
  const ysCashAccount=ysNakitAccount();
  const ysWalletAccount=(data.accounts||[]).find(isYsCourierAccount)||null;
- const ysWalletOpening=ysWalletAccount
-  ? Number(ysWalletAccount.openingBalance!==undefined?ysWalletAccount.openingBalance:((data.migration&&data.migration.sourceApp)?0:Number(ysWalletAccount.balance||0)))||0
-  : 0;
- const ysWalletCycle=ysWalletAccount
-  ? ysWalletCycleStateCore({...ysWalletAccount,openingBalance:ysWalletOpening},data.transactions,ysCashAccount&&ysCashAccount.ysCashLedgerStartAt,localDateISO())
-  : null;
- const ysCashCycleStartAt=ysWalletCycle&&ysWalletCycle.cycleStartAt;
- const afterYsCashCycle=transaction=>!ysCashCycleStartAt||isAfterLedgerStartCore(transaction,ysCashCycleStartAt);
  const out={},cashBaselines=new Map(),physicalCashNames=new Set((data.accounts||[]).filter(a=>accountTypeOf(a)==='cash'&&!isYsCourierAccount(a)).map(a=>String(a.name||'')));
  (data.accounts||[]).forEach(a=>{
   const name=String(a.name||''),type=accountTypeOf(a),limit=Math.max(0,Number(a.creditLimit)||0);
@@ -770,22 +764,22 @@ function computedAccountBalances(){
     (transaction&&transaction.ysTipTransfer===true&&
      String(accountName)===String(transferAccountsOfCore(transaction).from||''))||
     (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&
-     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||
-      (transferAccountsOfCore(transaction).from!==String(ysCashAccount.name)&&!afterYsCashCycle(transaction))))||
+     !!ysCashAccount.ysCashLedgerStartAt&&!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt))||
     (cashBaselines.has(String(accountName))&&!isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction))
    ));
    return;
   }
   const account=String(t.account||'');
   if(ysCashAccount&&account===String(ysCashAccount.name)&&
-     (!isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(t)))return;
+     ysCashAccount.ysCashLedgerStartAt&&!isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt))return;
   if(type==='ys_wallet'){
    const walletAccount=(data.accounts||[]).find(a=>String(a.name||'')===account&&isYsCourierAccount(a));
    if(walletAccount&&out[account]!==undefined)out[account]+=Number(t.amount||0);
    if(walletAccount&&t.ysWalletAction==='customer_collection'){
     const cashName=String(t.ysCashAccountName||'YS Nakit'),cashImpact=Math.max(0,Number(t.ysCashImpact!==undefined?t.ysCashImpact:t.physicalCash)||0),cashBaseline=cashBaselines.get(cashName);
     const fresh=!ysCashAccount||isAfterLedgerStartCore(t,ysCashAccount.ysCashLedgerStartAt);
-    if(t.ysPhysicalCashToCash===true&&fresh&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
+    const walletAfter=Number(t.ysBalanceAfter),walletAllowsCash=!Number.isFinite(walletAfter)||walletAfter<-.009;
+    if(t.ysPhysicalCashToCash===true&&fresh&&walletAllowsCash&&out[cashName]!==undefined&&(!cashBaseline||isAfterCashReconciliationCore(cashBaseline,t)))out[cashName]=roundMoney(out[cashName]+cashImpact);
     const legacyTipCutoff=ysCashAccount&&(ysCashAccount.ysCashLegacyTipStartAt||ysCashAccount.ysCashLedgerStartAt)||null;
     const isLegacyTip=!fresh&&(!legacyTipCutoff||!isAfterLedgerStartCore(t,legacyTipCutoff));
     if(isLegacyTip){
@@ -813,11 +807,6 @@ function computedAccountBalances(){
    out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
   });
  });
- // Close the YS physical-cash cycle when the wallet is settled/positive.
- // Do not change the YS Cüzdan account balance.
- if(ysCashAccount&&ysWalletAccount&&Number(out[String(ysWalletAccount.name||'')]||0)>=-0.009){
-  out[String(ysCashAccount.name||'')]=0;
- }
  Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
  return out;
 }
@@ -1472,9 +1461,9 @@ function showYsReconciliationModal(accountName){
  const calculate=()=>{
   const physical=parseMoneyInput(physicalInput.value),platform=parseMoneyInput(platformInput.value),inputValid=Number.isFinite(physical)&&Number.isFinite(platform)&&physical>0&&platform>0&&!!dateInput.value;
   const difference=inputValid?roundMoney(physical-platform):0,tip=inputValid&&difference>0.009?difference:0,balanceAfter=inputValid?roundMoney(balanceBefore-platform):balanceBefore;
-  const walletAllowsCash=inputValid;
+  const walletAllowsCash=inputValid&&balanceAfter<-.009;
   const notice=inputValid?'<div class="ys-reconcile-footnote">YS Nakit’e yalnızca fiziksel nakit ile YS düşüş tutarının küçük olanı eklenir. Pozitif fark Bahşiş Kutusu’nda tutulur; aktarılana kadar YS Nakit’e yazılmaz.</div>':'';
-  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS bakiyesi (önce)</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülen gerçek tahsilât</span><b class="negative">−'+money(inputValid?platform:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b class="'+(difference< -0.009?'negative':'positive')+'">'+(difference>0.009?'+':difference< -0.009?'−':'')+money(Math.abs(difference))+'</b></div><div class="ys-reconcile-preview-result '+(balanceAfter<0?'negative':'positive')+'"><small>İŞLEM SONRASI YS CÜZDANI</small><strong>'+money(balanceAfter)+'</strong><span>'+'YS Nakit’e bahşiş hariç tutar eklenir.'+'</span></div><div class="ys-reconcile-preview-line"><b>YS Nakit’e eklenecek (bahşiş hariç)</b><b class="'+(walletAllowsCash?'positive':'')+'">'+money(inputValid?Math.min(physical,platform):0)+'</b></div>'+notice;
+  preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS bakiyesi (önce)</span><b>'+money(balanceBefore)+'</b></div><div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülen gerçek tahsilât</span><b class="negative">−'+money(inputValid?platform:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b class="'+(difference< -0.009?'negative':'positive')+'">'+(difference>0.009?'+':difference< -0.009?'−':'')+money(Math.abs(difference))+'</b></div><div class="ys-reconcile-preview-result '+(balanceAfter<0?'negative':'positive')+'"><small>İŞLEM SONRASI YS CÜZDANI</small><strong>'+money(balanceAfter)+'</strong><span>'+'YS Nakit’e bahşiş hariç tutar eklenir.'+'</span></div><div class="ys-reconcile-preview-line"><b>YS Nakit’e eklenecek (bahşiş hariç)</b><b class="'+(walletAllowsCash?'positive':'')+'">'+money(walletAllowsCash?Math.min(physical,platform):0)+'</b></div>'+notice;
   saveButton.disabled=!inputValid;return{valid:inputValid,inputValid,physical,platform,difference,tip,balanceAfter,walletAllowsCash};
  };
  [physicalInput,platformInput,dateInput].forEach(input=>{input.addEventListener('input',calculate);input.addEventListener('change',calculate)});
@@ -1482,7 +1471,7 @@ function showYsReconciliationModal(accountName){
  saveButton.onclick=()=>{
   const result=calculate(),date=dateInput.value;if(!result.inputValid){showAlertCard('Fiziksel nakit ve YS düşüş tutarlarını sıfırdan büyük gir.','Tutarları kontrol et','error');return}
   const reconciliationId='ysrec-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),note=modal.querySelector('#ysReconcileNote').value.trim();
-  const walletTransaction={id:'ys-wallet-'+reconciliationId,type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-roundMoney(result.platform),date,time,account:String(ysAccount.name),ysWalletAction:'customer_collection',physicalCash:roundMoney(result.physical),ysCashAmount:roundMoney(result.platform),cashDifference:roundMoney(result.difference),companyAppliedAmount:0,mainCashIncome:0,ysCashAccountName:String(cashAccount.name),ysCashImpact:roundMoney(Math.min(result.physical,result.platform)),ysPhysicalCashToCash:true,ysBalanceBefore:balanceBefore,ysBalanceAfter:result.balanceAfter,reconciliationId,ysReconciliationId:reconciliationId,note,createdAt:new Date().toISOString()};
+  const walletTransaction={id:'ys-wallet-'+reconciliationId,type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-roundMoney(result.platform),date,time,account:String(ysAccount.name),ysWalletAction:'customer_collection',physicalCash:roundMoney(result.physical),ysCashAmount:roundMoney(result.platform),cashDifference:roundMoney(result.difference),companyAppliedAmount:0,mainCashIncome:0,ysCashAccountName:String(cashAccount.name),ysCashImpact:roundMoney(result.walletAllowsCash?Math.min(result.physical,result.platform):0),ysPhysicalCashToCash:true,ysBalanceBefore:balanceBefore,ysBalanceAfter:result.balanceAfter,reconciliationId,ysReconciliationId:reconciliationId,note,createdAt:new Date().toISOString()};
   data.transactions.unshift(walletTransaction);
 
   save();close();filter='ys_wallet';transactionsView='history';nav('transactions');
@@ -1502,6 +1491,63 @@ function showYsTipTransferModal(){
  [amountInput,dateInput].forEach(input=>{input.addEventListener('input',calculate);input.addEventListener('change',calculate)});
  saveButton.onclick=()=>{const result=calculate();if(!result.valid){showAlertCard('Aktarım tutarı mevcut bahşiş bakiyesini aşamaz.','Tutarı kontrol et','error');return}const date=dateInput.value,time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),note=noteInput.value.trim();data.transactions.unshift({id,type:'income',name:'Bahşiş Kutusu → Ana Nakit',category:'Bahşiş',amount:result.amount,date,time,account:String(mainCash.name),ysTipTransfer:true,transferAmount:result.amount,ysTipTransferId:id,note,createdAt:new Date().toISOString()});save();close();render(true);toast(money(result.amount)+' Ana Nakit’e aktarıldı.');};
  amountInput.addEventListener('blur',calculate);calculate();modal.onclick=e=>{if(e.target===modal)close()};
+}
+function showYsCashCycleTransferModal(){
+ const ysCash=ysNakitAccount(),mainCash=anaNakitAccount();
+ if(!ysCash||!mainCash){showAlertCard('YS Nakit veya Ana Nakit hesabı bulunamadı.','Hesap gerekli','error');return}
+ const available=roundMoney(Number(computedAccountBalances()[ysCash.name]||0));
+ if(!(available>0.009)){showAlertCard('YS Nakit hesabında aktarılabilir pozitif bakiye bulunmuyor.','Aktarım yapılamadı','info');return}
+ const wallet=(data.accounts||[]).find(isYsCourierAccount),walletBalance=wallet?Number(computedAccountBalances()[wallet.name]||0):0;
+ const today=localDateISO(),amount=available,id='ys-cash-close-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+ const html='<div class="settings-modal ys-reconcile-overlay" id="ysCashCycleTransferModal"><section class="settings-modal-card ys-reconcile-card" role="dialog" aria-modal="true" aria-labelledby="ysCashCycleTransferTitle"><div class="ys-reconcile-head"><span class="ys-reconcile-icon">'+sicon('arrow-left-right')+'</span><div><h3 id="ysCashCycleTransferTitle">YS Nakit → Ana Nakit</h3><p>Fiziksel nakit döngüsünü tam bakiye transferiyle kapat.</p></div><button type="button" class="account-detail-close" id="ysCashCycleTransferClose" aria-label="Kapat">×</button></div><div class="ys-reconcile-preview"><div class="ys-reconcile-preview-line"><span>YS Nakit mevcut bakiye</span><b>'+money(available)+'</b></div><div class="ys-reconcile-preview-line"><span>YS Nakit’ten çıkacak</span><b class="negative">−'+money(amount)+'</b></div><div class="ys-reconcile-preview-line"><span>Ana Nakit’e eklenecek</span><b class="positive">+'+money(amount)+'</b></div><div class="ys-reconcile-preview-result"><small>TRANSFER SONRASI YS NAKİT</small><strong>₺0,00</strong><span>YS Cüzdan bakiyesi değişmez: '+money(walletBalance)+'</span></div></div><label for="ysCashCycleTransferDate">İşlem tarihi</label><input id="ysCashCycleTransferDate" class="field" type="date" value="'+today+'"><label for="ysCashCycleTransferNote">Açıklama <small>(isteğe bağlı)</small></label><input id="ysCashCycleTransferNote" class="field" maxlength="100" value="YS Nakit → Ana Nakit dönem kapanışı"><div class="ys-reconcile-footnote">Bu işlem tek bir çift taraflı transfer oluşturur. YS Nakit azalır, Ana Nakit aynı tutarda artar. YS Cüzdan ve Bahşiş Kutusu değişmez.</div><div class="ys-reconcile-actions"><button type="button" class="goal-cancel" id="ysCashCycleTransferCancel">Vazgeç</button><button type="button" class="goal-primary" id="ysCashCycleTransferSave">Tamamını aktar</button></div></section></div>';
+ const modal=mountAccessibleModal(html),dateInput=modal.querySelector('#ysCashCycleTransferDate'),noteInput=modal.querySelector('#ysCashCycleTransferNote');
+ const close=()=>modal.remove();modal.querySelector('#ysCashCycleTransferClose').onclick=close;modal.querySelector('#ysCashCycleTransferCancel').onclick=close;
+ modal.querySelector('#ysCashCycleTransferSave').onclick=()=>{
+  const date=dateInput.value,current=roundMoney(Number(computedAccountBalances()[ysCash.name]||0));
+  if(!date){toast('İşlem tarihini seç.');return}
+  if(Math.abs(current-amount)>0.009){modal.remove();render(true);toast('YS Nakit bakiyesi değişti. Yeni tutarı kontrol ederek tekrar aktar.');return}
+  const now=new Date().toISOString(),time=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+  const raw={id,type:'transfer',name:'YS Nakit → Ana Nakit',category:'YS Nakit Aktarımı',amount:0,transferAmount:amount,date,time,account:String(mainCash.name),fromAccount:String(ysCash.name),toAccount:String(mainCash.name),sourceAccount:String(ysCash.name),targetAccount:String(mainCash.name),ysCashCycleClose:true,note:noteInput.value.trim(),createdAt:now};
+  const transaction=normalizeTransfer(raw),integrity=validateTransferIntegrity(transaction);
+  if(!integrity.ok){showAlertCard(integrity.issues.join(' · '),'Transfer bütünlüğü','error');return}
+  data.transactions.unshift(transaction);save();close();render(true);toast(money(amount)+' Ana Nakit’e aktarıldı. YS Nakit döngüsü kapandı.');
+ };
+ modal.onclick=e=>{if(e.target===modal)close()};
+}
+function openYsMutabakatResetModal(){
+ const ysCash=ysNakitAccount(),ysWallet=(data.accounts||[]).find(isYsCourierAccount);
+ if(!ysCash||!ysWallet){showAlertCard('YS Nakit ve YS Cüzdan hesapları bulunamadı.','Hesap gerekli','error');return}
+ const options={ysCashAccountName:String(ysCash.name),ysWalletAccountName:String(ysWallet.name)};
+ const current=Array.isArray(data.transactions)?data.transactions:[];
+ const ysRoots=current.filter(t=>isYsReconciliationTransactionCore(t,options));
+ const ids=new Set(ysRoots.map(t=>String(t.ysReconciliationId||t.reconciliationId||'')).filter(Boolean));
+ const remove=t=>isYsReconciliationTransactionCore(t,options)||ids.has(String(t&& (t.ysReconciliationId||t.reconciliationId)||''));
+ const removalCount=current.filter(remove).length;
+ const periodCount=(data.reconciliationPeriods||[]).length+(data.reconciliationDrafts||[]).length+(data.currentReconciliation?1:0);
+ const html='<div class="settings-modal recon-modal" id="ysMutabakatResetModal"><section class="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="ysMutabakatResetTitle"><div class="recon-modal-head"><span>'+sicon('trash-2')+'</span><div><h3 id="ysMutabakatResetTitle">YS Mutabakatını sıfırla</h3><p>Yeni operasyon döngüsünü boş hesaplarla başlat.</p></div><button type="button" data-ys-reset-close>×</button></div><div class="recon-reset-summary"><b>'+removalCount+' eski YS hareketi</b><span>'+periodCount+' dönem/taslak kaydı temizlenecek.</span></div><p class="recon-modal-tip">YS Cüzdan, YS Nakit, müşteri tahsilatları, para yatırmalar, mahsuplaşmalar, Bahşiş Kutusu aktarımları ve YS Nakit → Ana Nakit transfer geçmişi silinir. İki YS hesabı ₺0,00 açılışla başlar. Ana Nakit’in YS kaynaklı eski transfer ve bahşiş girişleri de kaldırılır; diğer kişisel gelir, gider, banka, borç ve kredi kayıtları korunur. Bu işlem için yedeğin hazır olmalı.</p><div class="recon-modal-actions"><button type="button" class="secondary" data-ys-reset-close>Vazgeç</button><button type="button" class="danger" id="ysMutabakatResetConfirm">YS verilerini temizle</button></div></section></div>';
+ const modal=mountAccessibleModal(html),close=()=>modal.remove();
+ modal.querySelectorAll('[data-ys-reset-close]').forEach(b=>b.onclick=close);
+ modal.querySelector('#ysMutabakatResetConfirm').onclick=()=>{
+  const now=new Date().toISOString(),transactions=Array.isArray(data.transactions)?data.transactions:[];
+  const linkedRoots=transactions.filter(t=>isYsReconciliationTransactionCore(t,options));
+  const linkedIds=new Set(linkedRoots.map(t=>String(t.ysReconciliationId||t.reconciliationId||'')).filter(Boolean));
+  data.transactions=transactions.filter(t=>!isYsReconciliationTransactionCore(t,options)&&!linkedIds.has(String(t&& (t.ysReconciliationId||t.reconciliationId)||'')));
+  data.reconciliationPeriods=[];data.reconciliationDrafts=[];data.currentReconciliation=null;
+  (data.accounts||[]).forEach(a=>{
+   if(isYsCourierAccount(a)||String(a.name||'')===String(ysCash.name)){
+    a.openingBalance=0;a.balance=0;
+    ['cashBalanceReconciliationHistory','balanceReconciliationHistory','cashBalanceReconciledAt','cashBalanceReconciledValue','balanceReconciledAt','balanceReconciledValue'].forEach(key=>delete a[key]);
+    if(String(a.name||'')===String(ysCash.name)){
+     a.ysCashLedgerStartAt=now;a.ysCashLegacyTipStartAt=now;a.ysCashLedgerResetVersion=2;
+    }
+   }
+  });
+  data.settings=data.settings||{};data.settings.ysMutabakatModelVersion=2;
+  reconciliationPreset='week';reconciliationCustomFrom='';reconciliationCustomTo='';reconciliationFilter='all';reconciliationMobileTab='system';
+  save({skipNetWorthSnapshot:true});close();render(true);
+  toast('Eski YS mutabakat verileri temizlendi. YS Nakit ve YS Cüzdan ₺0,00 ile yeni döngüye hazır.');
+ };
+ modal.onclick=e=>{if(e.target===modal)close()};
 }
 function showYsReconciliationEditModal(transaction){
  const key=String(transaction.ysReconciliationId||transaction.reconciliationId||''),action=String(transaction.ysWalletAction||''),classification=classifyYsWalletTransactionCore(transaction),isCompany=classification==='company_credit'||classification==='weekly_settlement',isDeposit=classification==='wallet_deposit'||classification==='cash_top_up';
@@ -1524,8 +1570,9 @@ function showYsReconciliationEditModal(transaction){
   }else{
    const p=parseMoneyInput(modal.querySelector('#ysEditPhysical').value),y=parseMoneyInput(modal.querySelector('#ysEditPlatform').value),valid=Number.isFinite(p)&&p>=0&&Number.isFinite(y)&&y>0.009&&!!dateInput.value;
    const difference=valid?roundMoney(p-y):0,tip=valid&&difference>0.009?difference:0,after=valid?roundMoney(currentWalletBalance-oldWalletEffect-y):currentWalletBalance;
-   latest={valid,physical:p,platform:y,difference,tip,after};
-   preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülecek</span><b class="negative">−'+money(valid?y:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b>'+money(difference)+'</b></div><div class="ys-reconcile-preview-result"><small>YENİ YS CÜZDAN BAKİYESİ</small><strong>'+money(after)+'</strong><span>YS Nakit’e eklenecek: '+money(valid?Math.min(p,y):0)+' · Bahşiş Kutusu: '+money(valid?Math.max(0,p-y):0)+'</span></div>';
+   const walletAllowsCash=valid&&after<-.009;
+   latest={valid,physical:p,platform:y,difference,tip,after,walletAllowsCash};
+   preview.innerHTML='<div class="ys-reconcile-preview-line"><span>YS Cüzdanından düşülecek</span><b class="negative">−'+money(valid?y:0)+'</b></div><div class="ys-reconcile-preview-line"><span>Fiziksel nakit farkı</span><b>'+money(difference)+'</b></div><div class="ys-reconcile-preview-result"><small>YENİ YS CÜZDAN BAKİYESİ</small><strong>'+money(after)+'</strong><span>YS Nakit’e eklenecek: '+money(walletAllowsCash?Math.min(p,y):0)+' · Bahşiş Kutusu: '+money(valid?Math.max(0,p-y):0)+'</span></div>';
   }
   saveButton.disabled=!latest.valid;return latest;
  };
@@ -1541,7 +1588,7 @@ function showYsReconciliationEditModal(transaction){
    transaction.amount=roundMoney(result.amount);transaction.ysBalanceAfter=result.after;transaction.ysCashImpact=0;transaction.ysCashTransferAuto=false;
   }else{
    transaction.physicalCash=roundMoney(result.physical);transaction.ysCashAmount=roundMoney(result.platform);transaction.amount=-roundMoney(result.platform);
-   transaction.cashDifference=roundMoney(result.difference);transaction.companyAppliedAmount=0;transaction.mainCashIncome=0;delete transaction.ysTipAccountName;transaction.ysCashAccountName='YS Nakit';transaction.ysCashImpact=roundMoney(Math.min(result.physical,result.platform));transaction.ysPhysicalCashToCash=true;transaction.ysBalanceAfter=result.after;
+   transaction.cashDifference=roundMoney(result.difference);transaction.companyAppliedAmount=0;transaction.mainCashIncome=0;delete transaction.ysTipAccountName;transaction.ysCashAccountName='YS Nakit';transaction.ysCashImpact=roundMoney(result.walletAllowsCash?Math.min(result.physical,result.platform):0);transaction.ysPhysicalCashToCash=true;transaction.ysBalanceAfter=result.after;
    // The full physical amount is now applied by the YS transaction itself.
    // Remove any legacy tip-only mirror row for this reconciliation to avoid double counting.
    data.transactions=data.transactions.filter(item=>!(String(item.ysReconciliationId||'')===key&&(item.ysWalletReleaseIncome===true||item.ysTipExpense===true||item.ysTipIncome===true)));
@@ -2578,30 +2625,32 @@ function mutabakat(){
  const closed=(data.reconciliationPeriods||[]).find(x=>x&&x.startDate===startDate&&x.endDate===endDate&&x.status==='closed');
  const draft=closed?null:reconciliationGetDraft(startDate,endDate);
  const calculatedYs=Number(accountBalanceAtDate(ys,endDate)??0);
- const rows=buildReconciliationRowsCore(data.transactions,{ysAccountName:ys.name,startDate,endDate});
+ const ysCashForPeriod=ysNakitAccount(),mainCashForPeriod=anaNakitAccount();
+ const calculatedYsCash=ysCashForPeriod?Number(accountBalanceAtDate(ysCashForPeriod,endDate)??0):0;
+ const rows=buildReconciliationRowsCore(data.transactions,{ysAccountName:ys.name,ysCashAccountName:ysCashForPeriod&&ysCashForPeriod.name||'YS Nakit',mainCashAccountName:mainCashForPeriod&&mainCashForPeriod.name||'Ana Nakit',startDate,endDate});
  const summary=summarizeReconciliationRowsCore(rows);
  const actualYs=closed?closed.actualYsBalance:draft.actualYsBalance;
  const ysDiff=reconciliationDifferenceCore(actualYs,calculatedYs);
- const canClose=!closed&&reconciliationCanCloseCore({ysDifference:ysDiff,pendingCount:summary.pendingCount});
- const statusText=closed?'Kapanış arşivlendi':canClose?'Mutabık':summary.pendingCount?'Kontrol bekliyor':(ysDiff===null?'YS gerçek bakiyesini gir':'Fark var');
+ const canClose=!closed&&reconciliationCanCloseCore({ysDifference:ysDiff,pendingCount:summary.pendingCount,diffCount:summary.diffCount,ysCashBalance:calculatedYsCash});
+ const statusText=closed?'Kapanış arşivlendi':canClose?'Mutabık':summary.pendingCount?'Kontrol bekliyor':summary.diffCount?'Fiziksel nakit farkı kontrol edilmeli':Math.abs(calculatedYsCash)>.009?'YS Nakit Ana Nakit’e aktarılmalı':(ysDiff===null?'YS gerçek bakiyesini gir':'Fark var');
  const statusClass=closed?'archived':canClose?'matched':'diff';
- const metrics=[['Para Yatırma',summary.paraYatirma.total,summary.paraYatirma.count,'deposit'],['Tahsilât',summary.tahsilat.total,summary.tahsilat.count,'collection'],['Mahsuplaşma',summary.mahsuplasma.total,summary.mahsuplasma.count,'offset'],['Bahşiş',summary.bahsis.total,summary.bahsis.count,'tip']];
+ const metrics=[['Para Yatırma',summary.paraYatirma.total,summary.paraYatirma.count,'deposit'],['Tahsilât',summary.tahsilat.total,summary.tahsilat.count,'collection'],['Mahsuplaşma',summary.mahsuplasma.total,summary.mahsuplasma.count,'offset'],['Bahşiş',summary.bahsis.total,summary.bahsis.count,'tip'],['YS Nakit aktarımı',summary.ysNakitTransfer.total,summary.ysNakitTransfer.count,'cash-transfer']];
  const metricHtml=metrics.map(item=>'<article class="recon-metric '+item[3]+'"><small>'+item[0]+'</small><strong>'+money(item[1])+'</strong><span>'+item[2]+' işlem</span></article>').join('');
  const filtered=rows.filter(row=>reconciliationFilter==='all'||row.category===reconciliationFilter);
  const rowHtml=filtered.map(row=>{
-  const label={PARA_YATIRMA:'Para Yatırma',TAHSILAT:'Tahsilât',MAHSUPLASMA:'Mahsuplaşma',BAHSIS:'Bahşiş / Nakit Farkı',NAKIT_YUKLEME:'Nakit Bakiye Yükle',TRANSFER:'Hesap Transferi',UNKNOWN:'Kontrol Gerekli'}[row.category]||'Hareket';
+  const label={PARA_YATIRMA:'Para Yatırma',TAHSILAT:'Tahsilât',MAHSUPLASMA:'Mahsuplaşma',BAHSIS:'Bahşiş / Nakit Farkı',NAKIT_YUKLEME:'Nakit Bakiye Yükle',TRANSFER:'YS Cüzdan Transferi',YS_NAKIT_AKTARIM:'YS Nakit → Ana Nakit',NAKIT_EKSIK:'Eksik Tahsilat',UNKNOWN:'Kontrol Gerekli'}[row.category]||'Hareket';
   const status=row.status==='matched'?'Eşleşti':row.status==='diff'?'Fark var':'Bekliyor';
-  const icon=row.category==='PARA_YATIRMA'?'arrow-down-left':row.category==='TAHSILAT'?'arrow-left-right':row.category==='MAHSUPLASMA'?'calendar':row.category==='BAHSIS'?'sparkles':row.category==='NAKIT_YUKLEME'||row.category==='TRANSFER'?'arrow-left-right':'alert-circle';
+  const icon=row.category==='PARA_YATIRMA'?'arrow-down-left':row.category==='TAHSILAT'?'arrow-left-right':row.category==='MAHSUPLASMA'?'calendar':row.category==='BAHSIS'?'sparkles':row.category==='YS_NAKIT_AKTARIM'?'arrow-up-right':row.category==='NAKIT_YUKLEME'||row.category==='TRANSFER'?'arrow-left-right':'alert-circle';
   const amount=Number(row.amount||0);
   return '<article class="recon-transaction-row" data-recon-source-id="'+esc(row.sourceId||'')+'" tabindex="0" role="button" aria-label="'+esc(row.title)+' işlemini aç"><span class="recon-transaction-icon '+row.category.toLowerCase()+'">'+sicon(icon)+'</span><span class="recon-transaction-main"><b>'+esc(row.title)+'</b><small>'+label+' · '+reconciliationDateLabel(row.date)+(row.time?' · '+esc(row.time):'')+'</small><small class="recon-transaction-description">'+esc(row.description)+'</small></span><span class="recon-transaction-end"><b class="'+(amount>=0?'positive':'negative')+'">'+(amount>=0?'+':'−')+money(Math.abs(amount))+'</b><small class="recon-status '+row.status+'"><i></i>'+status+'</small></span></article>';
  }).join('');
  const presets=[['last3','Son 3 gün'],['today','Bugün'],['week','Bu hafta'],['month','Bu ay'],['custom','Özel']];
  const periodButtons=presets.map(([key,label])=>'<button type="button" class="recon-period-chip '+(reconciliationPreset===key?'active':'')+'" data-recon-range="'+key+'">'+label+'</button>').join('');
  const customRange=reconciliationPreset==='custom'?'<div class="recon-custom-range"><label>Başlangıç<input type="date" id="reconCustomFrom" value="'+startDate+'"></label><label>Bitiş<input type="date" id="reconCustomTo" value="'+endDate+'"></label></div>':'';
- const filterButtons=[['all','Tümü'],['PARA_YATIRMA','Para Yatırma'],['TAHSILAT','Tahsilât'],['MAHSUPLASMA','Mahsuplaşma'],['BAHSIS','Bahşiş']];
+ const filterButtons=[['all','Tümü'],['PARA_YATIRMA','Para Yatırma'],['TAHSILAT','Tahsilât'],['MAHSUPLASMA','Mahsuplaşma'],['BAHSIS','Bahşiş'],['YS_NAKIT_AKTARIM','YS Nakit aktarımı'],['NAKIT_EKSIK','Eksik tahsilat']];
  const filters=filterButtons.map(([key,label])=>'<button type="button" class="'+(reconciliationFilter===key?'active':'')+'" data-recon-filter="'+key+'">'+label+'</button>').join('');
  const inputYs=actualYs===null||actualYs===undefined?'':reconciliationDateInput(actualYs);
- const actualPanel='<div class="recon-comparison-values"><div class="recon-comparison-row"><span><b>YS Cüzdanı</b><small>Sistem bakiyesi: '+money(calculatedYs)+'</small></span><label><small>Yemeksepeti uygulamasındaki gerçek bakiye</small><input type="text" inputmode="decimal" placeholder="0,00" data-recon-actual="ys" value="'+inputYs+'" '+(closed?'disabled':'')+'></label><strong class="'+(ysDiff===0?'positive':ysDiff===null?'muted':'negative')+'">'+(ysDiff===null?'Girilmeli':money(ysDiff))+'</strong></div></div><p class="recon-comparison-footnote">YS Para Yatırma, müşteri tahsilatı ve haftalık mahsuplaşma yalnızca YS Cüzdanını etkiler. Yalnızca müşteri tahsilatındaki pozitif fiziksel nakit farkı Bahşiş olarak Ana Nakit’e eklenir.</p>';
+ const actualPanel='<div class="recon-comparison-values"><div class="recon-comparison-row"><span><b>YS Cüzdanı</b><small>Sistem bakiyesi: '+money(calculatedYs)+'</small></span><label><small>Yemeksepeti uygulamasındaki gerçek bakiye</small><input type="text" inputmode="decimal" placeholder="0,00" data-recon-actual="ys" value="'+inputYs+'" '+(closed?'disabled':'')+'></label><strong class="'+(ysDiff===0?'positive':ysDiff===null?'muted':'negative')+'">'+(ysDiff===null?'Girilmeli':money(ysDiff))+'</strong></div><div class="recon-comparison-row"><span><b>YS Nakit</b><small>Transfer sonrası sıfır olmalı</small></span><strong class="'+(Math.abs(calculatedYsCash)<=.009?'positive':'negative')+'">'+money(calculatedYsCash)+'</strong></div></div><p class="recon-comparison-footnote">YS Cüzdan bakiyesi para yatırma, tahsilat ve haftalık mahsuplaşmayla değişir. YS Nakit fiziksel tahsilat biriktirir; hafta döngüsü YS Nakit → Ana Nakit transferiyle kapanır. Bahşiş ayrı olarak Ana Nakit’e aktarılır.</p>';
  const history=(data.reconciliationPeriods||[]).slice().sort((a,b)=>String(b.closedAt||'').localeCompare(String(a.closedAt||''))).slice(0,3);
  const historyHtml=history.length?'<section class="recon-history"><div class="recon-section-heading"><b>Kapanış Geçmişi</b><small>'+data.reconciliationPeriods.length+' kayıt</small></div>'+history.map(x=>'<div class="recon-history-row"><span><b>'+reconciliationDateLabel(x.startDate)+' – '+reconciliationDateLabel(x.endDate)+'</b><small>'+reconciliationDateLabel(String(x.closedAt||x.endDate).slice(0,10))+'</small></span><strong>'+money(x.calculatedYsBalance)+'</strong><span class="recon-history-badge">Kapalı</span></div>').join('')+'</section>':'';
  const syncText=typeof navigator!=='undefined'&&navigator.onLine?'Çevrimiçi · Kapanış Denge Cloud ile eşitlenir':'Çevrimdışı · Kayıt cihazda saklanır, bağlantı gelince eşitlenir';
@@ -2609,7 +2658,7 @@ function mutabakat(){
  const balanceNow=computedAccountBalances(),ysCash=ysNakitAccount(),mainCash=anaNakitAccount(),tipJar=ysTipJarBalance(),tipTransferable=ysTipTransferableBalance();
  const ysCashValue=ysCash?Number(balanceNow[ysCash.name]||0):0,mainCashValue=mainCash?Number(balanceNow[mainCash.name]||0):0,walletValue=Number(balanceNow[ys.name]||0);
  const balanceTile=(name,description,value,icon,tone)=>'<article class="recon-account-tile"><span class="recon-account-icon '+tone+'">'+sicon(icon)+'</span><span class="recon-account-copy"><b>'+name+'</b><small>'+description+'</small></span><strong>'+money(value)+'</strong></article>';
- const accountBalancePanel='<section class="recon-account-section"><div class="recon-section-heading"><b>Hesap bakiyeleri</b><button type="button" data-nav="accounts">Hesapları aç →</button></div><div class="recon-account-grid">'+balanceTile('YS Nakit','Yeni dönem fiziksel tahsilatları',ysCashValue,'wallet','blue')+balanceTile('YS Cüzdan','Yemeksepeti uygulama bakiyesi',walletValue,'credit-card','blue')+balanceTile('Ana Nakit','Kişisel fiziksel nakit',mainCashValue,'banknote','purple')+'<article class="recon-tip-jar"><span class="recon-account-icon gold">'+sicon('sparkles')+'</span><span class="recon-account-copy"><b>Bahşiş Kutusu</b><small>Aktarılmamış bahşiş birikimin</small><strong>'+money(tipJar)+'</strong></span><button type="button" id="reconTipTransfer" '+(tipTransferable>0?'':'disabled')+'>'+sicon('arrow-up-right')+' Aktar</button></article></div></section>';
+ const accountBalancePanel='<section class="recon-account-section"><div class="recon-section-heading"><b>Hesap bakiyeleri</b><button type="button" data-nav="accounts">Hesapları aç →</button></div><div class="recon-account-grid">'+balanceTile('YS Nakit','Transferle kapanacak fiziksel tutar',ysCashValue,'wallet','blue')+balanceTile('YS Cüzdan','Yemeksepeti uygulama bakiyesi',walletValue,'credit-card','blue')+balanceTile('Ana Nakit','Kişisel fiziksel nakit',mainCashValue,'banknote','purple')+'<article class="recon-tip-jar"><span class="recon-account-icon gold">'+sicon('sparkles')+'</span><span class="recon-account-copy"><b>Bahşiş Kutusu</b><small>Aktarılmamış bahşiş birikimin</small><strong>'+money(tipJar)+'</strong></span><button type="button" id="reconTipTransfer" '+(tipTransferable>0?'':'disabled')+'>'+sicon('arrow-up-right')+' Aktar</button></article></div><div class="recon-cash-cycle-action"><div><b>YS Nakit → Ana Nakit</b><small>Fiziksel nakit döngüsünü tam bakiye transferiyle kapat.</small></div><button type="button" id="reconYsCashTransfer" '+(ysCashValue>0.009?'':'disabled')+'>'+sicon('arrow-up-right')+' '+(ysCashValue>0.009?'Tamamını aktar':'Aktarılacak bakiye yok')+'</button></div></section>';
  const actionPanel='<section class="recon-entry-section"><div class="recon-section-heading"><b>YS Cüzdan hareketleri</b><small>Yalnızca üç ana işlem türü kaydedilir</small></div><div class="recon-entry-grid"><button type="button" class="recon-entry-button deposit" id="reconAddDeposit"><span>'+sicon('wallet')+'</span><b>Para Yatırma</b><small>YS Cüzdanına yatırılan gerçek tutar</small></button><button type="button" class="recon-entry-button collection" id="reconAddCollection"><span>'+sicon('bike')+'</span><b>Müşteri Tahsilatı</b><small>Fiziksel nakit ve YS düşüşü</small></button><button type="button" class="recon-entry-button settlement" id="reconAddWeeklySettlement"><span>'+sicon('calendar')+'</span><b>Mahsuplaşma</b><small>Haftalık cüzdana yansıyan tutar</small></button></div></section>';
  return '<div class="reconciliation-page"><div class="header recon-header"><div><p class="premium-kicker">HESAP KONTROLÜ</p><h1>Mutabakat</h1><p class="premium-muted">Müşteri tahsilatlarını, yatırmaları ve haftalık hakedişi tek yerde takip et.</p></div><button type="button" class="recon-new-period" id="reconNewPeriod" aria-label="Yeni dönem başlat">'+sicon('plus')+'</button></div>'+
  '<article class="recon-metric balance recon-top-balance"><small>Hesaplanan YS Bakiyesi</small><strong>'+(hide?'••••••':money(calculatedYs))+'</strong><span class="recon-main-status '+statusClass+'">'+statusText+'</span><span class="recon-difference-inline">YS farkı: '+(ysDiff===null?'—':money(ysDiff))+'</span><button type="button" class="recon-balance-detail-button" id="reconBalanceDetails">Bakiye dökümünü gör</button></article>'+
@@ -2622,7 +2671,7 @@ function mutabakat(){
  '<div class="recon-panels"><section class="recon-panel" data-recon-panel="system" data-active="'+(reconciliationMobileTab==='system'?'true':'false')+'"><div class="recon-panel-heading"><div><b>Sistem İşlemleri</b><small>'+rows.length+' hareket · '+summary.pendingCount+' bekleyen kontrol</small></div>'+sicon('list-checks')+'</div><div class="recon-filter-chips">'+filters+'</div><div class="recon-transaction-list">'+(rowHtml||'<div class="recon-list-empty">'+sicon('inbox')+'<b>Bu dönemde hareket yok</b><small>Seçilen tarih aralığında YS hareketi bulunamadı.</small></div>')+'</div></section>'+
  '<section class="recon-panel" data-recon-panel="compare" data-active="'+(reconciliationMobileTab==='compare'?'true':'false')+'"><div class="recon-panel-heading"><div><b>Karşılaştırma</b><small>Sistem bakiyesi ile gerçek tutarı karşılaştır</small></div>'+sicon('scale')+'</div>'+actualPanel+'</section></div>'+
  '<section class="recon-footer"><div class="recon-sync-note">'+sicon('cloud')+syncText+'</div><div class="recon-actions"><button type="button" class="secondary" id="reconInspect">'+sicon('search')+' Farkı İncele</button><button type="button" class="primary" id="reconClosePeriod" '+(canClose?'':'disabled')+'>'+sicon('check-circle')+' '+(closed?'Kapanış Kaydedildi':'Kapanışı Onayla')+'</button></div></section>'+
- '<div class="recon-period-actions"><span>'+(summary.pendingCount?summary.pendingCount+' kontrol bekliyor':'Bekleyen kontrol yok')+'</span><button type="button" id="reconStartNew">Yeni Dönem Başlat</button></div>'+historyHtml+'</div>';
+ '<div class="recon-period-actions"><span>'+(summary.pendingCount?summary.pendingCount+' kontrol bekliyor':summary.diffCount?summary.diffCount+' fark kontrol edilmeli':'Bekleyen kontrol yok')+'</span><button type="button" id="reconStartNew">Yeni Dönem Başlat</button><button type="button" class="recon-reset-trigger" id="reconResetData">Mutabakatı sıfırla</button></div>'+historyHtml+'</div>';
 }
 function openReconciliationInspectModal(){
  const ys=(data.accounts||[]).find(isYsCourierAccount);if(!ys)return;
@@ -2632,20 +2681,22 @@ function openReconciliationInspectModal(){
  const modal=mountAccessibleModal(html);modal.querySelectorAll('[data-recon-modal-close]').forEach(x=>x.onclick=()=>modal.remove());modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
 function openReconciliationCloseModal(){
- const ys=(data.accounts||[]).find(isYsCourierAccount);if(!ys)return;
+ const ys=(data.accounts||[]).find(isYsCourierAccount),ysCash=ysNakitAccount(),mainCash=anaNakitAccount();if(!ys)return;
  const range=reconciliationRangeBounds(),closed=(data.reconciliationPeriods||[]).some(x=>x&&x.startDate===range.startDate&&x.endDate===range.endDate&&x.status==='closed');
  if(closed){toast('Bu dönem zaten kapatılmış.');return}
- const draft=reconciliationGetDraft(range.startDate,range.endDate),ysCalc=Number(accountBalanceAtDate(ys,range.endDate)??0),ysDiff=reconciliationDifferenceCore(draft.actualYsBalance,ysCalc);
- const rows=buildReconciliationRowsCore(data.transactions,{ysAccountName:ys.name,startDate:range.startDate,endDate:range.endDate}),summary=summarizeReconciliationRowsCore(rows);
- if(!reconciliationCanCloseCore({ysDifference:ysDiff,pendingCount:summary.pendingCount})){toast('Kapanış için YS gerçek bakiyesi sistem bakiyesiyle eşleşmeli ve bekleyen kontrol kalmamalı.');return}
- const openingDate=reconciliationAddDays(range.startDate,-1),record={id:'recon-close-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),startDate:range.startDate,endDate:range.endDate,status:'closed',openingYsBalance:Number(accountBalanceAtDate(ys,openingDate)??0),calculatedYsBalance:ysCalc,actualYsBalance:Number(draft.actualYsBalance),ysDifference:ysDiff,summary,transactionIds:[...new Set(rows.map(x=>x.sourceId).filter(Boolean))],pendingCount:summary.pendingCount,closedAt:new Date().toISOString()};
- const html='<div class="settings-modal recon-modal"><section class="settings-modal-card" role="dialog" aria-modal="true"><div class="recon-modal-head"><span>'+sicon('shield-check')+'</span><div><h3>YS dönem kapanışını onayla</h3><p>'+reconciliationDateLabel(record.startDate)+' – '+reconciliationDateLabel(record.endDate)+'</p></div><button type="button" data-recon-cancel>×</button></div><div class="recon-close-summary"><div><span>YS gerçek bakiyesi</span><b>'+money(record.actualYsBalance)+'</b></div><div><span>YS farkı</span><b class="positive">'+money(record.ysDifference)+'</b></div></div><p class="recon-modal-tip">Yalnızca YS Cüzdanı kapanışı arşivlenecek. Ana Nakit bu mutabakatın parçası değildir.</p><div class="recon-modal-actions"><button type="button" class="secondary" data-recon-cancel>Vazgeç</button><button type="button" class="primary" id="reconConfirmClose">Kapanışı Kaydet</button></div></section></div>';
+ const draft=reconciliationGetDraft(range.startDate,range.endDate),ysCalc=Number(accountBalanceAtDate(ys,range.endDate)??0),ysDiff=reconciliationDifferenceCore(draft.actualYsBalance,ysCalc),cashBalance=ysCash?Number(accountBalanceAtDate(ysCash,range.endDate)??0):0;
+ const rows=buildReconciliationRowsCore(data.transactions,{ysAccountName:ys.name,ysCashAccountName:ysCash&&ysCash.name||'YS Nakit',mainCashAccountName:mainCash&&mainCash.name||'Ana Nakit',startDate:range.startDate,endDate:range.endDate}),summary=summarizeReconciliationRowsCore(rows);
+ if(!reconciliationCanCloseCore({ysDifference:ysDiff,pendingCount:summary.pendingCount,diffCount:summary.diffCount,ysCashBalance:cashBalance})){
+  toast('Kapanış için YS gerçek bakiyesi eşleşmeli, fiziksel nakit farkı kalmamalı ve YS Nakit’in tamamı Ana Nakit’e aktarılmalı.');return;
+ }
+ const openingDate=reconciliationAddDays(range.startDate,-1),record={id:'recon-close-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),startDate:range.startDate,endDate:range.endDate,status:'closed',openingYsBalance:Number(accountBalanceAtDate(ys,openingDate)??0),calculatedYsBalance:ysCalc,actualYsBalance:Number(draft.actualYsBalance),ysDifference:ysDiff,ysCashEndingBalance:cashBalance,summary,transactionIds:[...new Set(rows.map(x=>x.sourceId).filter(Boolean))],pendingCount:summary.pendingCount,diffCount:summary.diffCount,closedAt:new Date().toISOString()};
+ const html='<div class="settings-modal recon-modal"><section class="settings-modal-card" role="dialog" aria-modal="true"><div class="recon-modal-head"><span>'+sicon('shield-check')+'</span><div><h3>YS dönem kapanışını onayla</h3><p>'+reconciliationDateLabel(record.startDate)+' – '+reconciliationDateLabel(record.endDate)+'</p></div><button type="button" data-recon-cancel>×</button></div><div class="recon-close-summary"><div><span>YS gerçek bakiyesi</span><b>'+money(record.actualYsBalance)+'</b></div><div><span>YS Nakit kapanış bakiyesi</span><b>'+money(record.ysCashEndingBalance)+'</b></div><div><span>YS farkı</span><b class="positive">'+money(record.ysDifference)+'</b></div></div><p class="recon-modal-tip">Dönem yalnızca YS Cüzdan eşleştiğinde, fiziksel fark kalmadığında ve YS Nakit Ana Nakit’e aktarıldığında kapatılır. YS Cüzdan bakiyesi korunur.</p><div class="recon-modal-actions"><button type="button" class="secondary" data-recon-cancel>Vazgeç</button><button type="button" class="primary" id="reconConfirmClose">Kapanışı Kaydet</button></div></section></div>';
  const modal=mountAccessibleModal(html);modal.querySelectorAll('[data-recon-cancel]').forEach(x=>x.onclick=()=>modal.remove());
  modal.querySelector('#reconConfirmClose').onclick=()=>{
   data.reconciliationPeriods=Array.isArray(data.reconciliationPeriods)?data.reconciliationPeriods:[];
   if(data.reconciliationPeriods.some(x=>x&&x.startDate===record.startDate&&x.endDate===record.endDate&&x.status==='closed')){modal.remove();toast('Bu dönem zaten arşivlenmiş.');return}
   data.reconciliationPeriods.push(record);data.reconciliationDrafts=(data.reconciliationDrafts||[]).filter(x=>!(x&&x.startDate===record.startDate&&x.endDate===record.endDate));
-  data.currentReconciliation=null;save();modal.remove();render(true);toast('YS Cüzdan mutabakatı kapatıldı. Ana Nakit etkilenmedi.');
+  data.currentReconciliation=null;save();modal.remove();render(true);toast('YS haftalık operasyon döngüsü kapatıldı. YS Cüzdan bakiyesi korunuyor.');
  };
  modal.onclick=e=>{if(e.target===modal)modal.remove()};
 }
@@ -2675,6 +2726,8 @@ function openReconciliationBalanceBreakdown(){
 }
 function bindMutabakatControls(){
  const tipTransfer=document.getElementById('reconTipTransfer');if(tipTransfer)tipTransfer.onclick=showYsTipTransferModal;
+ const cashCycleTransfer=document.getElementById('reconYsCashTransfer');if(cashCycleTransfer&&!cashCycleTransfer.disabled)cashCycleTransfer.onclick=showYsCashCycleTransferModal;
+ const resetButton=document.getElementById('reconResetData');if(resetButton)resetButton.onclick=openYsMutabakatResetModal;
  const balanceDetails=document.getElementById('reconBalanceDetails');if(balanceDetails)balanceDetails.onclick=openReconciliationBalanceBreakdown;
  document.querySelectorAll('.recon-transaction-row[data-recon-source-id]').forEach(row=>{const open=()=>{const id=row.dataset.reconSourceId;if(id)findTx(id)&&showTransactionDetail(id)};row.onclick=open;row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
  document.querySelectorAll('[data-recon-range]').forEach(button=>button.onclick=()=>{reconciliationPreset=button.dataset.reconRange||'last3';if(reconciliationPreset==='custom'){const r=reconciliationRangeBounds();reconciliationCustomFrom=r.startDate;reconciliationCustomTo=r.endDate}render(true)});

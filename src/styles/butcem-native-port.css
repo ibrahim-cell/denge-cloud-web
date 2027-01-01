@@ -1081,3 +1081,19 @@ html,body{overflow-x:clip}
 @media(min-width:700px){
   #quickAddOverlay .quick-add-sheet-handle{display:none}
 }
+
+
+/* Explicit YS Nakit cycle closing and safe user-confirmed reconciliation reset */
+.recon-cash-cycle-action{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px;padding:14px 15px;border:1px solid rgba(67,139,221,.22);border-radius:16px;background:linear-gradient(120deg,rgba(41,112,194,.13),rgba(23,178,177,.06))}
+.recon-cash-cycle-action>div{display:grid;gap:4px;min-width:0}
+.recon-cash-cycle-action b{font-size:13px;color:var(--text)}
+.recon-cash-cycle-action small{font-size:11px;line-height:1.4;color:var(--muted)}
+.recon-cash-cycle-action button{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:#347ff0;color:#fff;font-size:12px;font-weight:750}
+.recon-cash-cycle-action button:disabled{opacity:.45;cursor:not-allowed}
+.recon-period-actions .recon-reset-trigger{border:1px solid rgba(230,95,110,.28)!important;background:rgba(180,55,70,.08)!important;color:#f08b98!important}
+.recon-reset-summary{display:grid;gap:5px;margin:14px 0;padding:14px;border:1px solid rgba(230,95,110,.2);border-radius:15px;background:rgba(180,55,70,.07)}
+.recon-reset-summary b{font-size:15px;color:#f08b98}
+.recon-reset-summary span{font-size:12px;color:var(--muted)}
+.recon-modal-actions .danger{min-height:44px;padding:0 18px;border:0;border-radius:13px;background:#c74355;color:#fff;font-weight:750}
+.recon-modal-actions .danger:active{transform:scale(.98)}
+@media(max-width:540px){.recon-cash-cycle-action{align-items:flex-start;flex-direction:column}.recon-cash-cycle-action button{width:100%}}
