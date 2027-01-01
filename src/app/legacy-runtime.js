@@ -4012,6 +4012,8 @@ if(displayPage==='paymentCalendar'&&!paymentCalendar){
     get data(){return data},money,esc,sicon,localDateISO,
     creditDue,creditLoan,debtOutstanding,debtDirectionOf,
     paymentAccounts:()=>creditPayAccounts().filter(name=>!/^ys\b/i.test(String(name).trim())),
+    currentCardDebts:()=>{const balances=computedAccountBalances();return creditCards().map(name=>{const account=(data.accounts||[]).find(item=>String(item.name)===String(name));return {name,amount:creditDebtCore(Number(balances[name]||0),Math.max(0,Number(account?.creditLimit)||0)),dueDate:account?.paymentDueDate||account?.dueDate||''}})},
+    payCurrentCardDebt:()=>showCreditCurrentDebtPaymentModal(),
     payCredit:(planId,rowId)=>showCreditPaymentModal(planId,rowId),
     payDebt:(debtId)=>showDebtPaymentModal(debtId),
     openExpectedExpenses:()=>{transactionsView='expected';expectedIncomeFilter='pending';nav('transactions')},
