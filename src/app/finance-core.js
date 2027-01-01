@@ -833,10 +833,6 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
     });
   });
 
-  if (ysCashAccount && ysWalletAccount &&
-      Number(out[String(ysWalletAccount.name || '')] || 0) >= -0.009) {
-    out[String(ysCashAccount.name || '')] = 0;
-  }
   Object.keys(out).forEach((name) => {
     out[name] = roundMoney(out[name]);
   });

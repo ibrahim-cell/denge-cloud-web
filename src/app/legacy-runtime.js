@@ -770,7 +770,8 @@ function computedAccountBalances(){
     (transaction&&transaction.ysTipTransfer===true&&
      String(accountName)===String(transferAccountsOfCore(transaction).from||''))||
     (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&
-     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(transaction)))||
+     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||
+      (transferAccountsOfCore(transaction).from!==String(ysCashAccount.name)&&!afterYsCashCycle(transaction))))||
     (cashBaselines.has(String(accountName))&&!isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction))
    ));
    return;
@@ -812,11 +813,6 @@ function computedAccountBalances(){
    out[String(a.name||'')]=(Number(out[String(a.name||'')]||0)||0)+delta;previous=next;
   });
  });
- // Keep the live account cards consistent with computedBalancesCore:
- // once YS Cüzdan is non-negative, the YS Nakit settlement cycle is closed.
- if(ysCashAccount&&ysWalletAccount&&Number(out[String(ysWalletAccount.name||'')]||0)>=-0.009){
-  out[String(ysCashAccount.name||'')]=0;
- }
  Object.keys(out).forEach(name=>{out[name]=Math.round(Number(out[name]||0)*100)/100});
  return out;
 }

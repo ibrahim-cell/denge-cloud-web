@@ -430,11 +430,11 @@ test('YS Nakit sıfırlamasından önceki tahsilatlar YS Nakit’e taşınmaz, e
  const b=computedBalancesCore(a,[t],{today:'2026-12-28',accountTypeOf,isYsCourierAccount:x=>x.name==='YS Cüzdan'});
  assert.equal(b['YS Nakit'],0);assert.equal(b.Nakit,201.01);
 });
-test('YS Cüzdan döngüsü öncesindeki YS Nakit transferi yeni döngü bakiyesinden düşülmez', () => {
+test('YS Nakit Ana Nakite aktarılınca yalnızca iki hesap transfer kadar değişir, YS Cüzdan korunur', () => {
   const ledgerStart = '2026-12-28T00:00:00.000Z';
   const accounts = [
     { name: 'Nakit', type: 'cash', openingBalance: 200 },
-    { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: ledgerStart },
+    { name: 'YS Nakit', type: 'cash', openingBalance: 2867.09, ysCashLedgerStartAt: ledgerStart },
     { name: 'YS Cüzdan', type: 'cash', openingBalance: -100 }
   ];
   const transfer = {
@@ -452,6 +452,7 @@ test('YS Cüzdan döngüsü öncesindeki YS Nakit transferi yeni döngü bakiyes
   });
   assert.equal(balances['YS Nakit'], 0);
   assert.equal(balances.Nakit, 3067.09);
+  assert.equal(balances['YS Cüzdan'], 100);
 });
 
 test('Eski YS Nakit transferleri yeni YS bakiyesine dahil edilmez, karşı hesap geçmişi korunur',()=>{
