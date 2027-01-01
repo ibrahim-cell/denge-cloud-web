@@ -3950,11 +3950,11 @@ function creditGridRows(rows){
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
 function creditTextRows(text){
- const x=String(text||'').replace(/\\r/g,''),low=x.toLocaleLowerCase('tr-TR'),out=[];
+ const x=String(text||'').replace(/\r/g,''),low=x.toLocaleLowerCase('tr-TR'),out=[];
  const taxDocument=low.includes('borç taksitli detay listesi')||low.includes('vergi türü');
  if(taxDocument){
-  const taxRowPattern=/(?<!\\d)(\\d{1,2})\\s+(\\d{8})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})\\s+([\\d.]+,\\d{2})(?!\\d)/g;
-  x.split('\\n').forEach(line=>{
+  const taxRowPattern=/(?<!\d)(\d{1,2})\s+(\d{8})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?!\d)/g;
+  x.split('\n').forEach(line=>{
    for(const match of line.matchAll(taxRowPattern)){
     const number=Number(match[1]),rawDate=match[2];
     const dueDate=creditDate(rawDate.slice(6,8)+'/'+rawDate.slice(4,6)+'/'+rawDate.slice(0,4));
@@ -3967,8 +3967,8 @@ function creditTextRows(text){
   });
   return {kind:'tax',rows:out};
  }
- const kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',mr=/((?:\\d{1,3}(?:[.,]\\d{3})*|\\d+)(?:[.,]\\d{1,2})?)\\s*TL\\b/gi,dr=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/g;
- x.split('\\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[1])).filter(Number.isFinite),n=/^\\s*(\\d{1,3})\\s+/.exec(line);
+ const kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',mr=/((?:\d{1,3}(?:[.,]\d{3})*|\d+)(?:[.,]\d{1,2})?)\s*TL\b/gi,dr=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
+ x.split('\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[1])).filter(Number.isFinite),n=/^\s*(\d{1,3})\s+/.exec(line);
  if(kind==='loan'&&n&&dates.length&&nums.length>=5)out.push({kind:'loan',number:+n[1],dueDate:dates[0],paidDate:dates[1]||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if(kind==='card'&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0],dueDate:dates[1],amount:nums[0]})});
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
