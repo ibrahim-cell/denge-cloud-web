@@ -770,8 +770,7 @@ function computedAccountBalances(){
     (transaction&&transaction.ysTipTransfer===true&&
      String(accountName)===String(transferAccountsOfCore(transaction).from||''))||
     (ysCashAccount&&String(accountName)===String(ysCashAccount.name)&&
-     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||
-      (transferAccountsOfCore(transaction).from!==String(ysCashAccount.name)&&!afterYsCashCycle(transaction))))||
+     (!isAfterLedgerStartCore(transaction,ysCashAccount.ysCashLedgerStartAt)||!afterYsCashCycle(transaction)))||
     (cashBaselines.has(String(accountName))&&!isAfterCashReconciliationCore(cashBaselines.get(String(accountName)),transaction))
    ));
    return;

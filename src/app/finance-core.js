@@ -571,12 +571,7 @@ export function accountBalanceAtDateCore(
       ((transaction.sourceType || '').toLowerCase() === 'transfer' ? 'transfer' : '');
     if (type === 'transfer') {
       if (isYsCashTarget && effectiveYsCashLedgerStartAt &&
-          !isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) {
-        const transferPair = accountsOf(transaction);
-        const isPostResetCashWithdrawal = transferPair.from === name &&
-          ysCashLedgerStartAt && isAfterLedgerStartCore(transaction, ysCashLedgerStartAt);
-        if (!isPostResetCashWithdrawal) return;
-      }
+          !isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) return;
       const amount = amountOf(transaction);
       const accounts = accountsOf(transaction);
       if (

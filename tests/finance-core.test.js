@@ -430,16 +430,16 @@ test('YS Nakit sıfırlamasından önceki tahsilatlar YS Nakit’e taşınmaz, e
  const b=computedBalancesCore(a,[t],{today:'2026-12-28',accountTypeOf,isYsCourierAccount:x=>x.name==='YS Cüzdan'});
  assert.equal(b['YS Nakit'],0);assert.equal(b.Nakit,201.01);
 });
-test('YS Nakit transfer çıkışı, YS Cüzdan mutabakat döngüsü daha sonra başlasa da düşülür', () => {
+test('YS Cüzdan döngüsü öncesindeki YS Nakit transferi yeni döngü bakiyesinden düşülmez', () => {
   const ledgerStart = '2026-12-28T00:00:00.000Z';
   const accounts = [
     { name: 'Nakit', type: 'cash', openingBalance: 200 },
-    { name: 'YS Nakit', type: 'cash', openingBalance: 674.49, ysCashLedgerStartAt: ledgerStart },
+    { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: ledgerStart },
     { name: 'YS Cüzdan', type: 'cash', openingBalance: -100 }
   ];
   const transfer = {
     id: 'ys-cash-to-ana-cash', date: '2026-12-28', type: 'transfer',
-    transferAmount: 674.49, fromAccount: 'YS Nakit', toAccount: 'Nakit',
+    transferAmount: 2867.09, fromAccount: 'YS Nakit', toAccount: 'Nakit',
     createdAt: '2026-12-28T12:00:00.000Z'
   };
   const laterSettlement = {
@@ -447,19 +447,11 @@ test('YS Nakit transfer çıkışı, YS Cüzdan mutabakat döngüsü daha sonra 
     account: 'YS Cüzdan', ysWalletAction: 'weekly_settlement', amount: 200,
     createdAt: '2026-12-28T13:00:00.000Z'
   };
-  const isYsCourierAccount = (account) => account.name === 'YS Cüzdan';
   const balances = computedBalancesCore(accounts, [transfer, laterSettlement], {
-    today: '2026-12-28', accountTypeOf, isYsCourierAccount
+    today: '2026-12-28', accountTypeOf, isYsCourierAccount: account => account.name === 'YS Cüzdan'
   });
   assert.equal(balances['YS Nakit'], 0);
-  assert.equal(balances.Nakit, 874.49);
-
-  const cashAsOf = accountBalanceAtDateCore(
-    accounts[1], '2026-12-28', [transfer, laterSettlement], 674.49,
-    accountTypeOf, transferAmountOf, transferAccountsOf, null, ledgerStart,
-    null, 'YS Cüzdan', -100
-  );
-  assert.equal(cashAsOf, 0);
+  assert.equal(balances.Nakit, 3067.09);
 });
 
 test('Eski YS Nakit transferleri yeni YS bakiyesine dahil edilmez, karşı hesap geçmişi korunur',()=>{
