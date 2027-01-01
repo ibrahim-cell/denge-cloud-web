@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationCanCloseCore,ysTransactionDeletionGroupCore} from '../src/app/reconciliation-core.js';
+import {buildReconciliationRowsCore,summarizeReconciliationRowsCore,reconciliationCanCloseCore,ysTransactionDeletionGroupCore,isYsReconciliationTransactionCore} from '../src/app/reconciliation-core.js';
 const range={ysAccountName:'YS Cüzdan',startDate:'2026-12-15',endDate:'2026-12-17'};
 test('müşteri tahsilatı tek YS Tahsilât satırı ve pozitif Bahşiş oluşturur',()=>{
  const rows=buildReconciliationRowsCore([{id:'c1',type:'ys_wallet',name:'Müşteri Nakit Tahsilatı',category:'Müşteri Tahsilatı',amount:-496.69,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'customer_collection',physicalCash:500,ysCashAmount:496.69,cashDifference:3.31}],range),sum=summarizeReconciliationRowsCore(rows);
@@ -21,7 +21,13 @@ test('eski Firma Ek Bakiyesi kayıtları haftalık MAHSUPLAŞMA olarak sınıfla
 test('gerçek YS Para Yatırma ayrıdır',()=>{const rows=buildReconciliationRowsCore([{id:'d',type:'ys_wallet',name:'Para Yatırma',amount:1200,date:'2026-12-16',account:'YS Cüzdan',ysWalletAction:'wallet_deposit'}],range);assert.equal(rows[0].category,'PARA_YATIRMA');assert.equal(summarizeReconciliationRowsCore(rows).paraYatirma.total,1200)});
 test('eski açık Mahsuplaşma etiketli YS kaydı gerçek haftalık mahsuplaşma kabul edilir',()=>{const rows=buildReconciliationRowsCore([{id:'s',type:'ys_wallet',name:'Mahsuplaşma',amount:900,date:'2026-12-16',account:'YS Cüzdan'}],range);assert.equal(rows[0].category,'MAHSUPLASMA')});
 test('bilinmeyen YS hareketi kapanışı engeller',()=>{const rows=buildReconciliationRowsCore([{id:'u',type:'ys_wallet',account:'YS Cüzdan',amount:80,date:'2026-12-16'}],range),sum=summarizeReconciliationRowsCore(rows);assert.equal(sum.pendingCount,1);assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:sum.pendingCount}),false)});
-test('kapanış sadece YS farkı sıfır ve bekleyen kontrol yoksa yapılır',()=>{assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:0}),true);assert.equal(reconciliationCanCloseCore({ysDifference:0.01,pendingCount:0}),false);assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:1}),false)});
+test('kapanış YS farkı sıfır, bekleyen ve fiziksel fark yok ve YS Nakit aktarılmışsa yapılır',()=>{
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:0,diffCount:0,ysCashBalance:0}),true);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0.01,pendingCount:0,diffCount:0,ysCashBalance:0}),false);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:1,diffCount:0,ysCashBalance:0}),false);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:0,diffCount:1,ysCashBalance:0}),false);
+ assert.equal(reconciliationCanCloseCore({ysDifference:0,pendingCount:0,diffCount:0,ysCashBalance:25}),false);
+});
 
 test('eski firma ek bakiyesi etiketi action alanı olmadan mahsuplaşma olarak tanınır',()=>{
  const rows=buildReconciliationRowsCore([{id:'legacy-firm',type:'ys_wallet',name:'Firma Ek Bakiyesi',amount:840,date:'2026-12-16',account:'YS Cüzdan'}],range);
@@ -67,4 +73,27 @@ test('mutabakat ID alanı olan müşteri tahsilatında yalnızca aynı ID ile ba
 
 test('YS kaydı bulunamazsa silme grubu boş döner',()=>{
  assert.deepEqual(ysTransactionDeletionGroupCore([], 'missing'),[]);
+});
+
+test('YS Nakit → Ana Nakit transferi mutabakat listesinde ayrı kapanış hareketi olarak görünür',()=>{
+ const rows=buildReconciliationRowsCore([
+  {id:'cash-out',type:'transfer',fromAccount:'YS Nakit',toAccount:'Ana Nakit',transferAmount:674.49,date:'2026-12-16'}
+ ],{...range,ysCashAccountName:'YS Nakit',mainCashAccountName:'Ana Nakit'});
+ const sum=summarizeReconciliationRowsCore(rows);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].category,'YS_NAKIT_AKTARIM');
+ assert.equal(rows[0].amount,-674.49);
+ assert.equal(sum.ysNakitTransfer.total,674.49);
+});
+
+test('YS mutabakat temizliği kişisel diğer işlemleri korur ve yalnız YS kayıtlarını seçer',()=>{
+ const rows=[
+  {id:'wallet',type:'ys_wallet',account:'YS Cüzdan'},
+  {id:'yscash',type:'expense',account:'YS Nakit'},
+  {id:'cash-transfer',type:'transfer',fromAccount:'YS Nakit',toAccount:'Ana Nakit'},
+  {id:'tip-transfer',type:'income',account:'Ana Nakit',ysTipTransfer:true},
+  {id:'personal',type:'expense',account:'Ana Nakit',amount:-50}
+ ];
+ assert.equal(rows.filter(t=>isYsReconciliationTransactionCore(t)).length,4);
+ assert.equal(isYsReconciliationTransactionCore(rows[4]),false);
 });
