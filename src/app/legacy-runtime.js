@@ -4049,7 +4049,7 @@ function showCreditImportModal(){
    const seen=new Set();result.rows=result.rows.filter(r=>{const key=r.dueDate+'|'+Number(r.amount).toFixed(2);if(seen.has(key))return false;seen.add(key);return true});
   }
   parsed=result;
-  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:result.kind==='tax'?'tax':file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\\.xlsx?$/)?'excel':'table'};
+  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:result.kind==='tax'?(file?.name.toLowerCase().match(/\\.xlsx?$/)?'tax-excel':'tax-pdf'):file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\\.xlsx?$/)?'excel':'table'};
   const total=creditRound(result.rows.reduce((sum,row)=>sum+Number(row.amount||0),0)),sample=result.rows.slice(0,6).map((row,index)=>'<div class="credit-import-preview-row"><span>'+(result.kind==='tax'?'Vergi taksiti '+(index+1):Number(row.number||1)+'.')+' · '+creditDateText(row.dueDate)+'</span><b>'+money(row.amount)+'</b></div>').join('');
   preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+result.rows.length+' '+(result.kind==='tax'?'vergi taksiti':'taksit')+' algılandı</b><span>'+money(total)+' toplam</span></div>'+sample;
   const loan=result.kind==='loan',tax=result.kind==='tax';
