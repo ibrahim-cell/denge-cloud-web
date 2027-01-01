@@ -264,6 +264,7 @@ export function sanitizeBackupData(src) {
     budgets: source.budgets || {},
     settings: source.settings || {},
     creditPlans: Array.isArray(source.creditPlans) ? source.creditPlans : [],
+    paymentObligations: Array.isArray(source.paymentObligations) ? source.paymentObligations : [],
     _denge_deleted: source._denge_deleted && typeof source._denge_deleted === 'object' ? source._denge_deleted : {}
   });
   if (normalized.settings) {
