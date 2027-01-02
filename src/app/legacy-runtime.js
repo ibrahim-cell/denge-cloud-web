@@ -3950,7 +3950,7 @@ function creditGridRows(rows){
   if(!Array.isArray(row))return;
   const a=row.map(v=>v??''),headers=a.map(normalizeHeader),joined=headers.join(' ');
   if(headers.some(v=>v.includes('asil borc'))&&headers.some(v=>v.includes('gecikme zamm'))&&headers.some(v=>v.includes('indirim'))&&headers.some(v=>v.includes('toplam'))){
-   const find=patterns=>headers.findIndex(v=>patterns.some(p=>v.includes(p)));
+   const find=patterns=>{for(let i=headers.length-1;i>=0;i--)if(patterns.some(p=>headers[i].includes(p)))return i;return -1;};
    taxColumns={number:find(['taksit']),date:find(['vade']),principal:find(['asil borc']),delay:find(['gecikme zamm']),discount:find(['indirim']),amount:find(['toplam'])};
    if(Object.values(taxColumns).every(i=>i>=0))kind='tax';
    return;
