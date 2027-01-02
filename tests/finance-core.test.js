@@ -790,3 +790,39 @@ test('legacy tip-only income rows are not included in YS Nakit balances', () => 
   );
   assert.equal(historical, 0);
 });
+
+test('YS Para Yatırma YS Cüzdanı artırırken aynı tutarı YS Nakit hesabından düşer', () => {
+  const accounts = [
+    { name: 'YS Nakit', type: 'cash', openingBalance: 986.85, ysCashLedgerStartAt: '2027-01-01T00:00:00.000Z' },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 212.87 }
+  ];
+  const transactions = [{
+    id: 'deposit-600', date: '2027-01-02', createdAt: '2027-01-02T10:00:00.000Z',
+    type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'wallet_deposit', amount: 600
+  }];
+  const options = { isYsCourierAccount: (a) => a.name === 'YS Cüzdan', accountTypeOf, today: '2027-01-02' };
+  const balances = computedBalancesCore(accounts, transactions, options);
+  assert.equal(balances['YS Nakit'], 386.85);
+  assert.equal(balances['YS Cüzdan'], 812.87);
+  assert.equal(accountBalanceAtDateCore(
+    accounts[0], '2027-01-02', transactions, 986.85,
+    accountTypeOf, transferAmountOf, transferAccountsOf, null,
+    accounts[0].ysCashLedgerStartAt
+  ), 386.85);
+});
+
+test('YS Para Yatırma eski nakit defteri başlangıcından önce YS Nakit bakiyesini geriye dönük değiştirmez', () => {
+  const accounts = [
+    { name: 'YS Nakit', type: 'cash', openingBalance: 50, ysCashLedgerStartAt: '2027-01-03T00:00:00.000Z' },
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 0 }
+  ];
+  const transactions = [{
+    date: '2027-01-02', createdAt: '2027-01-02T10:00:00.000Z',
+    type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'wallet_deposit', amount: 100
+  }];
+  const balances = computedBalancesCore(accounts, transactions, {
+    isYsCourierAccount: (a) => a.name === 'YS Cüzdan', accountTypeOf, today: '2027-01-03'
+  });
+  assert.equal(balances['YS Nakit'], 50);
+  assert.equal(balances['YS Cüzdan'], 100);
+});
