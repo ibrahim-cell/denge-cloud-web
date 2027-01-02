@@ -3667,6 +3667,10 @@ function creditPlans(){data.creditPlans=Array.isArray(data.creditPlans)?data.cre
 function creditUID(p){return p+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)}
 function creditRound(v){return roundMoney(v)}
 function creditDate(v){
+ if(typeof v==='number'&&Number.isFinite(v)&&v>=20000&&v<=80000){
+  const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);
+  return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+ }
  if(v instanceof Date&&!Number.isNaN(v.getTime()))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
  const x=String(v??'').trim();let m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(x);
  if(m){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''}
@@ -3945,29 +3949,53 @@ function showCreditDeletePlan(id){
 function creditLoadScript(src,name){if(window[name])return Promise.resolve(window[name]);window.__creditScripts=window.__creditScripts||{};if(window.__creditScripts[src])return window.__creditScripts[src];window.__creditScripts[src]=new Promise((resolve,reject)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=()=>window[name]?resolve(window[name]):reject(new Error('Dosya okuma aracı yüklenemedi.'));e.onerror=()=>reject(new Error('Dosya okuma aracı açılamadı. İnternet bağlantısını kontrol et.'));document.head.appendChild(e)});return window.__creditScripts[src]}
 function creditGridRows(rows){
  let kind='',out=[],taxColumns=null;
- const normalizeHeader=value=>String(value??'').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/İ/g,'i').replace(/\s+/g,' ').trim();
+ const normalizeHeader=value=>String(value??'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim();
  (rows||[]).forEach(row=>{
   if(!Array.isArray(row))return;
   const a=row.map(v=>v??''),headers=a.map(normalizeHeader),joined=headers.join(' ');
-  if(headers.some(v=>v.includes('asil borc'))&&headers.some(v=>v.includes('gecikme zamm'))&&headers.some(v=>v.includes('indirim'))&&headers.some(v=>v.includes('toplam'))){
-   const find=patterns=>{for(let i=headers.length-1;i>=0;i--)if(patterns.some(p=>headers[i].includes(p)))return i;return -1;};
-   taxColumns={number:find(['taksit']),date:find(['vade']),principal:find(['asil borc']),delay:find(['gecikme zamm']),discount:find(['indirim']),amount:find(['toplam'])};
-   if(Object.values(taxColumns).every(i=>i>=0))kind='tax';
+  const hasTaxHeaders=headers.some(v=>v==='asil borc')&&headers.some(v=>v==='gecikme zammı'||v==='gecikme zammi')&&headers.some(v=>v==='indirim')&&headers.some(v=>v==='taksit toplami'||v==='toplam');
+  if(hasTaxHeaders){
+   const exact=(...names)=>headers.findIndex(v=>names.includes(v));
+   taxColumns={
+    planId:exact('plan id'),
+    office:exact('vergi dairesi'),
+    taxType:exact('vergi turu'),
+    taxPeriod:exact('vergi donemi'),
+    documentNo:exact('belge no'),
+    number:exact('taksit no','taksit'),
+    date:exact('vade tarihi','vade'),
+    principal:exact('asil borc'),
+    delay:exact('gecikme zammi'),
+    discount:exact('indirim'),
+    amount:exact('taksit toplami','toplam')
+   };
+   if([taxColumns.number,taxColumns.date,taxColumns.principal,taxColumns.delay,taxColumns.discount,taxColumns.amount].every(i=>i>=0))kind='tax';
    return;
   }
   if(kind==='tax'&&taxColumns){
    const c=taxColumns,number=Number(a[c.number]),dueDate=creditDate(a[c.date]),principal=creditNumber(a[c.principal]),delay=creditNumber(a[c.delay]),discount=creditNumber(a[c.discount]),amount=creditNumber(a[c.amount]);
    if(Number.isInteger(number)&&number>0&&dueDate&&[principal,delay,discount,amount].every(Number.isFinite)&&amount>0&&principal>=0&&delay>=0&&discount>=0){
-    out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
+    out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount),
+     planId:c.planId>=0?String(a[c.planId]??'').trim():'',
+     taxOffice:c.office>=0?String(a[c.office]??'').trim():'',
+     taxType:c.taxType>=0?String(a[c.taxType]??'').trim():'',
+     taxPeriod:c.taxPeriod>=0?String(a[c.taxPeriod]??'').trim():'',
+     documentNo:c.documentNo>=0?String(a[c.documentNo]??'').trim():''
+    });
    }
    return;
   }
   if(!kind&&(joined.includes('kalan anapara')||joined.includes('taksit no')))kind='loan';
-  if(!kind&&(joined.includes('hesap kesim')||joined.includes('son ödeme tarihi')))kind='card';
+  if(!kind&&(joined.includes('hesap kesim')||joined.includes('son odeme tarihi')))kind='card';
   const dates=[];a.forEach((v,i)=>{const d=creditDate(v);if(d)dates.push({i,d})});if(!dates.length)return;
   const nums=[];for(let i=dates[0].i+1;i<a.length;i++){if(creditDate(a[i]))continue;const n=creditNumber(a[i]);if(Number.isFinite(n))nums.push(n)}
   if((kind==='loan'||(!kind&&nums.length>=5))&&nums.length>=5)out.push({kind:'loan',number:out.length+1,dueDate:dates[0].d,paidDate:dates[1]?.d||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if((kind==='card'||(!kind&&dates.length>=2))&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0].d,dueDate:dates[1].d,amount:nums[0]});
  });
+ if(kind==='tax'){
+  const grouped=new Map();
+  out.forEach(row=>{const key=row.planId||row.documentNo||row.taxOffice||'Vergi';const group=grouped.get(key)||{planId:row.planId,documentNo:row.documentNo,taxOffice:row.taxOffice,taxType:row.taxType,taxPeriod:row.taxPeriod,installmentCount:0,total:0};group.installmentCount++;group.total=creditRound(group.total+row.amount);grouped.set(key,group)});
+  return {kind:'tax',rows:out,plans:Array.from(grouped.values())};
+ }
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
 function creditTextRows(text){
@@ -4076,7 +4104,15 @@ function showCreditImportModal(){
     throw new Error('PDF OCR tamamlandı ancak taksit tablosu güvenilir biçimde okunamadı. Daha net PDF veya Excel yükleyin.');
    }finally{await worker.terminate()}
   }
-  if(ext==='xlsx'||ext==='xls'){await creditLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','XLSX');const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}),rows=[];wb.SheetNames.forEach(name=>{const sh=wb.Sheets[name];if(sh)rows.push(...window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}))});return creditGridRows(rows)}
+  if(ext==='xlsx'||ext==='xls'){
+    await creditLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','XLSX');
+    const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+    const normalizeName=name=>String(name||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
+    const allSheets=wb.SheetNames||[],preferred=allSheets.find(name=>normalizeName(name)==='tum taksitler');
+    const selectedSheets=preferred?[preferred]:allSheets,rows=[];
+    selectedSheets.forEach(name=>{const sh=wb.Sheets[name];if(sh)rows.push(...window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}))});
+    return creditGridRows(rows);
+   }
   const text=await file.text(),grid=creditGridRows(creditDelimited(text));return grid.rows.length?grid:creditTextRows(text);
  }
  function previewResult(result,file){
