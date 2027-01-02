@@ -4121,15 +4121,18 @@ function showCreditImportModal(){
    const seen=new Set();result.rows=result.rows.filter(r=>{const key=r.dueDate+'|'+Number(r.amount).toFixed(2);if(seen.has(key))return false;seen.add(key);return true});
   }
   parsed=result;
-  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:result.kind==='tax'?(file?.name.toLowerCase().match(/\\.xlsx?$/)?'tax-excel':'tax-pdf'):file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\\.xlsx?$/)?'excel':'table'};
-  const total=creditRound(result.rows.reduce((sum,row)=>sum+Number(row.amount||0),0)),sample=result.rows.slice(0,6).map((row,index)=>'<div class="credit-import-preview-row"><span>'+(result.kind==='tax'?'Vergi taksiti '+(index+1):Number(row.number||1)+'.')+' · '+creditDateText(row.dueDate)+'</span><b>'+money(row.amount)+'</b></div>').join('');
-  preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+result.rows.length+' '+(result.kind==='tax'?'vergi taksiti':'taksit')+' algılandı</b><span>'+money(total)+' toplam</span></div>'+sample;
+  meta={file:file?.name||'Yapıştırılan çizelge',fingerprint:file?file.name+'|'+file.size+'|'+file.lastModified:'paste|'+JSON.stringify(result.rows.slice(0,2)),source:result.kind==='tax'?(file?.name.toLowerCase().match(/\.xlsx?$/)?'tax-excel':'tax-pdf'):file?.name.toLowerCase().endsWith('.pdf')?'pdf':file?.name.toLowerCase().match(/\.xlsx?$/)?'excel':'table'};
+  const total=creditRound(result.rows.reduce((sum,row)=>sum+Number(row.amount||0),0));
+  const taxPlans=result.kind==='tax'?(result.plans||[]):[];
+  const detail=taxPlans.length>1?taxPlans.map(plan=>'<div class="credit-import-preview-row"><span><b>'+esc(plan.planId||'Plan')+'</b> · '+esc(plan.taxOffice||'Vergi dairesi')+' · '+Number(plan.installmentCount||0)+' taksit</span><b>'+money(plan.total)+'</b></div>').join(''):result.rows.slice(0,6).map((row,index)=>'<div class="credit-import-preview-row"><span>'+(result.kind==='tax'?'Vergi taksiti '+(index+1):Number(row.number||1)+'.')+' · '+creditDateText(row.dueDate)+'</span><b>'+money(row.amount)+'</b></div>').join('');
+  const heading=result.kind==='tax'?(taxPlans.length+' ayrı plan · '+result.rows.length+' taksit algılandı'):result.rows.length+' taksit algılandı';
+  preview.hidden=false;preview.innerHTML='<div class="credit-import-preview-head"><b>'+heading+'</b><span>'+money(total)+' toplam</span></div>'+detail;
   const loan=result.kind==='loan',tax=result.kind==='tax';
   fields.hidden=tax;
   m.querySelector('#creditImportLoanFields').hidden=!loan;
   m.querySelector('#creditImportCardFields').hidden=loan||tax;
   confirm.disabled=tax?false:loan?!accounts.length:(!cards.length||!accounts.length);
-  status.textContent=tax?'Vergi dairesi tecil/taksit planı algılandı. Ödemeler Vergi kategorisinde ayrı kayıtlar olarak aktarılacak.':loan?'Banka kredisi ödeme planı algılandı.':'Kredi kartı gelecek dönem çizelgesi algılandı.';
+  status.textContent=tax?(taxPlans.length>1?taxPlans.length+' ayrı belge planı algılandı. Plan kimlikleri korunacak.':'Vergi dairesi tecil/taksit planı algılandı. Ödemeler Vergi kategorisinde ayrı kayıtlar olarak aktarılacak.'):loan?'Banka kredisi ödeme planı algılandı.':'Kredi kartı gelecek dönem çizelgesi algılandı.';
  }
  m.querySelector('#creditImportRead').onclick=async()=>{const file=m.querySelector('#creditImportFile').files[0],paste=m.querySelector('#creditImportPaste').value.trim();if(!file&&!paste){status.textContent='Dosya seç veya tabloyu yapıştır.';return}confirm.disabled=true;status.textContent='Dosya okunuyor…';try{previewResult(file?await readFile(file):creditTextRows(paste),file)}catch(e){parsed=null;fields.hidden=true;preview.hidden=true;status.textContent=e.message||'Dosya okunamadı.'}};
  confirm.onclick=()=>{
@@ -4138,20 +4141,21 @@ function showCreditImportModal(){
    showAlertCard('Bu belge daha önce aktarılmış.','Mükerrer belge','error');return;
   }
   if(parsed.kind==='tax'){
-   data.paymentObligations=Array.isArray(data.paymentObligations)?data.paymentObligations:[];
-   const importedAt=new Date().toISOString(),baseName=m.querySelector('#creditImportName').value.trim()||'Vergi taksit planı';
-   parsed.rows.forEach((row,index)=>{
-    const id=creditUID('tax-payment');
-    data.paymentObligations.push({
-     id,name:baseName+' · '+(index+1)+'. taksit',category:'tax',amount:creditRound(row.amount),dueDate:row.dueDate,
-     note:(meta.source==='tax-excel'?'Excel aktarımı':'PDF aktarımı')+' · Asıl borç '+money(row.principal)+' · Gecikme zammı '+money(row.delay)+' · İndirim '+money(row.discount),
-     status:'planned',payments:[],source:meta.source==='tax-excel'?'tax-excel':'tax-pdf',sourceFile:meta.file,sourceFingerprint:meta.fingerprint,
-     sourceInstallmentNumber:row.number,createdAt:importedAt
+    data.paymentObligations=Array.isArray(data.paymentObligations)?data.paymentObligations:[];
+    const importedAt=new Date().toISOString(),baseName=m.querySelector('#creditImportName').value.trim()||'Vergi taksit planı';
+    parsed.rows.forEach((row,index)=>{
+     const id=creditUID('tax-payment'),planTitle=[row.planId,row.taxOffice,row.taxType].filter(Boolean).join(' · ')||baseName;
+     data.paymentObligations.push({
+      id,name:planTitle+' · '+Number(row.number||index+1)+'. taksit',category:'tax',amount:creditRound(row.amount),dueDate:row.dueDate,
+      note:(meta.source==='tax-excel'?'Excel aktarımı':'PDF aktarımı')+' · Belge '+(row.documentNo||'—')+(row.taxPeriod?' · Dönem '+row.taxPeriod:'')+' · Asıl borç '+money(row.principal)+' · Gecikme zammı '+money(row.delay)+' · İndirim '+money(row.discount),
+      status:'planned',payments:[],source:meta.source==='tax-excel'?'tax-excel':'tax-pdf',sourceFile:meta.file,sourceFingerprint:meta.fingerprint,
+      sourcePlanId:row.planId||null,sourceDocumentNo:row.documentNo||null,sourceTaxOffice:row.taxOffice||null,sourceTaxType:row.taxType||null,sourceTaxPeriod:row.taxPeriod||null,
+      sourceInstallmentNumber:row.number,createdAt:importedAt
+     });
     });
-   });
-   save();m.remove();page='paymentCalendar';render(true);toast(parsed.rows.length+' vergi taksiti ödeme takvimine aktarıldı.');return;
-  }
-  const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};
+    save();m.remove();page='paymentCalendar';render(true);toast(parsed.rows.length+' vergi taksiti, '+((parsed.plans||[]).length||1)+' ayrı plan grubu olarak ödeme takvimine aktarıldı.');return;
+   }
+   const loan=parsed.kind==='loan',details={name:m.querySelector('#creditImportName').value.trim(),lender:m.querySelector('#creditImportLender').value.trim(),file:meta.file,fingerprint:meta.fingerprint,source:meta.source};
   if(loan)details.paymentAccount=m.querySelector('#creditImportLoanAccount').value;else{details.cardAccount=m.querySelector('#creditImportCardAccount').value;details.paymentAccount=m.querySelector('#creditImportCardPayment').value}
   if(!details.paymentAccount||(!loan&&!details.cardAccount)){showAlertCard('Ödeme ve kart hesaplarını seç.','Hesap gerekli','error');return}
   const plan=creditImportedPlan(parsed,details);creditPlans().push(plan);creditReminder(plan);save();m.remove();page='creditCenter';render(true);toast(plan.schedule.length+' taksit aktarıldı.');
