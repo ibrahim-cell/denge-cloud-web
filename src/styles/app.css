@@ -5069,3 +5069,42 @@ img[src*="denge-wallet-192.png"]{background-color:#0C1A35!important;border:0!imp
   }
   .recon-balance-breakdown-modal .recon-modal-actions button{width:100%!important}
 }
+
+/* Separate tax-plan groups keep the payment calendar compact. */
+.pc-tax-plan-group{display:block;margin:0 0 9px;border:1px solid var(--border-color,#2b2e3d);border-radius:17px;background:var(--surface-2,#191b28);overflow:hidden}
+.pc-tax-plan-group>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto 14px;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;list-style:none}
+.pc-tax-plan-group>summary::-webkit-details-marker{display:none}
+.pc-tax-plan-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#25223e;color:#bcb2ff;font-weight:850;font-size:16px}
+.pc-tax-plan-main{min-width:0;display:block}
+.pc-tax-plan-main b,.pc-tax-plan-main small,.pc-tax-plan-side b,.pc-tax-plan-side small{display:block}
+.pc-tax-plan-main b{font-size:11px;line-height:1.35;white-space:normal}
+.pc-tax-plan-main small{font-size:9px;line-height:1.45;color:var(--muted,#9299aa);margin-top:4px;overflow-wrap:anywhere}
+.pc-tax-plan-side{text-align:right;white-space:nowrap}
+.pc-tax-plan-side b{font-size:12px;font-variant-numeric:tabular-nums}
+.pc-tax-plan-side small{font-size:8px;color:var(--muted,#9299aa);margin-top:4px}
+.pc-tax-plan-chevron{font-size:14px;color:var(--muted,#9299aa);transition:transform .18s ease}
+.pc-tax-plan-group[open] .pc-tax-plan-chevron{transform:rotate(180deg)}
+.pc-tax-plan-meta{display:flex;flex-wrap:wrap;gap:7px 14px;padding:9px 14px;border-top:1px solid var(--border-color,#2b2e3d);border-bottom:1px solid var(--border-color,#2b2e3d);font-size:9px;color:var(--muted,#9299aa)}
+.pc-tax-plan-meta b{color:var(--text-primary,#eef0fa);font-variant-numeric:tabular-nums}
+.pc-tax-plan-items{padding:8px}
+.pc-tax-plan-items .pc-item{margin:0 0 7px}
+.pc-tax-plan-items .pc-item:last-child{margin-bottom:0}
+.credit-tax-plans-section .credit-tax-plan-card{margin-bottom:10px}
+.credit-plan-icon.tax{background:#2b2941;color:#bcb2ff}
+.credit-tax-installments{margin-top:8px}
+.credit-tax-installment{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--border-color,#2b2e3d)}
+.credit-tax-installment:last-child{border-bottom:0}
+.credit-tax-installment b,.credit-tax-installment small{display:block}
+.credit-tax-installment b{font-size:10px}
+.credit-tax-installment small{font-size:8px;color:var(--muted,#9299aa);margin-top:3px}
+.credit-tax-installment>div:nth-child(2){text-align:right}
+.credit-tax-installment>div:nth-child(2) strong{font-size:10px;font-variant-numeric:tabular-nums}
+.credit-tax-pay-btn{padding:6px 9px;border-radius:9px;background:#4d83ef;color:#fff;font-size:9px;font-weight:800;white-space:nowrap}
+@media(max-width:390px){
+ .pc-tax-plan-group>summary{grid-template-columns:31px minmax(0,1fr) auto 10px;gap:7px;padding:11px 10px}
+ .pc-tax-plan-side b{font-size:11px}
+ .pc-tax-plan-main b{font-size:10px}
+ .credit-tax-installment{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .credit-tax-installment .credit-state{grid-column:2;grid-row:1}
+ .credit-tax-pay-btn{grid-column:2;grid-row:2}
+}
