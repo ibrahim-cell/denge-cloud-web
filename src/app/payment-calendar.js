@@ -159,7 +159,12 @@ export function createPaymentCalendar(api) {
         paidThisMonth,
         recordId: record.id,
         direction: "outgoing",
-        category: record.category
+        category: record.category,
+        sourcePlanId: record.sourcePlanId || null,
+        sourceTaxOffice: record.sourceTaxOffice || null,
+        sourceTaxType: record.sourceTaxType || null,
+        sourceTaxPeriod: record.sourceTaxPeriod || null,
+        sourceDocumentNo: record.sourceDocumentNo || null
       });
     });
 
@@ -395,8 +400,41 @@ export function createPaymentCalendar(api) {
       if (activeFilter === "incoming") return item.direction === "incoming";
       return activeFilter === "all" || item.direction === "outgoing";
     });
-    const list = filtered.length
-      ? filtered.map(itemMarkup).join("")
+    const rendered = [];
+    const taxGroups = new Map();
+    filtered.forEach(item => {
+      if (item.kind === "manual" && item.category === "tax" && item.sourcePlanId) {
+        const key = String(item.sourcePlanId);
+        if (!taxGroups.has(key)) taxGroups.set(key, []);
+        taxGroups.get(key).push(item);
+      } else {
+        rendered.push({ date: item.date, html: itemMarkup(item) });
+      }
+    });
+    taxGroups.forEach((group, planId) => {
+      const ordered = group.slice().sort((a,b) => String(a.date).localeCompare(String(b.date)));
+      const remaining = round(ordered.reduce((sum,item) => sum + item.remaining, 0));
+      const original = round(ordered.reduce((sum,item) => sum + item.amount, 0));
+      const paid = round(ordered.reduce((sum,item) => sum + item.paid, 0));
+      const lateCount = ordered.filter(item => statusFor(item) === "late").length;
+      const next = ordered.find(item => item.remaining > 0.009);
+      const first = ordered[0];
+      const title = [first.sourceTaxOffice, first.sourceTaxType].filter(Boolean).join(" · ") || first.title || "Vergi borcu";
+      const details = ordered.map(itemMarkup).join("");
+      const html = '<details class="pc-tax-plan-group">' +
+        '<summary><span class="pc-tax-plan-icon">₺</span><span class="pc-tax-plan-main"><b>' + api.esc(title) + '</b><small>' +
+        api.esc(planId) + (first.sourceDocumentNo ? ' · Belge ' + api.esc(first.sourceDocumentNo) : '') +
+        ' · ' + ordered.length + ' taksit' + (next ? ' · Sonraki vade ' + dateLabel(next.date) : '') +
+        '</small></span><span class="pc-tax-plan-side"><b>' + api.money(remaining) + '</b><small>' +
+        (lateCount ? lateCount + ' gecikmiş' : paid > 0.009 ? api.money(paid) + ' ödendi' : 'Kalan borç') +
+        '</small></span><span class="pc-tax-plan-chevron">⌄</span></summary>' +
+        '<div class="pc-tax-plan-meta"><span>Plan toplamı <b>' + api.money(original) + '</b></span><span>Ödenen <b>' + api.money(paid) + '</b></span><span>Kalan <b>' + api.money(remaining) + '</b></span></div>' +
+        '<div class="pc-tax-plan-items">' + details + '</div></details>';
+      rendered.push({ date: next?.date || ordered[0]?.date || "9999-12-31", html });
+    });
+    rendered.sort((a,b) => String(a.date).localeCompare(String(b.date)));
+    const list = rendered.length
+      ? rendered.map(entry => entry.html).join("")
       : '<div class="pc-empty"><span>✓</span><b>Bu görünümde ödeme yok</b><small>Mevcut kredi planları, borçlar ve yeni vade kayıtları burada listelenir.</small></div>';
     return '<section class="pc-page">' +
       '<header class="pc-header"><div><p class="pc-kicker">DENGE · FİNANS PLANI</p><h1>Ödeme Takvimi</h1><p>Vadeler, taksitler ve gerçekleşen ödemeler tek yerde.</p></div><button type="button" class="primary pc-add" id="pcAdd">＋ Yeni ödeme</button></header>' +
@@ -439,5 +477,5 @@ export function createPaymentCalendar(api) {
     document.querySelector("[data-pc-open-expected]")?.addEventListener("click", api.openExpectedExpenses);
   }
 
-  return { render, bind };
+  return { render, bind, openManualPayment };
 }
