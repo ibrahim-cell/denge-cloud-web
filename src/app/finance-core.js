@@ -649,6 +649,17 @@ export function accountBalanceAtDateCore(
             : transaction.amount || 0
         );
       }
+      // A real YS wallet deposit is funded from the courier's physical YS Nakit.
+      // Keep the wallet credit and cash debit as the two sides of one event.
+      if (
+        transaction.ysWalletAction === 'wallet_deposit' &&
+        String(transaction.ysCashAccountName || 'YS Nakit') === name &&
+        (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt))
+      ) {
+        balance -= Math.abs(Number(
+          transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : transaction.amount || 0
+        ) || 0);
+      }
       // A customer pays physical cash to the courier while the platform
       // deducts its own amount from the YS wallet. Apply the full physical
       // amount to the cash account as the second side of that same event.
@@ -805,6 +816,18 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
         );
         if (out[cashName] !== undefined &&
             (!ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt))) {
+          out[cashName] = roundMoney(out[cashName] - cashImpact);
+        }
+      }
+      if (walletAccount && t.ysWalletAction === 'wallet_deposit') {
+        const cashName = String(t.ysCashAccountName || 'YS Nakit');
+        const cashImpact = Math.abs(Number(
+          t.ysCashImpact !== undefined ? t.ysCashImpact : t.amount || 0
+        ) || 0);
+        const baseline = accountBaselines.get(cashName);
+        if (out[cashName] !== undefined &&
+            (!ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt)) &&
+            (!baseline || isAfterCashReconciliationCore(baseline, t, cutoff))) {
           out[cashName] = roundMoney(out[cashName] - cashImpact);
         }
       }
