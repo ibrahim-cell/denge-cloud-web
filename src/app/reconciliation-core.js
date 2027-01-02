@@ -67,6 +67,10 @@ export function buildReconciliationRowsCore(transactions,options={}){
     add(t,'YS_NAKIT_AKTARIM',outbound?-a:a,outbound?'YS Nakit → Ana Nakit':'Ana Nakit → YS Nakit',f+' → '+toName,valid?'matched':'pending');
     return;
    }
+   if(f===account&&toName===ysCash){
+    add(t,'YS_CUZDAN_AKTARIM',a,'Pozitif YS Bakiye → YS Nakit','YS Cüzdanında müşteri tahsilatı sonrası kalan pozitif bakiye',valid?'matched':'pending');
+    return;
+   }
    if(f!==account&&toName!==account)return;
    const direction=f===account?-1:1;
    add(t,'TRANSFER',direction*a,direction>0?'YS Cüzdanına Transfer':'YS Cüzdanından Transfer',f+' → '+toName,valid?'matched':'pending');
@@ -75,10 +79,10 @@ export function buildReconciliationRowsCore(transactions,options={}){
  return rows.sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time));
 }
 export function summarizeReconciliationRowsCore(rows){
- const s={paraYatirma:{total:0,count:0},tahsilat:{total:0,count:0},mahsuplasma:{total:0,count:0},bahsis:{total:0,count:0},ysNakitTransfer:{total:0,count:0},pendingCount:0,diffCount:0};
+ const s={paraYatirma:{total:0,count:0},tahsilat:{total:0,count:0},mahsuplasma:{total:0,count:0},bahsis:{total:0,count:0},ysCuzdanAktarim:{total:0,count:0},ysNakitTransfer:{total:0,count:0},pendingCount:0,diffCount:0};
  (Array.isArray(rows)?rows:[]).forEach(r=>{if(!r)return;if(r.status==='pending')s.pendingCount++;if(r.status==='diff')s.diffCount++;const a=amountOf(r.amount);let target=null;
-  switch(r.category){case'PARA_YATIRMA':target=s.paraYatirma;break;case'TAHSILAT':target=s.tahsilat;break;case'MAHSUPLASMA':target=s.mahsuplasma;break;case'BAHSIS':target=s.bahsis;break;case'YS_NAKIT_AKTARIM':target=s.ysNakitTransfer;break;default:return}
-  target.total=roundMoney(target.total+(['TAHSILAT','YS_NAKIT_AKTARIM'].includes(r.category)?Math.abs(a):a));target.count++;
+  switch(r.category){case'PARA_YATIRMA':target=s.paraYatirma;break;case'TAHSILAT':target=s.tahsilat;break;case'MAHSUPLASMA':target=s.mahsuplasma;break;case'BAHSIS':target=s.bahsis;break;case'YS_NAKIT_AKTARIM':target=s.ysNakitTransfer;break;case'YS_CUZDAN_AKTARIM':target=s.ysCuzdanAktarim;break;default:return}
+  target.total=roundMoney(target.total+(['TAHSILAT','YS_NAKIT_AKTARIM','YS_CUZDAN_AKTARIM'].includes(r.category)?Math.abs(a):a));target.count++;
  });return s;
 }
 export function reconciliationDifferenceCore(actual,calculated){if(actual===null||actual===undefined||actual===''||calculated===null||calculated===undefined||calculated==='')return null;const a=Number(actual),c=Number(calculated);return Number.isFinite(a)&&Number.isFinite(c)?roundMoney(a-c):null}

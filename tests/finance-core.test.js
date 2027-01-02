@@ -683,41 +683,61 @@ test('YS Cüzdan pozitif olması YS Nakit bakiyesini otomatik silmez ve pozitif 
   assert.equal(balances['YS Nakit'],75);
 });
 
-test('YS Cüzdanı artıda kalırsa müşteri nakdi YS Nakit’e eklenmez; eksiye geçerse eklenir', () => {
+test('YS Cüzdan pozitif kalan bakiyeyi fiziksel nakitle birlikte YS Nakit’e aktarır', () => {
   const accounts = [
     { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-28T00:00:00.000Z' },
-    { name: 'YS Cüzdan', type: 'cash', openingBalance: 500 }
+    { name: 'YS Cüzdan', type: 'cash', openingBalance: 900 },
+    { name: 'Ana Nakit', type: 'cash', openingBalance: 200 }
   ];
   const transactions = [
     {
-      id: 'positive-wallet', type: 'ys_wallet', account: 'YS Cüzdan',
-      ysWalletAction: 'customer_collection', amount: -100, ysBalanceAfter: 400,
-      physicalCash: 100, ysCashImpact: 100, ysCashAccountName: 'YS Nakit',
-      ysPhysicalCashToCash: true, createdAt: '2026-12-29T01:00:00.000Z', date: '2026-12-29'
+      id:'positive-collection', type:'ys_wallet', account:'YS Cüzdan',
+      ysWalletAction:'customer_collection', amount:-686.99, ysBalanceBefore:900,
+      ysBalanceAfter:213.01, physicalCash:700, ysCashAmount:686.99,
+      ysCashImpact:700, ysCashAccountName:'YS Nakit', ysPhysicalCashToCash:true,
+      cashDifference:13.01, ysReconciliationId:'ysrec-positive', date:'2026-12-29',
+      createdAt:'2026-12-29T01:00:00.000Z'
     },
     {
-      id: 'negative-wallet', type: 'ys_wallet', account: 'YS Cüzdan',
-      ysWalletAction: 'customer_collection', amount: -600, ysBalanceAfter: -200,
-      physicalCash: 600, ysCashImpact: 600, ysCashAccountName: 'YS Nakit',
-      ysPhysicalCashToCash: true, createdAt: '2026-12-29T01:05:00.000Z', date: '2026-12-29'
+      id:'positive-sweep', type:'transfer', fromAccount:'YS Cüzdan', toAccount:'YS Nakit',
+      transferAmount:213.01, amount:0, ysPositiveBalanceSweep:true,
+      ysReconciliationId:'ysrec-positive', date:'2026-12-29',
+      createdAt:'2026-12-29T01:00:00.001Z'
     }
   ];
-  const ysCash = accountBalanceAtDateCore(
+  const balances = computedBalancesCore(accounts, transactions, {
+    today:'2026-12-29', accountTypeOf,
+    isYsCourierAccount:account=>account.name==='YS Cüzdan'
+  });
+  assert.equal(balances['YS Cüzdan'],0);
+  assert.equal(balances['YS Nakit'],913.01);
+  assert.equal(balances['Ana Nakit'],200);
+  const historicalYsCash = accountBalanceAtDateCore(
     accounts[0], '2026-12-29', transactions, 0,
     accountTypeOf, transferAmountOf, transferAccountsOf, null,
-    accounts[0].ysCashLedgerStartAt, null, 'YS Cüzdan', 500
+    accounts[0].ysCashLedgerStartAt, null, 'YS Cüzdan', 900
   );
-  assert.equal(ysCash, 600);
-  const mainCash = { name: 'Ana Nakit', type: 'cash', openingBalance: 200 };
-  const ana = accountBalanceAtDateCore(
-    mainCash, '2026-12-29', transactions, 200,
-    accountTypeOf, transferAmountOf, transferAccountsOf, null,
-    accounts[0].ysCashLedgerStartAt,
-    accounts[0].ysCashLedgerStartAt
-  );
-  assert.equal(ana, 200);
+  assert.equal(historicalYsCash,913.01);
 });
 
+test('YS Cüzdan işlem sonrası ekside kalırsa eksi bakiye korunur ve fiziksel nakit YS Nakit’e eklenir', () => {
+  const accounts = [
+    { name:'YS Nakit', type:'cash', openingBalance:0, ysCashLedgerStartAt:'2026-12-28T00:00:00.000Z' },
+    { name:'YS Cüzdan', type:'cash', openingBalance:299.86 }
+  ];
+  const collection = {
+    id:'negative-collection', type:'ys_wallet', account:'YS Cüzdan',
+    ysWalletAction:'customer_collection', amount:-686.99, ysBalanceBefore:299.86,
+    ysBalanceAfter:-387.13, physicalCash:700, ysCashAmount:686.99,
+    ysCashImpact:700, ysCashAccountName:'YS Nakit', ysPhysicalCashToCash:true,
+    cashDifference:13.01, date:'2026-12-29', createdAt:'2026-12-29T01:00:00.000Z'
+  };
+  const balances = computedBalancesCore(accounts,[collection],{
+    today:'2026-12-29',accountTypeOf, isYsCourierAccount:account=>account.name==='YS Cüzdan'
+  });
+  assert.equal(balances['YS Cüzdan'],-387.13);
+  assert.equal(balances['YS Nakit'],700);
+});
 
 test('legacy tip transfers never reduce YS Nakit and remain credited to Ana Nakit', () => {
   const accounts = [

@@ -261,9 +261,9 @@ export function ysWalletCycleStateCore(walletAccount, transactions, ledgerStartA
 
 /**
  * Reconstruct the YS Wallet balance immediately after every wallet event.
- * The physical YS Nakit ledger uses this event-level balance to decide
- * whether a customer collection belongs to a negative-wallet cash cycle.
- * This never resets an already accumulated YS Nakit balance.
+ * The physical YS Nakit ledger uses this event-level balance to calculate
+ * whether a positive wallet remainder is moved into YS Nakit after collection.
+ * Transfer events are included so later collections start from the true wallet balance.
  */
 export function ysWalletBalanceAfterMapCore(walletAccount, transactions, asOfDate = null) {
   const result = new Map();
@@ -276,21 +276,31 @@ export function ysWalletBalanceAfterMapCore(walletAccount, transactions, asOfDat
   ) || 0;
   const cutoffDate = String(asOfDate || '').slice(0, 10);
   const events = (Array.isArray(transactions) ? transactions : [])
-    .map((transaction, index) => ({
-      transaction,
-      index,
-      at: cashTransactionTimestampCore(transaction)
-    }))
-    .filter(({ transaction, at }) => {
-      if (!transaction || transaction.type !== 'ys_wallet' ||
-          String(transaction.account || '') !== walletName ||
-          !Number.isFinite(at)) return false;
-      const txDate = String(transaction.date || new Date(at).toISOString()).slice(0, 10);
+    .map((transaction, index) => {
+      const at = cashTransactionTimestampCore(transaction);
+      const type = String(transaction && transaction.type || '');
+      let delta = 0;
+      if (type === 'ys_wallet' && String(transaction.account || '') === walletName) {
+        delta = Number(transaction.amount || 0);
+      } else if (type === 'transfer') {
+        const pair = transferAccountsOfCore(transaction);
+        const amount = transferAmountOfCore(transaction);
+        if (pair.from === walletName) delta = -amount;
+        else if (pair.to === walletName) delta = amount;
+        else return null;
+      } else {
+        return null;
+      }
+      return { transaction, index, at, delta };
+    })
+    .filter((event) => {
+      if (!event || !Number.isFinite(event.at)) return false;
+      const txDate = String(event.transaction.date || new Date(event.at).toISOString()).slice(0, 10);
       return !cutoffDate || txDate <= cutoffDate;
     })
     .sort((left, right) => left.at - right.at || left.index - right.index);
-  events.forEach(({ transaction }) => {
-    balance = roundMoney(balance + Number(transaction.amount || 0));
+  events.forEach(({ transaction, delta }) => {
+    balance = roundMoney(balance + delta);
     result.set(transaction, balance);
   });
   return result;
@@ -648,14 +658,10 @@ export function accountBalanceAtDateCore(
         String(transaction.ysCashAccountName || 'YS Nakit') === name
       ) {
         const physical = Math.max(0, Number(transaction.physicalCash) || 0);
-        const platform = Math.abs(Number(transaction.ysCashAmount !== undefined ? transaction.ysCashAmount : transaction.amount) || 0);
         const cashImpact = Math.max(0, Number(
           transaction.ysCashImpact !== undefined ? transaction.ysCashImpact : physical
         ) || 0);
-        const walletAfter = walletBalancesAfter.get(transaction);
-        const walletAllowsCash = Number.isFinite(walletAfter) && walletAfter < -0.009;
-        if (walletAllowsCash &&
-            (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt))) {
+        if (!effectiveYsCashLedgerStartAt || isAfterLedgerStartCore(transaction, effectiveYsCashLedgerStartAt)) {
           balance += cashImpact;
         }
       }
@@ -809,15 +815,11 @@ export function computedBalancesCore(accounts, transactions, options = {}) {
       ) {
         const cashName = String(t.ysCashAccountName || 'YS Nakit');
         const physical = Math.max(0, Number(t.physicalCash) || 0);
-        const platform = Math.abs(Number(t.ysCashAmount !== undefined ? t.ysCashAmount : t.amount) || 0);
         const cashImpact = Math.max(0, Number(
           t.ysCashImpact !== undefined ? t.ysCashImpact : physical
         ) || 0);
         const withinNewLedger = !ysCashLedgerStartAt || isAfterLedgerStartCore(t, ysCashLedgerStartAt);
-        const walletAfter = ysWalletBalancesAfter.get(t);
-        const walletAllowsCash = Number.isFinite(walletAfter) && walletAfter < -0.009;
-        if (withinNewLedger && walletAllowsCash &&
-            out[cashName] !== undefined) {
+        if (withinNewLedger && out[cashName] !== undefined) {
           out[cashName] = roundMoney(out[cashName] + cashImpact);
         }
         const isLegacyTip = !withinNewLedger &&

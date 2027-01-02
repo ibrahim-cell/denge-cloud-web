@@ -97,3 +97,14 @@ test('YS mutabakat temizliği kişisel diğer işlemleri korur ve yalnız YS kay
  assert.equal(rows.filter(t=>isYsReconciliationTransactionCore(t)).length,4);
  assert.equal(isYsReconciliationTransactionCore(rows[4]),false);
 });
+
+test('pozitif YS Cüzdan bakiyesinin YS Nakit’e aktarımı ayrı mutabakat hareketi olarak görünür',()=>{
+ const rows=buildReconciliationRowsCore([
+  {id:'ys-wallet-sweep',type:'transfer',fromAccount:'YS Cüzdan',toAccount:'YS Nakit',transferAmount:213.01,date:'2026-12-16',ysPositiveBalanceSweep:true}
+ ],range);
+ const summary=summarizeReconciliationRowsCore(rows);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].category,'YS_CUZDAN_AKTARIM');
+ assert.equal(rows[0].amount,213.01);
+ assert.equal(summary.ysCuzdanAktarim.total,213.01);
+});
