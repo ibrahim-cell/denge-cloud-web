@@ -325,7 +325,7 @@ test('YS bakiye dökümü açılış, cüzdan hareketi ve transferleri ayrı gö
 });
 
 
-test('YS tahsilatının tamamı YS Nakit’e yazılır; pozitif fark Bahşiş Kutusu’nda bekler', () => {
+test('YS tahsilatında pozitif kalan YS Cüzdan bakiyesi fiziksel nakitle birlikte YS Nakit’e aktarılır', () => {
   const accounts = [
     { name: 'Nakit', type: 'cash', openingBalance: 200 },
     { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-20T00:00:00.000Z' },
@@ -333,28 +333,36 @@ test('YS tahsilatının tamamı YS Nakit’e yazılır; pozitif fark Bahşiş Ku
   ];
   const settlement = {
     id: 'settlement-1', date: '2026-12-20', type: 'ys_wallet',
-    account: 'YS Cüzdan', ysWalletAction: 'weekly_settlement', amount: 1000
+    account: 'YS Cüzdan', ysWalletAction: 'weekly_settlement', amount: 1000,
+    createdAt:'2026-12-20T08:00:00.000Z'
   };
   const collection = {
     id: 'collection-1', date: '2026-12-21', type: 'ys_wallet',
     account: 'YS Cüzdan', ysWalletAction: 'customer_collection',
     amount: -408.99, physicalCash: 410, ysCashAmount: 408.99,
     ysCashAccountName: 'YS Nakit', ysCashImpact: 410,
-    cashDifference: 1.01, ysPhysicalCashToCash: true, createdAt: '2026-12-21T10:00:00.000Z'
+    cashDifference: 1.01, ysPhysicalCashToCash: true,
+    ysBalanceBefore:1300,ysBalanceAfter:891.01,ysPositiveBalanceTransferred:891.01,
+    ysReconciliationId:'collection-1',createdAt: '2026-12-21T10:00:00.000Z'
+  };
+  const sweep = {
+    id:'collection-1-sweep',type:'transfer',fromAccount:'YS Cüzdan',toAccount:'YS Nakit',
+    transferAmount:891.01,amount:0,ysPositiveBalanceSweep:true,ysReconciliationId:'collection-1',
+    date:'2026-12-21',createdAt:'2026-12-21T10:00:00.001Z'
   };
   const isYsCourierAccount = (account) => account.name === 'YS Cüzdan';
+  const transactions=[settlement,collection,sweep];
   const afterSettlement = computedBalancesCore(accounts, [settlement], {
     today: '2026-12-22', accountTypeOf, isYsCourierAccount
   });
   assert.equal(afterSettlement['YS Cüzdan'], 1300);
   assert.equal(afterSettlement.Nakit, 200);
 
-  const transactions = [settlement, collection];
   const afterCollection = computedBalancesCore(accounts, transactions, {
     today: '2026-12-22', accountTypeOf, isYsCourierAccount
   });
-  assert.equal(afterCollection['YS Cüzdan'], 891.01);
-  assert.equal(afterCollection['YS Nakit'], 0);
+  assert.equal(afterCollection['YS Cüzdan'], 0);
+  assert.equal(afterCollection['YS Nakit'], 1301.01);
   assert.equal(afterCollection.Nakit, 200);
 
   const cashAsOf = accountBalanceAtDateCore(
@@ -364,7 +372,6 @@ test('YS tahsilatının tamamı YS Nakit’e yazılır; pozitif fark Bahşiş Ku
   );
   assert.equal(cashAsOf, 200);
 });
-
 test('YS tahsilat açığı YS Nakit hesabına alınır ve Ana Nakit bakiyesini etkilemez', () => {
   const accounts = [
     { name: 'Nakit', type: 'cash', openingBalance: 200 },
@@ -579,7 +586,7 @@ test('Nakit reseti diğer hesap ve kurye hesaplarının geçmiş başlangıçlar
   assert.equal(ysCash.ysCashLedgerStartAt, '2026-12-28T04:56:35.732Z');
 });
 
-test('YS Nakit reseti sonrası yalnız yeni fiziksel tahsilat YS Nakit’i artırır; Ana Nakit korunur', () => {
+test('YS Nakit reseti sonrası yalnız yeni tahsilatın fiziksel nakdi ve pozitif cüzdan kalanı YS Nakit’e geçer', () => {
   const resetAt = '2026-12-29T00:00:00.000Z';
   const legacyTipCutoff = '2026-12-01T00:00:00.000Z';
   const accounts = [
@@ -588,23 +595,27 @@ test('YS Nakit reseti sonrası yalnız yeni fiziksel tahsilat YS Nakit’i artı
     { name: 'YS Cüzdan', type: 'cash', openingBalance: 300 }
   ];
   const transactions = [
-    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -100,
-      physicalCash: 100, ysCashAmount: 100, ysCashImpact: 100, ysCashAccountName: 'YS Nakit',
-      ysPhysicalCashToCash: true, cashDifference: 20, createdAt: '2026-12-20T10:00:00.000Z', date: '2026-12-20' },
-    { type: 'ys_wallet', account: 'YS Cüzdan', ysWalletAction: 'customer_collection', amount: -80,
-      physicalCash: 80, ysCashAmount: 80, ysCashImpact: 80, ysCashAccountName: 'YS Nakit',
-      ysPhysicalCashToCash: true, cashDifference: 10, createdAt: '2026-12-29T00:05:00.000Z', date: '2026-12-29' }
+    { id:'old-collection',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'customer_collection',amount:-100,
+      physicalCash:100,ysCashAmount:100,ysCashImpact:100,ysCashAccountName:'YS Nakit',
+      ysPhysicalCashToCash:true,cashDifference:20,createdAt:'2026-12-20T10:00:00.000Z',date:'2026-12-20' },
+    { id:'new-collection',type:'ys_wallet',account:'YS Cüzdan',ysWalletAction:'customer_collection',amount:-80,
+      physicalCash:80,ysCashAmount:80,ysCashImpact:80,ysCashAccountName:'YS Nakit',
+      ysPhysicalCashToCash:true,cashDifference:10,ysBalanceBefore:200,ysBalanceAfter:120,
+      ysPositiveBalanceTransferred:120,ysReconciliationId:'new-collection',
+      createdAt:'2026-12-29T00:05:00.000Z',date:'2026-12-29' },
+    { id:'new-positive-sweep',type:'transfer',fromAccount:'YS Cüzdan',toAccount:'YS Nakit',
+      transferAmount:120,amount:0,ysPositiveBalanceSweep:true,ysReconciliationId:'new-collection',
+      createdAt:'2026-12-29T00:05:00.001Z',date:'2026-12-29' }
   ];
   const balances = computedBalancesCore(accounts, transactions, {
     today: '2026-12-29',
     accountTypeOf,
     isYsCourierAccount: account => account.name === 'YS Cüzdan'
   });
-  assert.equal(balances['YS Nakit'], 0);
-  assert.equal(balances['YS Cüzdan'], 120);
+  assert.equal(balances['YS Nakit'], 200);
+  assert.equal(balances['YS Cüzdan'], 0);
   assert.equal(balances['Ana Nakit'], 200);
 });
-
 test('tarihli Ana Nakit bakiyesi reset öncesindeki legacy bahşişleri korur ama reset aralığını tekrar taşımaz', () => {
   const resetAt = '2026-12-29T00:00:00.000Z';
   const legacyTipCutoff = '2026-12-01T00:00:00.000Z';
@@ -660,29 +671,31 @@ test('haftalık YS döngüsü: mahsuplaşma YS Nakit bakiyesini silmez; YS Nakit
   assert.equal(closed['Ana Nakit'],220);
 });
 
-test('YS Cüzdan pozitif olması YS Nakit bakiyesini otomatik silmez ve pozitif tahsilatı YS Nakit’e eklemez', () => {
+test('YS Cüzdan pozitif tahsilat sonrası fiziksel ve kalan bakiye YS Nakit’e aktarılır', () => {
   const accounts = [
     { name: 'YS Nakit', type: 'cash', openingBalance: 75, ysCashLedgerStartAt: '2026-12-28T00:00:00.000Z' },
     { name: 'YS Cüzdan', type: 'cash', openingBalance: 500 }
   ];
-  const transactions = [{
-    id:'settlement-only', type:'ys_wallet', account:'YS Cüzdan',
-    ysWalletAction:'weekly_settlement', amount:200,
-    createdAt:'2026-12-29T01:05:00.000Z', date:'2026-12-29'
-  },{
-    id:'positive-collection',type:'ys_wallet',account:'YS Cüzdan',
-    ysWalletAction:'customer_collection',amount:-100,ysBalanceAfter:600,
-    physicalCash:100,ysCashAmount:100,ysCashImpact:100,ysCashAccountName:'YS Nakit',
-    ysPhysicalCashToCash:true,createdAt:'2026-12-29T01:10:00.000Z',date:'2026-12-29'
-  }];
+  const transactions = [
+    { id:'settlement-only', type:'ys_wallet', account:'YS Cüzdan',
+      ysWalletAction:'weekly_settlement', amount:200,
+      createdAt:'2026-12-29T01:05:00.000Z', date:'2026-12-29' },
+    { id:'positive-collection',type:'ys_wallet',account:'YS Cüzdan',
+      ysWalletAction:'customer_collection',amount:-100,ysBalanceBefore:700,ysBalanceAfter:600,
+      physicalCash:100,ysCashAmount:100,ysCashImpact:100,ysCashAccountName:'YS Nakit',
+      ysPhysicalCashToCash:true,ysPositiveBalanceTransferred:600,ysReconciliationId:'positive-collection',
+      createdAt:'2026-12-29T01:10:00.000Z',date:'2026-12-29' },
+    { id:'positive-collection-sweep',type:'transfer',fromAccount:'YS Cüzdan',toAccount:'YS Nakit',
+      transferAmount:600,amount:0,ysPositiveBalanceSweep:true,ysReconciliationId:'positive-collection',
+      createdAt:'2026-12-29T01:10:00.001Z',date:'2026-12-29' }
+  ];
   const balances = computedBalancesCore(accounts,transactions,{
     today:'2026-12-29',accountTypeOf,
     isYsCourierAccount:account=>account.name==='YS Cüzdan'
   });
-  assert.equal(balances['YS Cüzdan'],600);
-  assert.equal(balances['YS Nakit'],75);
+  assert.equal(balances['YS Cüzdan'],0);
+  assert.equal(balances['YS Nakit'],775);
 });
-
 test('YS Cüzdan pozitif kalan bakiyeyi fiziksel nakitle birlikte YS Nakit’e aktarır', () => {
   const accounts = [
     { name: 'YS Nakit', type: 'cash', openingBalance: 0, ysCashLedgerStartAt: '2026-12-28T00:00:00.000Z' },
