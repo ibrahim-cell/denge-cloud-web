@@ -3971,11 +3971,11 @@ function creditGridRows(rows){
  return {kind:kind||out[0]?.kind||'',rows:out};
 }
 function creditTextRows(text){
- const x=String(text||'').replace(/\r/g,''),low=x.toLocaleLowerCase('tr-TR'),out=[];
- const taxDocument=low.includes('borç taksitli detay listesi')||low.includes('vergi türü');
+ const x=String(text||'').replace(/\r/g,''),low=x.toLocaleLowerCase('tr-TR'),normalized=low.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i'),out=[];
+ const taxDocument=normalized.includes('borc taksitli detay listesi')||normalized.includes('vergi turu');
+ const taxRowPattern=/(?<!\d)(\d{1,2})\s+(\d{8})\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)(?!\d)/g;
  if(taxDocument){
-  const taxRowPattern=/(?<!\d)(\d{1,2})\s+(\d{8})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?!\d)/g;
-  x.split('\n').forEach(line=>{
+  x.split(/\r?\n/).forEach(line=>{
    for(const match of line.matchAll(taxRowPattern)){
     const number=Number(match[1]),rawDate=match[2];
     const dueDate=creditDate(rawDate.slice(6,8)+'/'+rawDate.slice(4,6)+'/'+rawDate.slice(0,4));
@@ -3986,12 +3986,47 @@ function creditTextRows(text){
     out.push({kind:'tax',number,dueDate,principal:creditRound(principal),delay:creditRound(delay),discount:creditRound(discount),amount:creditRound(amount)});
    }
   });
-  return {kind:'tax',rows:out};
+  if(out.length)return {kind:'tax',rows:out};
  }
- const kind=low.includes('kalan anapara')||low.includes('krediler ödeme planı')?'loan':low.includes('hesap kesim tarihi')||low.includes('gelecek dönem taksitleri')?'card':'',mr=/((?:\d{1,3}(?:[.,]\d{3})*|\d+)(?:[.,]\d{1,2})?)\s*TL\b/gi,dr=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
- x.split('\n').forEach(line=>{const dates=Array.from(line.matchAll(dr)).map(m=>creditDate(m[0])).filter(Boolean),nums=Array.from(line.matchAll(mr)).map(m=>creditNumber(m[1])).filter(Number.isFinite),n=/^\s*(\d{1,3})\s+/.exec(line);
- if(kind==='loan'&&n&&dates.length&&nums.length>=5)out.push({kind:'loan',number:+n[1],dueDate:dates[0],paidDate:dates[1]||'',amount:nums[0],interest:nums[1],kkdf:nums[2],bsmv:nums[3],balanceAfter:nums[4]});else if(kind==='card'&&dates.length>=2&&nums.length)out.push({kind:'card',number:out.length+1,statementDate:dates[0],dueDate:dates[1],amount:nums[0]})});
- return {kind:kind||out[0]?.kind||'',rows:out};
+ const loanHint=/kalan anapara|krediler odeme plani|kredi odeme plani|odeme plani/.test(normalized);
+ const cardHint=/hesap kesim tarihi|gelecek donem taksitleri|son odeme tarihi/.test(normalized);
+ const datePattern=/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{8})\b/g;
+ const numberPattern=/(?<![\d])(?:\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.]\d{1,2})?(?!\d)/g;
+ const parseOcrNumber=value=>{
+  let v=String(value??'').replace(/[^\d,.-]/g,'').trim();
+  if(!v)return NaN;
+  const comma=v.lastIndexOf(','),dot=v.lastIndexOf('.');
+  if(comma>=0&&dot>=0){
+   if(comma>dot)v=v.replace(/\./g,'').replace(',','.');
+   else v=v.replace(/,/g,'');
+  }else if(comma>=0){
+   if(/,\d{1,2}$/.test(v))v=v.replace(',','.');else v=v.replace(/,/g,'');
+  }else if(dot>=0&&/\.\d{3}$/.test(v)){
+   v=v.replace(/\./g,'');
+  }
+  const n=Number(v);return Number.isFinite(n)?n:NaN;
+ };
+ x.split(/\r?\n/).forEach(line=>{
+  const dates=Array.from(line.matchAll(datePattern)).map(m=>{
+   const raw=m[0];
+   if(/^\d{8}$/.test(raw))return creditDate(raw.slice(6,8)+'/'+raw.slice(4,6)+'/'+raw.slice(0,4));
+   return creditDate(raw);
+  }).filter(Boolean);
+  if(!dates.length)return;
+  const rowStart=/^\s*(\d{1,3})[.)]?\s+/.exec(line);
+  if(!rowStart)return;
+  const number=Number(rowStart[1]);
+  if(!Number.isInteger(number)||number<1||number>600)return;
+  const withoutDates=line.replace(datePattern,' ').replace(/^\s*\d{1,3}[.)]?\s+/,' ');
+  const values=Array.from(withoutDates.matchAll(numberPattern)).map(m=>parseOcrNumber(m[0])).filter(Number.isFinite);
+  if((loanHint||values.length>=5)&&values.length>=5){
+   out.push({kind:'loan',number,dueDate:dates[0],paidDate:dates[1]||'',amount:creditRound(values[0]),interest:creditRound(values[1]),kkdf:creditRound(values[2]),bsmv:creditRound(values[3]),balanceAfter:creditRound(values[4])});
+  }else if(cardHint&&dates.length>=2&&values.length){
+   out.push({kind:'card',number:out.length+1,statementDate:dates[0],dueDate:dates[1],amount:creditRound(values[0])});
+  }
+ });
+ const kind=out[0]?.kind||'';
+ return {kind,rows:out.filter(row=>row.kind===kind)};
 }
 function creditDelimited(text){const lines=String(text||'').replace(/\r/g,'').split('\n').filter(x=>x.trim()),sep=lines[0]?.includes('\t')?'\t':lines[0]?.includes(';')?';':',';
  return lines.map(line=>{const a=[];let v='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){v+='"';i++}else q=!q}else if(ch===sep&&!q){a.push(v.trim());v=''}else v+=ch}a.push(v.trim());return a})}
@@ -4018,7 +4053,7 @@ function showCreditImportModal(){
     content.items.forEach(item=>{if(!item.str||!item.str.trim())return;const y=Math.round(Number(item.transform?.[5]||0)*2)/2;(groups[y]||(groups[y]=[])).push({x:Number(item.transform?.[4]||0),text:item.str})});
     Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(t=>t.text).join(' ')));
    }
-   const extracted=creditTextRows(lines.join('\\n'));if(extracted.rows.length)return extracted;
+   const extracted=creditTextRows(lines.join(String.fromCharCode(10)));if(extracted.rows.length)return extracted;
    status.textContent='Taranmış PDF algılandı. OCR ile tablo okunuyor…';
    await creditLoadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','Tesseract');
    const worker=await window.Tesseract.createWorker('eng',1,{logger:event=>{if(event.status==='recognizing text')status.textContent='PDF OCR okunuyor… '+Math.round((event.progress||0)*100)+'%'}});
@@ -4028,15 +4063,16 @@ function showCreditImportModal(){
      const page=await doc.getPage(i),viewport=page.getViewport({scale:3}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
      await page.render({canvasContext:ctx,viewport}).promise;
-     const crop=document.createElement('canvas'),cropCtx=crop.getContext('2d');
-     crop.width=Math.floor(canvas.width*.47);crop.height=canvas.height;
-     cropCtx.drawImage(canvas,Math.floor(canvas.width*.53),0,crop.width,crop.height,0,0,crop.width,crop.height);
-     const result=await worker.recognize(crop);
-     const parsedPage=creditTextRows(result.data.text);if(parsedPage.kind==='tax')rows.push(...parsedPage.rows);
+     const result=await worker.recognize(canvas);
+     const parsedPage=creditTextRows(result.data.text);
+     if(parsedPage.rows.length)rows.push(...parsedPage.rows);
     }
     const unique=[],seen=new Set();
-    rows.forEach(row=>{const key=row.number+'|'+row.dueDate+'|'+row.amount;if(!seen.has(key)){seen.add(key);unique.push(row)}});
-    if(unique.length)return {kind:'tax',rows:unique};
+    rows.forEach(row=>{const key=row.kind+'|'+row.number+'|'+row.dueDate+'|'+row.amount;if(!seen.has(key)){seen.add(key);unique.push(row)}});
+    if(unique.length){
+     const kind=unique[0].kind;
+     return {kind,rows:unique.filter(row=>row.kind===kind)};
+    }
     throw new Error('PDF OCR tamamlandı ancak taksit tablosu güvenilir biçimde okunamadı. Daha net PDF veya Excel yükleyin.');
    }finally{await worker.terminate()}
   }
